@@ -1,0 +1,95 @@
+name: Screener
+
+on:
+  schedule:
+    - cron: "37 22 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      tickers:
+        description: "Testlauf: nur diese Aktien, durch Komma getrennt (leer = alle)"
+        required: false
+        default: ""
+      limit:
+        description: "Testlauf: nur die ersten N Aktien (0 = alle)"
+        required: false
+        default: "0"
+
+concurrency:
+  group: screener
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: Daten holen und rechnen
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    outputs:
+      publish: ${{ steps.screener.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Pakete installieren
+        run: pip install -r requirements.txt
+
+      - name: Screener ausführen
+        id: screener
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          TICKERS: ${{ inputs.tickers }}
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          set --
+          publish=true
+          if [ -n "$TICKERS" ]; then set -- "$@" --tickers "$TICKERS"; publish=false; fi
+          if [ -n "$LIMIT" ] && [ "$LIMIT" != "0" ]; then set -- "$@" --limit "$LIMIT"; publish=false; fi
+          if [ "$publish" = false ]; then set -- "$@" --out "$RUNNER_TEMP/testlauf"; fi
+          python -m screener.run "$@"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+      - name: Ergebnis im Repository speichern
+        if: steps.screener.outputs.publish == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- data docs/data ':(exclude)docs/data/detail'
+          if git diff --cached --quiet; then
+            echo "Keine Änderungen"
+            exit 0
+          fi
+          git commit -m "Daten vom $(date -u +%F)"
+          git push || { git pull --rebase origin "$GITHUB_REF_NAME" && git push; }
+
+      - name: Dashboard-Dateien übergeben
+        if: steps.screener.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: docs
+
+  deploy:
+    name: Dashboard veröffentlichen
+    needs: run
+    if: needs.run.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Seite veröffentlichen
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Adresse in die Zusammenfassung schreiben
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          echo "Dashboard: $PAGE_URL" >> "$GITHUB_STEP_SUMMARY"
