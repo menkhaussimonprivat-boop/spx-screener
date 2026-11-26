@@ -1,0 +1,89 @@
+"""Einstellungen: Standardwerte, überschreibbar durch config.yaml im Projektordner."""
+from __future__ import annotations
+
+import copy
+import os
+from typing import Any
+
+DEFAULTS: dict[str, Any] = {
+    "universe": {
+        # Öffentlicher Datensatz mit den aktuellen S&P-500-Mitgliedern (inkl. SEC-Kennung CIK).
+        "url": "https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv",
+        "snapshot": "data/sp500_snapshot.csv",
+    },
+    "prices": {
+        "period": "10y",       # Kurshistorie je Aktie
+        "chunk": 60,           # Aktien je Yahoo-Abruf
+        "pause": 2.0,          # Sekunden Pause zwischen Abrufen
+        "retries": 3,
+        "min_bars": 120,       # darunter gilt eine Aktie als »ohne Kursdaten«
+        "min_coverage": 0.8,   # unter 80 % Abdeckung wird das alte Ergebnis nicht überschrieben
+    },
+    "signals": {
+        "recent_days": 5,      # ein Tages-Signal gilt so viele Handelstage als »aktuell«
+        "recent_weeks": 2,     # ein Wochen-Signal gilt so viele Wochenkerzen als »aktuell«
+        "rsi_len": 14,
+        "rsi_w_oversold": 30.0,
+        "below_sma_pct": 50.0,  # Schwelle für »x % unter dem Durchschnitt«
+        "divergence": {
+            "pivot_d": 5, "pivot_w": 3,       # Bars links/rechts für ein Swing-Tief
+            "max_gap_d": 60, "max_gap_w": 40,  # maximaler Abstand der beiden Tiefs
+            "min_gap": 5,
+            "rsi_max_first": 40.0,             # RSI am ersten Tief muss darunter liegen
+        },
+        "capitulation": {
+            "low_lookback_d": 252, "vol_avg_d": 50, "vol_mult_d": 2.5,
+            "low_lookback_w": 52, "vol_avg_w": 20, "vol_mult_w": 2.0,
+        },
+    },
+    # Entspricht den Standard-Eingaben des TradingView-Indikators »VH-System«.
+    "vh": {
+        "kdj_len": 9, "kdj_smooth": 3, "j_level": 50.0,
+        "rib_fast": 8, "rib_slow": 20,
+        "mode": "time",        # time | climax | squeeze
+        "piv_len": 10, "piv_keep": 8, "min_hits": 2, "fib_tol": 0,
+        "range_mult": 2.0, "vol_mult": 2.0, "ext_len": 20, "sqz_len": 60,
+        "cluster_gap": 3, "max_age": 120,
+        "chip_bars": 1000, "chip_step": 0.5, "use_float": True, "half_life": 60,
+        "band_pct": 10.0, "whale_len": 5, "peak_sep": 2.0,
+        "liq_len": 5,
+    },
+    "fundamentals": {
+        "max_age_days": 7,       # Bilanzen und Schätzungen höchstens so alt
+        "history_years": 10,
+        "discount_rate": 0.09,   # DCF
+        "terminal_growth": 0.025,
+        "growth_cap": 0.15,      # Obergrenze für das Wachstum im DCF
+        "growth_floor": 0.0,
+        "eps_growth_clamp": [-0.10, 0.30],  # Grenzen für die Hochrechnung der Gewinne (Jahr 3 bis 5)
+        "multiple_clamp": {      # Grenzen für die historischen Median-Multiplikatoren
+            "pe": [5.0, 40.0], "ev_ebit": [4.0, 35.0], "p_ocf": [4.0, 40.0], "p_fcf": [5.0, 50.0],
+        },
+        "min_years_multiple": 3,
+        "sec_pause": 0.15,
+        "yahoo_pause": 1.0,
+        "max_refresh_per_run": 600,
+    },
+    "output": {"dir": "docs/data", "cache_dir": "data/cache"},
+}
+
+
+def _merge(base: dict, over: dict) -> dict:
+    out = copy.deepcopy(base)
+    for k, v in (over or {}).items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def load_config(path: str | None = "config.yaml") -> dict[str, Any]:
+    cfg = copy.deepcopy(DEFAULTS)
+    if path and os.path.exists(path):
+        import yaml
+
+        with open(path, encoding="utf-8") as fh:
+            user = yaml.safe_load(fh) or {}
+        cfg = _merge(cfg, user)
+    return cfg

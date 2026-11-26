@@ -1,0 +1,19 @@
+# Einstellungen des Screeners. Alles hier überschreibt die Standardwerte aus screener/config.py.
+# Nach einer Änderung wirkt der neue Wert beim nächsten Lauf.
+
+signals:
+  recent_days: 5          # ein Tages-Signal gilt so viele Handelstage als aktuell
+  recent_weeks: 2         # ein Wochen-Signal gilt so viele Wochenkerzen als aktuell
+  rsi_w_oversold: 30      # Wochen-RSI darunter = überverkauft
+  below_sma_pct: 50       # Schwelle für "x % unter dem Durchschnitt" (SMA 200 W, 50 W, 100 T)
+  capitulation:
+    vol_mult_d: 2.5       # Tagesvolumen mindestens das 2,5-Fache des 50-Tage-Schnitts
+    vol_mult_w: 2.0       # Wochenvolumen mindestens das Doppelte des 20-Wochen-Schnitts
+
+vh:
+  mode: time              # Hole-Erkennung wie im TradingView-Indikator: time, climax oder squeeze
+
+fundamentals:
+  discount_rate: 0.09     # Abzinsung im DCF
+  terminal_growth: 0.025  # ewiges Wachstum im DCF
+  growth_cap: 0.15        # höchstes Wachstum, mit dem das DCF rechnet

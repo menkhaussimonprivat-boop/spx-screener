@@ -1,0 +1,112 @@
+import json
+import math
+import os
+
+import pandas as pd
+import pytest
+
+from screener import fundamentals as fa
+from screener import sec
+from screener.config import DEFAULTS
+
+FIX = os.path.join(os.path.dirname(__file__), "fixtures")
+
+# Ungefähre splitbereinigte Apple-Schlusskurse zum Geschäftsjahresende. Nur für Plausibilitätsgrenzen,
+# nicht als exakte Kursdaten gedacht.
+AAPL_CLOSES = {
+    "2014-09-26": 25.2, "2015-09-25": 28.7, "2016-09-23": 28.2, "2017-09-29": 38.5, "2018-09-28": 56.4,
+    "2019-09-27": 54.7, "2020-09-25": 112.3, "2021-09-24": 146.9, "2022-09-23": 150.4, "2023-09-29": 171.2,
+    "2024-09-27": 227.8, "2025-09-26": 255.5, "2026-06-30": 270.0,
+}
+
+
+def _aapl():
+    with open(os.path.join(FIX, "sec_AAPL.json")) as fh:
+        rec = sec.extract_annual(json.load(fh))
+    px = pd.DataFrame({"Close": list(AAPL_CLOSES.values())}, index=pd.to_datetime(list(AAPL_CLOSES)))
+    px["Stock Splits"] = 0.0
+    px.loc[pd.Timestamp("2020-08-31")] = [125.0, 4.0]              # 4:1-Split
+    px = px.sort_index()
+    yh = {"marketCap": 270.0 * 14.8e9, "totalDebt": 98.7e9, "totalCash": 54.7e9, "trailingEps": 7.46,
+          "eps_year_ago": 7.46, "eps_0y": 8.2, "eps_1y": 9.0, "rev_year_ago": 416e9, "rev_0y": 450e9,
+          "rev_1y": 480e9, "ltg": 0.10}
+    return rec, yh, px
+
+
+def test_dcf_hand_calculation():
+    # 100 je Jahr ohne Wachstum bei 10 % Abzinsung: Barwert der ewigen Rente = 1000, je Aktie 100
+    assert fa.dcf_per_share(100.0, 0.0, 0.10, 0.0, 0.0, 10.0) == pytest.approx(100.0)
+    assert fa.dcf_per_share(100.0, 0.0, 0.10, 0.0, 200.0, 10.0) == pytest.approx(80.0)   # Nettoschulden abgezogen
+    assert math.isnan(fa.dcf_per_share(-5.0, 0.05, 0.09, 0.025, 0.0, 10.0))
+
+
+def test_cagr():
+    assert fa.cagr(100, 200, 10) == pytest.approx(2 ** 0.1 - 1)
+    assert math.isnan(fa.cagr(-1, 200, 10)) and math.isnan(fa.cagr(100, 200, 0))
+
+
+def test_quality_score_apple():
+    rec, yh, px = _aapl()
+    out = fa.analyse(rec, yh, px, 270.0, "Information Technology", DEFAULTS)
+    # Fenster = letzte elf Geschäftsjahre (2015–2025), also zehn Jahre Wachstum
+    assert out["rev_cagr"] == pytest.approx(((416.2 / 233.7) ** 0.1 - 1) * 100, abs=0.1)
+    assert out["ebit_cagr"] == pytest.approx(((133.1 / 71.2) ** 0.1 - 1) * 100, abs=0.1)
+    assert out["nd_ebit"] == pytest.approx((98.7 - 54.7) / 133.1, abs=0.01)
+    assert out["ebit_pos"] == "11/11"
+    assert out["ebit_maxdd"] == pytest.approx((71.2 - 60.0) / 71.2 * 100, abs=0.5)
+    assert out["roe"] > 100 and out["roce"] > 50
+    assert [out[f"q{i}"] for i in range(1, 11)] == [1] * 10
+    assert out["quality"] == 10 and out["q_n"] == 10
+
+
+def test_forward_pe_path():
+    rec, yh, px = _aapl()
+    out = fa.analyse(rec, yh, px, 270.0, "Information Technology", DEFAULTS)
+    assert out["fpe1"] == pytest.approx(270 / 8.2) and out["fpe2"] == pytest.approx(270 / 9.0)
+    assert out["eps3"] == pytest.approx(9.0 * 1.1) and out["eps5"] == pytest.approx(9.0 * 1.1 ** 3)
+    assert out["fpe1"] > out["fpe2"] > out["fpe3"] > out["fpe4"] > out["fpe5"]
+    assert out["eps_g_src"] == "langfristige Analystenschätzung"
+    yh2 = dict(yh, ltg=None)
+    out2 = fa.analyse(rec, yh2, px, 270.0, "Information Technology", DEFAULTS)
+    assert out2["eps_g"] == pytest.approx((9.0 / 8.2 - 1) * 100) and out2["eps_g_src"].startswith("Wachstum")
+
+
+def test_split_adjusted_history_gives_sane_multiples():
+    rec, yh, px = _aapl()
+    out = fa.analyse(rec, yh, px, 270.0, "Information Technology", DEFAULTS)
+    assert 12 < out["pe_med"] < 35                                 # ohne Split-Bereinigung läge der Wert weit daneben
+    assert 8 < out["ev_ebit_med"] < 30
+    methods = [out[f"fv_{k}"] for k in ("pe", "ebit", "ocf", "fcf", "dcf")]
+    assert all(m is not None and m > 0 for m in methods) and out["fv_n"] == 5
+    assert out["fv"] == pytest.approx(sorted(methods)[2])          # Median der fünf Methoden
+    assert out["upside"] == pytest.approx((out["fv"] / 270 - 1) * 100)
+
+
+def test_financials_use_earnings_method_only():
+    rec, yh, px = _aapl()
+    out = fa.analyse(rec, yh, px, 270.0, "Financials", DEFAULTS)
+    assert out["fv_n"] == 1 and out["fv"] == out["fv_pe"]
+    assert any("Finanzwert" in n for n in out["notes"])
+
+
+def test_missing_data_yields_none_not_guesses():
+    out = fa.analyse(None, None, None, 50.0, "Industrials", DEFAULTS)
+    assert out["quality"] is None and out["fv"] is None and out["fpe1"] is None and out["upside"] is None
+    assert any("keine Bilanzdaten" in n for n in out["notes"])
+    yh = {"eps_0y": 5.0, "eps_1y": 5.5, "marketCap": 5e9}
+    out = fa.analyse(None, yh, None, 50.0, "Industrials", DEFAULTS)
+    assert out["fpe1"] == pytest.approx(10.0) and out["fpe2"] == pytest.approx(50 / 5.5)
+    assert out["fv"] is None
+
+
+def test_share_class_scaling():
+    """Meldet eine Firma ihre Aktienzahl in einer anderen Klasse als der gehandelten (wie Berkshire),
+    passt die Bilanz-Aktienzahl nicht zum Börsenwert. Die Historie wird dann auf die heutige Basis skaliert."""
+    rec, yh, px = _aapl()
+    base = fa.analyse(rec, yh, px, 270.0, "Information Technology", DEFAULTS)
+    for y in rec["years"]:
+        y["shares"] = y["shares"] / 1500.0
+    out = fa.analyse(rec, yh, px, 270.0, "Information Technology", DEFAULTS)
+    assert any("skaliert" in n for n in out["notes"]) and not any("skaliert" in n for n in base["notes"])
+    assert out["pe_med"] == pytest.approx(base["pe_med"], rel=0.05)
+    assert out["fv"] == pytest.approx(base["fv"], rel=0.05)

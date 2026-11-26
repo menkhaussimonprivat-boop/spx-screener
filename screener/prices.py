@@ -1,0 +1,153 @@
+"""Kursdaten von Yahoo Finance (über yfinance) und Umrechnung in Wochen- und Monatskerzen.
+
+Verwendet werden splitbereinigte, aber nicht dividendenbereinigte Kurse. Das entspricht der
+Standardansicht in TradingView und hält gleitende Durchschnitte und Hochs/Tiefs vergleichbar.
+"""
+from __future__ import annotations
+
+import logging
+import time
+
+import numpy as np
+import pandas as pd
+
+log = logging.getLogger("screener.prices")
+FIELDS = ["Open", "High", "Low", "Close", "Volume"]
+EXTRA = ["Stock Splits", "Dividends"]      # Ereignisse aus yfinance (actions=True)
+
+
+def yahoo_symbol(symbol: str) -> str:
+    """S&P-Schreibweise (BRK.B) in Yahoo-Schreibweise (BRK-B)."""
+    return symbol.strip().upper().replace(".", "-")
+
+
+def _clean(df: pd.DataFrame) -> pd.DataFrame | None:
+    if df is None or len(df) == 0:
+        return None
+    df = df.copy()
+    if isinstance(df.columns, pd.MultiIndex):
+        df.columns = [c[-1] if c[-1] in FIELDS + ["Adj Close", "Stock Splits", "Dividends"] else c[0] for c in df.columns]
+    missing = [f for f in FIELDS if f not in df.columns]
+    if missing:
+        return None
+    for extra in EXTRA:
+        if extra not in df.columns:
+            df[extra] = 0.0
+    df = df[FIELDS + EXTRA]
+    df = df[~df.index.duplicated(keep="last")].sort_index()
+    idx = pd.DatetimeIndex(df.index)
+    if idx.tz is not None:
+        idx = idx.tz_localize(None)
+    df.index = idx.normalize()
+    df = df.dropna(subset=["Close", "High", "Low"])
+    df = df[(df["Close"] > 0) & (df["Low"] > 0)]
+    df["Open"] = df["Open"].fillna(df["Close"])
+    df["Volume"] = df["Volume"].fillna(0.0)
+    df[EXTRA] = df[EXTRA].fillna(0.0)
+    return df.astype(float) if len(df) else None
+
+
+def split_frames(raw: pd.DataFrame, symbols: list[str]) -> dict[str, pd.DataFrame]:
+    """Zerlegt das Ergebnis von yf.download in je einen DataFrame pro Aktie."""
+    out: dict[str, pd.DataFrame] = {}
+    if raw is None or len(raw) == 0:
+        return out
+    if not isinstance(raw.columns, pd.MultiIndex):
+        if len(symbols) == 1:
+            df = _clean(raw)
+            if df is not None:
+                out[symbols[0]] = df
+        return out
+    lvl0 = set(raw.columns.get_level_values(0))
+    ticker_level = 0 if any(s in lvl0 for s in symbols) else 1
+    for sym in symbols:
+        try:
+            sub = raw.xs(sym, axis=1, level=ticker_level)
+        except KeyError:
+            continue
+        df = _clean(sub)
+        if df is not None:
+            out[sym] = df
+    return out
+
+
+def download(symbols: list[str], cfg: dict) -> dict[str, pd.DataFrame]:
+    """Lädt Tageskurse für alle Aktien in Blöcken, mit Wiederholungen für fehlende Titel."""
+    import yfinance as yf
+
+    try:
+        yf.config.network.retries = 2
+    except Exception:
+        pass
+    pc = cfg["prices"]
+    result: dict[str, pd.DataFrame] = {}
+    too_short: set[str] = set()          # Daten kamen an, aber zu wenig Historie: kein Netzwerkproblem, nicht wiederholen
+    todo = list(symbols)
+    for attempt in range(int(pc["retries"]) + 1):
+        if not todo:
+            break
+        chunk_size = int(pc["chunk"]) if attempt == 0 else max(5, int(pc["chunk"]) // (2 * attempt))
+        if attempt:
+            wait = 30 * attempt
+            log.info("Wiederholung %d für %d Aktien nach %ds Pause", attempt, len(todo), wait)
+            time.sleep(wait)
+        for i in range(0, len(todo), chunk_size):
+            chunk = todo[i:i + chunk_size]
+            try:
+                raw = yf.download(chunk, period=pc["period"], interval="1d", auto_adjust=False, actions=True,
+                                  group_by="ticker", threads=True, progress=False)
+                frames = split_frames(raw, chunk)
+            except Exception as exc:      # Netzwerk- oder Yahoo-Fehler: später erneut versuchen
+                log.warning("Abruf fehlgeschlagen (%s): %s", ",".join(chunk[:3]), exc)
+                frames = {}
+            for sym, df in frames.items():
+                if len(df) >= int(pc["min_bars"]):
+                    result[sym] = df
+                else:
+                    too_short.add(sym)
+            time.sleep(float(pc["pause"]))
+        todo = [s for s in symbols if s not in result and s not in too_short]
+    if too_short:
+        log.warning("Zu kurze Kurshistorie (unter %d Tagen): %s", int(pc["min_bars"]), ", ".join(sorted(too_short)))
+    if todo:
+        log.warning("Ohne Kursdaten: %s", ", ".join(todo))
+    return result
+
+
+def to_weekly(df: pd.DataFrame) -> pd.DataFrame:
+    """Wochenkerzen (Woche endet freitags). Die laufende Woche ist als letzte, unfertige Kerze enthalten."""
+    agg = {"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}
+    w = df.resample("W-FRI").agg(agg)
+    return w.dropna(subset=["Close"])
+
+
+def to_monthly(df: pd.DataFrame) -> pd.DataFrame:
+    agg = {"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}
+    try:
+        m = df.resample("ME").agg(agg)
+    except ValueError:                    # ältere pandas-Versionen kennen nur "M"
+        m = df.resample("M").agg(agg)
+    return m.dropna(subset=["Close"])
+
+
+def split_factor_after(df: pd.DataFrame, date: str | pd.Timestamp) -> float:
+    """Produkt aller Split-Verhältnisse nach einem Datum (z. B. 4.0 nach einem 4:1-Split)."""
+    s = df["Stock Splits"]
+    s = s[(s.index > pd.Timestamp(date)) & (s > 0)]
+    return float(np.prod(s.values)) if len(s) else 1.0
+
+
+def close_on_or_before(df: pd.DataFrame, date: str | pd.Timestamp) -> float:
+    sub = df.loc[:pd.Timestamp(date), "Close"]
+    return float(sub.iloc[-1]) if len(sub) else float("nan")
+
+
+def dividends_between(df: pd.DataFrame, start: str | pd.Timestamp, end: str | pd.Timestamp) -> float:
+    """Summe der Dividenden je Aktie im Zeitraum (start, end]. NaN, wenn die Kurshistorie den Zeitraum nicht abdeckt."""
+    if df is None or len(df) == 0 or "Dividends" not in df.columns:
+        return float("nan")
+    a, b = pd.Timestamp(start), pd.Timestamp(end)
+    if df.index[0] > a + pd.Timedelta(days=10) or df.index[-1] < b - pd.Timedelta(days=10):
+        return float("nan")
+    d = df["Dividends"]
+    return float(d[(d.index > a) & (d.index <= b)].sum())

@@ -1,0 +1,210 @@
+"""Technische Auswertung einer Aktie: alle Signale auf Tages-, Wochen- und Monatsbasis."""
+from __future__ import annotations
+
+import math
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from . import indicators as ind
+from . import vh
+from .prices import to_monthly, to_weekly
+
+NAN = float("nan")
+
+# Code, Bezeichnung, Gruppe. Reihenfolge = Reihenfolge im Dashboard.
+SIGNALS: list[tuple[str, str, str]] = [
+    ("vh_s1_w", "Hole im fallenden blauen Band (S1), Woche", "VH-System"),
+    ("vh_step_w", "Leiter-Stufe S2–S4, Woche", "VH-System"),
+    ("vh_up_w", "Schluss über Hole, Woche", "VH-System"),
+    ("sweep_w", "Sweep unter Tief, Woche", "VH-System"),
+    ("vh_s1_d", "Hole im fallenden blauen Band (S1), Tag", "VH-System"),
+    ("vh_step_d", "Leiter-Stufe S2–S4, Tag", "VH-System"),
+    ("vh_up_d", "Schluss über Hole, Tag", "VH-System"),
+    ("sweep_d", "Sweep unter Tief, Tag", "VH-System"),
+    ("rsi_div_w", "RSI-Divergenz, Woche", "RSI"),
+    ("rsi_div_d", "RSI-Divergenz, Tag", "RSI"),
+    ("rsi_w_os", "Wochen-RSI unter {rsi:g}", "RSI"),
+    ("u_sma200w", "{pct:g} % unter SMA 200 Wochen", "Durchschnitte"),
+    ("u_sma50w", "{pct:g} % unter SMA 50 Wochen", "Durchschnitte"),
+    ("u_sma100d", "{pct:g} % unter SMA 100 Tage", "Durchschnitte"),
+    ("capit_w", "Kapitulations-Volumen, Woche", "Volumen"),
+    ("capit_d", "Kapitulations-Volumen, Tag", "Volumen"),
+]
+
+
+def signal_list(cfg: dict) -> list[dict[str, str]]:
+    """Signale mit ausgeschriebenen Schwellen, so wie sie im Dashboard heißen."""
+    sc = cfg["signals"]
+    return [{"code": c, "label": lab.format(rsi=float(sc["rsi_w_oversold"]), pct=abs(float(sc["below_sma_pct"]))), "group": g}
+            for c, lab, g in SIGNALS]
+
+
+CANDLE = {2: "rot", 1: "dunkelblau", -2: "gelb", -1: "hellblau"}
+HOLE_STATE = {0: "kein", 1: "offen", 2: "Ausbruch oben", 3: "Bruch unten", 4: "abgelaufen"}
+LADDER_STATE = {0: "keine", 1: "läuft", 2: "komplett", 3: "gestoppt"}
+
+
+def _fin(x: Any) -> float | None:
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
+def _arr(df: pd.DataFrame) -> tuple[np.ndarray, ...]:
+    return tuple(df[c].to_numpy(dtype=float) for c in ("Open", "High", "Low", "Close", "Volume"))
+
+
+def _vh_fields(res: dict, close: float, suffix: str) -> dict[str, Any]:
+    """Endzustand des VH-Systems für einen Zeitrahmen."""
+    n = res["n"]
+    whale = _fin(res["whale"][-1]) if n else None
+    poc = _fin(res["poc"][-1]) if n else None
+    out = {
+        f"candle_{suffix}": CANDLE.get(int(res["cstate"][-1])) if n else None,
+        f"band_{suffix}": ("rot" if bool(res["rib_red"][-1]) else "blau") if n else None,
+        f"band_fall_{suffix}": bool(res["rib_desc"][-1]) if n else None,
+        f"hole_{suffix}": HOLE_STATE[res["vh_state"]],
+        f"hole_bot_{suffix}": _fin(res["vh_bot"]),
+        f"hole_top_{suffix}": _fin(res["vh_top"]),
+        f"hole_type_{suffix}": (("blau" if res["vh_blue"] else "rot") if res["vh_state"] else None),
+        f"hole_age_{suffix}": res["vh_age"],
+        f"ladder_{suffix}": res["lad_pct"] if res["lad_state"] in (1, 2) else None,
+        f"ladder_state_{suffix}": LADDER_STATE[res["lad_state"]],
+        f"ladder_res_{suffix}": _fin(res["lad_res"]) if res["lad_state"] == 1 and not res["lad3"] else None,
+        f"whales_{suffix}": whale,
+        f"retail_{suffix}": _fin(res["retail"][-1]) if n else None,
+        f"poc_{suffix}": poc,
+        f"poc_dist_{suffix}": ((close / poc - 1.0) * 100.0) if poc else None,
+        f"overhead_{suffix}": _fin(res["overhead"]),
+        f"liq_up_{suffix}": _fin(res["liq_up"]),
+        f"liq_dn_{suffix}": _fin(res["liq_dn"]),
+        f"vh_dn_age_{suffix}": ind.bars_since(res["ev_dn"]),
+        f"stop_age_{suffix}": ind.bars_since(res["ev_inv"]),
+    }
+    return out
+
+
+def _chart_series(bars: pd.DataFrame, res: dict, div: np.ndarray, cap: np.ndarray, keep: int) -> dict[str, Any]:
+    """Kurs, Volumen, Band und Signal-Zeitpunkte der letzten `keep` Bars für das Diagramm der Aktienseite."""
+    n = len(bars)
+    lo = max(0, n - keep)
+
+    def idx(mask: np.ndarray) -> list[int]:
+        return [int(i) for i in np.flatnonzero(np.asarray(mask, dtype=bool)[lo:])]
+
+    epoch = pd.Timestamp("1970-01-01")
+    out = {
+        "t": [int((ts - epoch).days) for ts in bars.index[lo:]],
+        "c": [float(x) for x in bars["Close"].to_numpy()[lo:]],
+        "v": [int(round(float(x) / 1000.0)) for x in bars["Volume"].to_numpy()[lo:]],     # in Tausend Stück
+        "rib": "".join("1" if x else "0" for x in res["rib_red"][lo:]),
+        "ev": {
+            "s1": idx(res["ev_s1"]), "step": idx(res["ev_s2"] | res["ev_s3"] | res["ev_s4"]), "up": idx(res["ev_up"]),
+            "stop": idx(res["ev_inv"]), "sweep": idx(res["sweep_lo"]), "div": idx(div), "capit": idx(cap),
+        },
+        "zone": None,
+    }
+    if res["vh_state"] in (1, 2, 3) and res.get("vh_start") is not None and _fin(res["vh_top"]) is not None:
+        out["zone"] = {"i0": max(0, int(res["vh_start"]) - lo), "top": float(res["vh_top"]), "bot": float(res["vh_bot"]),
+                       "state": HOLE_STATE[res["vh_state"]]}
+    return out
+
+
+def analyse(df: pd.DataFrame, float_shares: float | None, cfg: dict) -> dict[str, Any]:
+    """Alle technischen Felder und die Liste der aktiven Signale für eine Aktie."""
+    sc, vc = cfg["signals"], cfg["vh"]
+    w = to_weekly(df)
+    m = to_monthly(df)
+    o, h, l, c, v = _arr(df)
+    wo, wh, wl, wc, wv = _arr(w)
+    _, mh, ml, mc, _ = _arr(m)
+    n = len(c)
+    close = float(c[-1])
+
+    out: dict[str, Any] = {
+        "price": close,
+        "date": df.index[-1].strftime("%Y-%m-%d"),
+        "chg_1d": (close / c[-2] - 1.0) * 100.0 if n > 1 else None,
+        "chg_5d": (close / c[-6] - 1.0) * 100.0 if n > 5 else None,
+        "chg_1m": (close / c[-22] - 1.0) * 100.0 if n > 21 else None,
+        "chg_1y": (close / c[-253] - 1.0) * 100.0 if n > 252 else None,
+    }
+    hi52 = float(np.max(h[-252:])) if n else NAN
+    lo52 = float(np.min(l[-252:])) if n else NAN
+    out["hi52_dist"] = (close / hi52 - 1.0) * 100.0 if hi52 > 0 else None
+    out["lo52_dist"] = (close / lo52 - 1.0) * 100.0 if lo52 > 0 else None
+
+    # RSI und Durchschnitte
+    rsi_d = ind.rsi(c, sc["rsi_len"])
+    rsi_w = ind.rsi(wc, sc["rsi_len"])
+    out["rsi_d"] = _fin(rsi_d[-1])
+    out["rsi_w"] = _fin(rsi_w[-1]) if len(rsi_w) else None
+    out["sma100d_dist"] = _fin(ind.pct_vs_sma(c, 100))
+    out["sma50w_dist"] = _fin(ind.pct_vs_sma(wc, 50))
+    out["sma200w_dist"] = _fin(ind.pct_vs_sma(wc, 200))
+
+    dv = sc["divergence"]
+    div_d = ind.bullish_divergence(l, rsi_d, dv["pivot_d"], dv["max_gap_d"], dv["min_gap"], dv["rsi_max_first"])
+    div_w = ind.bullish_divergence(wl, rsi_w, dv["pivot_w"], dv["max_gap_w"], dv["min_gap"], dv["rsi_max_first"])
+    cp = sc["capitulation"]
+    cap_d = ind.capitulation(l, c, v, cp["low_lookback_d"], cp["vol_avg_d"], cp["vol_mult_d"])
+    cap_w = ind.capitulation(wl, wc, wv, cp["low_lookback_w"], cp["vol_avg_w"], cp["vol_mult_w"])
+
+    # VH-System auf Tages- und Wochenbasis, Kerze/Band zusätzlich auf Monatsbasis
+    rd = vh.compute(o, h, l, c, v, float_shares, vc)
+    rw = vh.compute(wo, wh, wl, wc, wv, float_shares, vc)
+    out.update(_vh_fields(rd, close, "d"))
+    out.update(_vh_fields(rw, close, "w"))
+    if len(mc) >= 3:
+        mcs, _, mfast, mslow = vh.candle_band(mh, ml, mc, vc)
+        out["candle_m"] = CANDLE.get(int(mcs[-1]))
+        out["band_m"] = "rot" if mfast[-1] > mslow[-1] else "blau"
+    else:
+        out["candle_m"] = out["band_m"] = None
+
+    # ── Signale: Ereignisse mit Alter in Bars, Zustände mit Alter 0 ──
+    ages: dict[str, int | None] = {
+        "vh_s1_w": ind.bars_since(rw["ev_s1"]),
+        "vh_step_w": ind.bars_since(rw["ev_s2"] | rw["ev_s3"] | rw["ev_s4"]),
+        "vh_up_w": ind.bars_since(rw["ev_up"]),
+        "sweep_w": ind.bars_since(rw["sweep_lo"]),
+        "vh_s1_d": ind.bars_since(rd["ev_s1"]),
+        "vh_step_d": ind.bars_since(rd["ev_s2"] | rd["ev_s3"] | rd["ev_s4"]),
+        "vh_up_d": ind.bars_since(rd["ev_up"]),
+        "sweep_d": ind.bars_since(rd["sweep_lo"]),
+        "rsi_div_w": ind.bars_since(div_w),
+        "rsi_div_d": ind.bars_since(div_d),
+        "capit_w": ind.bars_since(cap_w),
+        "capit_d": ind.bars_since(cap_d),
+    }
+    thr = -abs(float(sc["below_sma_pct"]))
+    states = {
+        "rsi_w_os": out["rsi_w"] is not None and out["rsi_w"] < float(sc["rsi_w_oversold"]),
+        "u_sma200w": out["sma200w_dist"] is not None and out["sma200w_dist"] <= thr,
+        "u_sma50w": out["sma50w_dist"] is not None and out["sma50w_dist"] <= thr,
+        "u_sma100d": out["sma100d_dist"] is not None and out["sma100d_dist"] <= thr,
+    }
+    active: list[str] = []
+    sig_age: dict[str, int] = {}
+    for code, _label, _group in SIGNALS:
+        if code in states:
+            if states[code]:
+                active.append(code)
+                sig_age[code] = 0
+            continue
+        age = ages.get(code)
+        limit = int(sc["recent_weeks"]) if code.endswith("_w") else int(sc["recent_days"])
+        if age is not None and age < limit:
+            active.append(code)
+            sig_age[code] = age
+    out["signals"] = active
+    out["sig_age"] = sig_age
+    out["n_sig"] = len(active)
+    out["bars_d"] = n
+    out["bars_w"] = len(wc)
+    out["_series"] = {"w": _chart_series(w, rw, div_w, cap_w, 530), "d": _chart_series(df, rd, div_d, cap_d, 380)}
+    return out

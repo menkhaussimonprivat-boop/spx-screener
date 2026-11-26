@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>S&amp;P 500 Screener</title>
+<style>
+:root {
+  --paper: #F2F4F8; --surface: #FFFFFF; --ink: #15213B; --muted: #5C6882; --line: #D9DFEA; --tint: #E9EDF5;
+  --accent: #6C4BD8; --pos: #17805A; --neg: #C23B2E; --amber: #B97A00; --teal: #008C9A;
+  --s1: #6C4BD8; --s2: #008C9A; --s3: #B97A00; --ctx: #5C6882; --ctx2: #A9B3C7;   /* Diagrammreihen, mit dem Farbprüfer validiert */
+  --c-red: #E53935; --c-dblue: #1E3A8A; --c-yellow: #FDD835; --c-lblue: #64B5F6; --band-blue: #1E88E5;
+  --ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --din: "DIN Alternate", Bahnschrift, "DIN 2014", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+  --rail: 272px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0F1727; --surface: #172136; --ink: #E7ECF6; --muted: #9AA6BE; --line: #2A364F; --tint: #1E2A43;
+    --accent: #A58BFF; --pos: #4CC38A; --neg: #FF7A6B; --amber: #F0B429; --teal: #4FD1DC; --c-dblue: #3B5BD9;
+    --s1: #8E72EE; --s2: #1FA3B0; --s3: #CC9210; --ctx: #9AA6BE; --ctx2: #5A6784;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.45 var(--ui); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.num { font-family: var(--din); font-variant-numeric: tabular-nums lining-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Kopf */
+.top { display: flex; align-items: baseline; gap: 16px; padding: 18px 20px 10px; flex-wrap: wrap; }
+.top h1 { margin: 0; font: 700 30px/1 var(--din); letter-spacing: .01em; }
+.stand { margin: 0; color: var(--muted); font-size: 13px; }
+.stand b { color: var(--ink); font-weight: 600; }
+.banner { margin: 0 20px 10px; padding: 9px 12px; border-left: 4px solid var(--amber); background: var(--surface); font-size: 14px; }
+.banner[hidden] { display: none; }
+
+/* Aufbau: Filterleiste links, Liste rechts */
+.layout { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); align-items: start; }
+.rail { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; padding: 8px 16px 32px 20px; }
+.rail-head { display: none; }
+main { min-width: 0; padding: 0 20px 48px 4px; }
+
+/* Filter */
+.rail fieldset { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 12px 0 14px; min-width: 0; }
+.rail legend { padding: 0; font: 700 16px/1.2 var(--din); float: left; width: 100%; margin-bottom: 8px; }
+.rail legend + * { clear: both; }
+.rail label { display: block; font-size: 13.5px; }
+.field { margin-top: 8px; }
+.field > span { display: block; color: var(--muted); font-size: 12.5px; margin-bottom: 3px; }
+.rail input[type=search], .rail input[type=number], .rail select {
+  width: 100%; padding: 7px 9px; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; }
+.inline { display: flex; gap: 6px; align-items: center; }
+.inline input[type=number] { width: 76px; flex: none; }
+.inline select { width: auto; flex: 1; min-width: 0; }
+.check { display: flex !important; gap: 8px; align-items: center; padding: 3px 0; cursor: pointer; }
+.check input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.check .cnt { margin-left: auto; color: var(--muted); font-size: 12px; }
+.check i { flex: none; width: 5px; height: 14px; border-radius: 1px; background: currentColor; }
+.group-name { margin: 10px 0 2px; color: var(--muted); font-size: 12.5px; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; margin-bottom: 4px; }
+.seg label { flex: 1; text-align: center; padding: 5px 4px; font-size: 12.5px; cursor: pointer; background: var(--surface); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + span { color: var(--surface); }
+.seg label:has(input:checked) { background: var(--ink); color: var(--surface); }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.btn { padding: 7px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.fam-vh { color: var(--accent); } .fam-rsi { color: var(--teal); } .fam-sma { color: var(--amber); } .fam-vol { color: var(--neg); }
+
+/* Werkzeugleiste */
+.toolbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 6px 0 10px; }
+.tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.tabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 6px 10px 5px; font: 600 16px/1.2 var(--din); color: var(--muted); white-space: nowrap; }
+.tabs button[aria-selected=true] { color: var(--ink); border-bottom-color: var(--accent); }
+.count { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.count b { color: var(--ink); }
+.only-narrow { display: none; }
+.sortbox { display: none; }
+
+/* Tabelle (breite Bildschirme) */
+.tablewrap { background: var(--surface); border: 1px solid var(--line); overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+thead th { position: sticky; top: 0; z-index: 2; background: var(--surface); border-bottom: 2px solid var(--ink); padding: 0; text-align: right; font-weight: 600; white-space: nowrap; }
+thead th.plain { padding: 9px 10px 7px; font: 600 13px/1.2 var(--ui); }
+thead th button { width: 100%; background: none; border: 0; padding: 9px 10px 7px; text-align: inherit; font: 600 13px/1.2 var(--ui); }
+thead th[aria-sort] button { color: var(--accent); }
+thead th[aria-sort=ascending] button::after { content: " ▲"; font-size: 9px; }
+thead th[aria-sort=descending] button::after { content: " ▼"; font-size: 9px; }
+th.left, td.left { text-align: left; }
+tbody td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+tbody tr { cursor: pointer; }
+tbody tr:hover td { background: var(--tint); }
+td.name, th.name { position: sticky; left: 0; background: var(--surface); text-align: left; z-index: 1; }
+thead th.name { z-index: 3; }
+tbody tr:hover td.name { background: var(--tint); }
+.tk { font: 700 16px/1.1 var(--din); background: none; border: 0; padding: 0; display: block; }
+.co { display: block; color: var(--muted); font-size: 12px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+.pos { color: var(--pos); } .neg { color: var(--neg); } .dim { color: var(--muted); }
+
+/* Signal-Leiste: ein Feld je Signal, aktive leuchten in der Farbe ihrer Gruppe */
+.strip { display: inline-flex; align-items: flex-end; gap: 2px; vertical-align: middle; height: 16px; }
+.strip i { width: 5px; height: 14px; border-radius: 1px; background: var(--line); }
+.strip i.gap { margin-left: 4px; }
+.strip i.day { height: 9px; }
+.strip i.on { background: currentColor; }
+.strip i.new { box-shadow: 0 -3px 0 0 var(--surface), 0 -5px 0 0 currentColor; }
+.sq { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 5px; }
+.sq.rot { background: var(--c-red); } .sq.dunkelblau { background: var(--c-dblue); }
+.sq.gelb { background: var(--c-yellow); } .sq.hellblau { background: var(--c-lblue); } .sq.blau { background: var(--band-blue); }
+.qbar { display: inline-flex; gap: 2px; vertical-align: middle; }
+.qbar i { width: 6px; height: 12px; border-radius: 1px; background: var(--line); }
+.qbar i.y { background: var(--ink); } .qbar i.na { background: none; border: 1px dashed var(--muted); }
+
+/* Liste (schmale Bildschirme) */
+.rows { background: var(--surface); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.row { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 14px; }
+.row:last-child { border-bottom: 0; }
+.row .l1 { display: flex; align-items: center; gap: 10px; }
+.row .l1 .tk { flex: none; }
+.row .l1 .co { flex: 1; min-width: 0; max-width: none; white-space: nowrap; font-size: 13px; }
+.row .l2 { display: flex; gap: 2px 13px; margin-top: 5px; font-size: 13.5px; align-items: baseline; flex-wrap: wrap; }
+.row .l2 span span { color: var(--muted); font-size: 12px; margin-right: 4px; }
+.empty { padding: 36px 20px; text-align: center; color: var(--muted); background: var(--surface); border: 1px solid var(--line); }
+.empty p { margin: 0 0 12px; }
+.foot { margin-top: 14px; color: var(--muted); font-size: 12.5px; max-width: 78ch; }
+.foot a { color: inherit; }
+
+/* Detailansicht */
+dialog { border: 0; padding: 0; background: var(--surface); color: var(--ink); width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
+dialog::backdrop { background: rgba(10, 16, 30, .55); }
+.d-head { position: sticky; top: 0; z-index: 3; background: var(--surface); border-bottom: 2px solid var(--ink); }
+.d-head .bar { max-width: 1180px; margin: 0 auto; padding: 10px 18px 6px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; }
+.d-head h2 { margin: 0; font: 700 26px/1 var(--din); }
+.d-head p { margin: 0; color: var(--muted); font-size: 13px; grid-column: 2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d-head .px { grid-row: 1 / span 2; grid-column: 3; text-align: right; font: 700 22px/1.1 var(--din); white-space: nowrap; }
+.d-head .px small { display: block; font: 400 13px/1.3 var(--ui); }
+.d-head .close { grid-row: 1 / span 2; padding: 7px 11px; }
+.snav { max-width: 1180px; margin: 0 auto; padding: 0 12px 6px; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.snav::-webkit-scrollbar { display: none; }
+.snav button { flex: none; background: none; border: 0; padding: 6px 8px; border-radius: 4px; color: var(--muted); font-size: 13.5px; }
+.snav button:hover { background: var(--tint); color: var(--ink); }
+.d-body { max-width: 1180px; margin: 0 auto; padding: 0 18px 48px; }
+.d-body section { scroll-margin-top: 108px; }
+.d-body h3 { font: 700 21px/1.2 var(--din); margin: 30px 0 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+.d-body section:first-child h3 { border-top: 0; margin-top: 4px; }
+.d-body h4 { font: 700 15px/1.3 var(--ui); margin: 22px 0 6px; }
+.d-body .kv, .d-body .siglist, .d-body .crit, .d-body .fpe { max-width: 760px; }
+.d-body p.note { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; max-width: 72ch; }
+.kv { display: grid; grid-template-columns: minmax(120px, 1.1fr) 1fr 1fr; font-size: 14px; }
+.kv.two { grid-template-columns: minmax(150px, 1.4fr) 1fr; }
+.kv > * { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.kv .h { color: var(--muted); font-size: 12.5px; border-bottom-color: var(--ink); }
+.kv .k { color: var(--muted); }
+.siglist { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.siglist li { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.siglist i { flex: none; width: 5px; height: 13px; border-radius: 1px; background: currentColor; align-self: center; }
+.siglist em { margin-left: auto; font-style: normal; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.fpe { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 2px solid var(--ink); }
+.fpe div { padding: 7px 6px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); }
+.fpe div:last-child { border-right: 0; }
+.fpe small { display: block; color: var(--muted); font-size: 12px; }
+.fpe b { font: 700 19px/1.2 var(--din); }
+.fpe .est b { font-weight: 400; }
+.crit { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.crit li { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+.crit .m { font-weight: 700; } .crit .y .m { color: var(--pos); } .crit .n .m { color: var(--neg); } .crit .na { color: var(--muted); }
+.links { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+.links a { color: var(--accent); }
+.close { background: none; border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; }
+
+@media (max-width: 899px) {
+  body { font-size: 15px; }
+  .top { padding: 14px 14px 8px; gap: 4px 12px; }
+  .top h1 { font-size: 26px; }
+  .banner { margin: 0 14px 8px; }
+  .layout { display: block; }
+  main { padding: 0 0 40px; }
+  .toolbar { padding: 4px 14px 8px; gap: 8px 10px; }
+  .tabs { order: 3; width: 100%; margin: 0 -4px; }
+  .only-narrow { display: inline-block; }
+  .sortbox { display: block; flex: 1; min-width: 0; }
+  .sortbox select { width: 100%; padding: 7px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; }
+  .count { width: 100%; order: 4; margin: 0; }
+  .foot { padding: 0 14px; }
+  .rail { display: none; position: fixed; inset: 0; z-index: 20; max-height: none; background: var(--paper); padding: 0 16px 90px; }
+  body.filters-open { overflow: hidden; }
+  body.filters-open .rail { display: block; }
+  .rail-head { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: var(--paper); padding: 14px 0 10px; z-index: 1; }
+  .rail-head h2 { margin: 0; font: 700 22px/1 var(--din); }
+  .rail-foot { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); display: flex; gap: 10px; }
+  .rail-foot .btn { flex: 1; padding: 11px; }
+  .rail input[type=search], .rail input[type=number], .rail select { padding: 10px; font-size: 16px; }
+  .check { padding: 7px 0; }
+  .check input { width: 20px; height: 20px; }
+  dialog { width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; margin: 0; }
+  .kv { grid-template-columns: minmax(96px, 1fr) 1fr 1fr; font-size: 13.5px; }
+}
+
+/* Aktienseite: Diagramme */
+.cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 24px 30px; margin-top: 8px; }
+.cgrid.wide { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.cgrid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cgrid.four { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.fig { margin: 0; min-width: 0; }
+.figwide { max-width: 760px; margin-top: 14px; }
+.fig figcaption { margin-bottom: 4px; }
+.fig figcaption b { display: block; font: 700 15px/1.3 var(--ui); }
+.fig figcaption span { display: block; color: var(--muted); font-size: 12.5px; }
+.nodata .fig, .nodata [data-needs], .nofy [data-needs], .nofy .fig:not([data-fig^="px"]) { display: none; }
+.chart .plot { position: relative; touch-action: pan-y; border-radius: 3px; }
+.chart .plot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chart svg { display: block; overflow: visible; }
+.chart .grid { stroke: var(--line); stroke-width: 1; shape-rendering: crispEdges; }
+.chart .grid.base, .chart .tick { stroke: var(--ctx2); }
+.chart .ax { font: 11px var(--ui); fill: var(--muted); font-variant-numeric: tabular-nums; }
+.chart .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .ln.ctx { stroke-width: 1.5; }
+.chart .ref { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 5 4; }
+.chart .reflab, .chart .endlab { font: 11.5px var(--ui); fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+.chart .endlab { font-weight: 600; font-variant-numeric: tabular-nums; }
+.chart .dot { stroke: var(--surface); stroke-width: 2; }
+.chart .zone { fill: var(--s1); fill-opacity: .14; }
+.chart .notch { stroke: var(--surface); stroke-width: 2.5; }
+.chart .hband { fill: var(--ink); fill-opacity: .07; }
+.chart .cross { stroke: var(--muted); stroke-width: 1; }
+.pcap { color: var(--muted); font-size: 12.5px; margin: 10px 0 2px; }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12.5px; margin: 2px 0 4px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.key { flex: none; display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.key.rect { width: 10px; height: 10px; }
+.key.tick { width: 3px; height: 9px; }
+.tip { position: absolute; top: 2px; z-index: 2; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--ctx2); border-radius: 4px; padding: 6px 9px; font-size: 12.5px; line-height: 1.45; white-space: nowrap; box-shadow: 0 3px 10px rgba(10, 16, 30, .18); }
+.tip .th { display: block; font-weight: 400; color: var(--muted); }
+.tip .tr { display: flex; align-items: center; gap: 6px; }
+.tip .tr strong { font-variant-numeric: tabular-nums; }
+.tip .tr span, .tip .tx { color: var(--muted); }
+.ctable { margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+.ctable summary { cursor: pointer; width: fit-content; padding: 3px 0; }
+.ctable .scroll { max-height: 260px; overflow: auto; margin-top: 4px; border: 1px solid var(--line); }
+.ctable table { border-collapse: collapse; width: 100%; color: var(--ink); font-variant-numeric: tabular-nums; }
+.ctable th, .ctable td { padding: 3px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.ctable th { position: sticky; top: 0; background: var(--surface); font-weight: 600; }
+.ctable th:first-child, .ctable td:first-child { text-align: left; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px 24px; margin: 4px 0 16px; }
+.kpis div { border-top: 2px solid var(--ink); padding-top: 5px; min-width: 0; }
+.kpis dt { color: var(--muted); font-size: 12.5px; }
+.kpis dd { margin: 0; font: 700 20px/1.25 var(--din); font-variant-numeric: normal; overflow-wrap: anywhere; }
+.kpis small { display: block; color: var(--muted); font-size: 12px; }
+.range { position: relative; height: 74px; margin: 6px 0 8px; max-width: 760px; }
+.range .rline { position: absolute; left: 4%; right: 4%; top: 36px; height: 2px; background: var(--line); }
+.range .rspan { position: absolute; top: 31px; height: 12px; background: var(--s1); opacity: .2; border-radius: 2px; }
+.range .rmark { position: absolute; top: 29px; width: 2px; height: 16px; margin-left: -1px; background: var(--s1); }
+.range .rmark.fv { width: 4px; margin-left: -2px; top: 25px; height: 24px; }
+.range .rmark.price { background: var(--ink); width: 3px; margin-left: -1.5px; top: 23px; height: 26px; }
+.range .rmark span { position: absolute; top: 28px; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 600 13px/1 var(--din); color: var(--ink); }
+.range .rmark.up span { top: auto; bottom: 30px; }
+.range .rmark.l span { left: 0; transform: none; }
+.range .rmark.r span { left: auto; right: 0; transform: none; }
+.meters { max-width: 760px; }
+.mrow { display: grid; grid-template-columns: minmax(150px, 1.3fr) minmax(90px, 2fr) 118px; gap: 14px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.mname { font-size: 14.5px; font-weight: 600; }
+.mname small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; }
+.mbar { position: relative; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--s1) 16%, var(--surface)); }
+.mbar i { display: block; height: 100%; border-radius: 4px; background: var(--s1); }
+.mbar::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--ctx); }
+.mval { text-align: right; }
+.mval b { font: 700 18px/1 var(--din); }
+.mval small { display: block; color: var(--muted); font-size: 12px; }
+.only-wide { display: none; }
+@media (min-width: 900px) { .only-wide { display: inline; } }
+@media (max-width: 899px) {
+  .cgrid.wide, .cgrid.two { grid-template-columns: minmax(0, 1fr); }
+  .d-head .bar { padding: 8px 14px 4px; gap: 2px 10px; }
+  .d-head h2 { font-size: 22px; }
+  .d-body { padding: 0 14px 40px; }
+}
+@media (max-width: 560px) {
+  .cgrid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
+  .mrow { grid-template-columns: minmax(0, 1fr) 104px; gap: 4px 10px; }
+  .mbar { grid-column: 1 / -1; order: 3; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+}
+@media (min-width: 900px) { .rail-foot .apply { display: none; } .rail-foot { padding-top: 14px; } }
+@media (prefers-reduced-motion: no-preference) { dialog[open] { animation: rise .16s ease-out; } }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>S&amp;P 500 Screener</h1>
+  <p class="stand" id="stand">Daten werden geladen</p>
+</header>
+<div class="banner" id="banner" hidden></div>
+
+<div class="layout">
+  <aside class="rail" id="rail" aria-label="Filter">
+    <div class="rail-head"><h2>Filter</h2><button class="close" type="button" data-act="closeFilters">Schließen</button></div>
+    <form id="filters" onsubmit="return false">
+      <label class="field" style="margin:0 0 12px"><span>Ticker oder Name</span><input type="search" name="q" autocomplete="off" placeholder="z. B. NVDA"></label>
+
+      <fieldset>
+        <legend>Signale</legend>
+        <div class="seg" role="radiogroup" aria-label="Verknüpfung der gewählten Signale">
+          <label><input type="radio" name="sigMode" value="any" checked><span>mindestens eines</span></label>
+          <label><input type="radio" name="sigMode" value="all"><span>alle gewählten</span></label>
+        </div>
+        <div id="sigBoxes"></div>
+        <label class="check" style="margin-top:10px"><input type="checkbox" name="onlyNew"> nur neue seit dem letzten Lauf</label>
+        <label class="field"><span>Mindestanzahl aktiver Signale</span><input type="number" name="minSig" min="0" max="16" step="1" inputmode="numeric"></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Bewertung</legend>
+        <label class="field"><span>Fair Value nach Methode</span><select name="fvMethod" id="fvMethod"></select></label>
+        <label class="field"><span>Kurs mindestens so viel Prozent unter dem Fair Value</span><input type="number" name="minUpside" step="5" inputmode="decimal" placeholder="z. B. 20"></label>
+        <div class="field"><span>Erwartetes KGV höchstens</span>
+          <div class="inline"><input type="number" name="maxPe" min="0" step="1" inputmode="decimal" aria-label="Erwartetes KGV höchstens">
+            <select name="peYear" aria-label="Jahr der Schätzung"><option value="1">im Jahr +1</option><option value="2">im Jahr +2</option><option value="3">im Jahr +3</option><option value="4">im Jahr +4</option><option value="5">im Jahr +5</option></select></div></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Qualität</legend>
+        <label class="field"><span>Mindestens so viele von 10 Punkten</span><input type="number" name="minQuality" min="0" max="10" step="1" inputmode="numeric"></label>
+        <label class="check" style="margin-top:8px"><input type="checkbox" name="completeOnly"> nur Aktien mit vollständigen Daten</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Technik</legend>
+        <label class="field"><span>Wochen-RSI höchstens</span><input type="number" name="maxRsiW" min="0" max="100" step="1" inputmode="decimal"></label>
+        <label class="field"><span>Mindestens so viel Prozent unter dem SMA 200 Wochen</span><input type="number" name="below200" min="0" step="5" inputmode="decimal"></label>
+        <label class="field"><span>Mindestens so viel Prozent unter dem SMA 50 Wochen</span><input type="number" name="below50" min="0" step="5" inputmode="decimal"></label>
+        <label class="field"><span>Mindestens so viel Prozent unter dem SMA 100 Tage</span><input type="number" name="below100" min="0" step="5" inputmode="decimal"></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Sektor</legend>
+        <select name="sector" id="sector" aria-label="Sektor"><option value="">Alle Sektoren</option></select>
+      </fieldset>
+
+      <div class="rail-foot">
+        <button class="btn" type="button" data-act="reset">Filter zurücksetzen</button>
+        <button class="btn primary apply" type="button" data-act="closeFilters" id="applyBtn">Ergebnisse zeigen</button>
+      </div>
+    </form>
+  </aside>
+
+  <main>
+    <div class="toolbar">
+      <button class="btn only-narrow" type="button" data-act="openFilters" id="filterBtn">Filter</button>
+      <label class="sortbox"><span class="sr">Sortieren nach</span><select id="sortSel"></select></label>
+      <div class="tabs" role="tablist" aria-label="Ansicht" id="tabs"></div>
+      <p class="count" id="count"></p>
+    </div>
+    <div id="out"></div>
+    <p class="foot" id="foot"></p>
+  </main>
+</div>
+
+<dialog id="detail" aria-labelledby="dTitle"></dialog>
+
+<script src="logic.js"></script>
+<script src="charts.js"></script>
+<script src="stock.js"></script>
+<script>
+(function () {
+  'use strict';
+  var L = window.ScreenerLogic;
+  var META = null, ROWS = [], STATE = L.decodeState(location.hash);
+  var FAM = { 'VH-System': 'fam-vh', 'RSI': 'fam-rsi', 'Durchschnitte': 'fam-sma', 'Volumen': 'fam-vol' };
+  var STATE_SIGNALS = { rsi_w_os: 1, u_sma200w: 1, u_sma50w: 1, u_sma100d: 1 };
+  var narrow = window.matchMedia('(max-width: 899px)');
+
+  /* Spalten: Bezeichnung, kurze Form für die Liste am Handy, Erklärung, Darstellung */
+  var COL = {
+    price: { label: 'Kurs', short: 'Kurs', kind: 'price' },
+    chg_1d: { label: 'Tag', short: 'Tag', kind: 'pct', tone: 1, signed: 1, tip: 'Veränderung zum Vortag' },
+    chg_1m: { label: '1 Monat', short: '1 M', kind: 'pct', tone: 1, signed: 1 },
+    chg_1y: { label: '1 Jahr', short: '1 J', kind: 'pct', tone: 1, signed: 1 },
+    strip: { label: 'Signale', kind: 'strip', nosort: 1, left: 1, tip: 'Ein Feld je Signal. Hohe Felder: Woche, niedrige: Tag.' },
+    n_sig: { label: 'Anzahl', short: 'Signale', kind: 'int', tip: 'Zahl der aktiven Signale' },
+    new_n: { label: 'Neu', short: 'neu', kind: 'int', tip: 'Neue Signale seit dem letzten Lauf' },
+    rsi_d: { label: 'RSI Tag', short: 'RSI T', kind: 'num', digits: 0 },
+    rsi_w: { label: 'RSI Woche', short: 'RSI W', kind: 'num', digits: 0 },
+    sma100d_dist: { label: 'zu SMA 100 T', short: 'SMA 100T', kind: 'pct', signed: 1, digits: 0, tip: 'Abstand des Kurses zum 100-Tage-Durchschnitt' },
+    sma50w_dist: { label: 'zu SMA 50 W', short: 'SMA 50W', kind: 'pct', signed: 1, digits: 0, tip: 'Abstand des Kurses zum 50-Wochen-Durchschnitt' },
+    sma200w_dist: { label: 'zu SMA 200 W', short: 'SMA 200W', kind: 'pct', signed: 1, digits: 0, tip: 'Abstand des Kurses zum 200-Wochen-Durchschnitt' },
+    hi52_dist: { label: 'zum 52-W-Hoch', short: '52W-Hoch', kind: 'pct', signed: 1, digits: 0 },
+    quality: { label: 'Qualität', short: 'Q', kind: 'quality', tip: 'Punkte von 10 im Qualitätsscore' },
+    qbar: { label: 'Kriterien 1–10', kind: 'qbar', nosort: 1, left: 1, tip: 'Dunkel: erfüllt. Hell: nicht erfüllt. Gestrichelt: nicht berechenbar.' },
+    fv_sel: { label: 'Fair Value', short: 'FV', kind: 'fv', sort: 'upside' },
+    upside: { label: 'zum Fair Value', short: 'FV', kind: 'pct', tone: 10, signed: 1, digits: 0, tip: 'Positiv: Kurs liegt unter dem Fair Value' },
+    pe_ttm: { label: 'KGV aktuell', short: 'KGV', kind: 'num' },
+    fpe1: { label: 'KGV +1', short: 'KGV+1', kind: 'num', tip: 'Kurs geteilt durch den erwarteten Gewinn im laufenden Geschäftsjahr' },
+    fpe2: { label: 'KGV +2', short: 'KGV+2', kind: 'num' },
+    fpe3: { label: 'KGV +3', short: 'KGV+3', kind: 'num', est: 1, tip: 'Hochgerechnet' },
+    fpe4: { label: 'KGV +4', short: 'KGV+4', kind: 'num', est: 1, tip: 'Hochgerechnet' },
+    fpe5: { label: 'KGV +5', short: 'KGV+5', kind: 'num', est: 1, tip: 'Hochgerechnet' },
+    ev_ebit: { label: 'EV/EBIT', short: 'EV/EBIT', kind: 'num' },
+    rev_cagr: { label: 'Umsatz 10 J', short: 'Umsatz', kind: 'pct', signed: 1, tip: 'Umsatzwachstum pro Jahr über zehn Jahre' },
+    ebit_cagr: { label: 'EBIT 10 J', short: 'EBIT', kind: 'pct', signed: 1, tip: 'EBIT-Wachstum pro Jahr über zehn Jahre' },
+    nd_ebit: { label: 'Schulden/EBIT', short: 'Schulden/EBIT', kind: 'num', tip: 'Nettoschulden geteilt durch EBIT' },
+    roe: { label: 'EK-Rendite', short: 'EKR', kind: 'pct', digits: 0 },
+    roce: { label: 'ROCE', short: 'ROCE', kind: 'pct', digits: 0 },
+    exp_ret: { label: 'Renditeerwartung', short: 'Rendite', kind: 'pct', tip: 'Cashflow-Rendite plus erwartetes Wachstum' },
+    candle_w: { label: 'Kerze W', short: 'W', kind: 'candle', left: 1 },
+    candle_d: { label: 'Kerze T', short: 'T', kind: 'candle', left: 1 },
+    candle_m: { label: 'Kerze M', short: 'M', kind: 'candle', left: 1 },
+    band_w: { label: 'Band W', short: 'Band', kind: 'candle', left: 1 },
+    hole_w: { label: 'Hole W', kind: 'hole', left: 1 },
+    ladder_w: { label: 'Leiter W', short: 'Leiter W', kind: 'ladder', tf: 'w', tip: 'Fortschritt der Kauf-Leiter auf Wochenbasis' },
+    ladder_d: { label: 'Leiter T', short: 'Leiter T', kind: 'ladder', tf: 'd' },
+    whales_w: { label: 'Whales W', short: 'Whales', kind: 'pct', digits: 0 },
+    poc_dist_w: { label: 'zum POC W', short: 'zum POC', kind: 'pct', signed: 1, digits: 0 }
+  };
+  var VIEWS = {
+    signale: { label: 'Signale', sort: ['n_sig', 'desc'], cols: ['price', 'chg_1d', 'strip', 'n_sig', 'new_n', 'rsi_w', 'sma200w_dist', 'ladder_w', 'quality', 'upside'], mobile: ['quality', 'upside', 'fpe1'] },
+    bewertung: { label: 'Bewertung', sort: ['upside', 'desc'], cols: ['price', 'fv_sel', 'upside', 'pe_ttm', 'fpe1', 'fpe2', 'fpe3', 'fpe4', 'fpe5', 'ev_ebit', 'quality'], mobile: ['upside', 'fpe1', 'fpe3', 'quality'] },
+    qualitaet: { label: 'Qualität', sort: ['quality', 'desc'], cols: ['quality', 'qbar', 'rev_cagr', 'ebit_cagr', 'nd_ebit', 'roe', 'roce', 'exp_ret', 'upside'], mobile: ['quality', 'roce', 'exp_ret', 'upside'] },
+    vh: { label: 'VH-System', sort: ['ladder_w', 'desc'], cols: ['price', 'candle_w', 'candle_d', 'candle_m', 'band_w', 'hole_w', 'ladder_w', 'ladder_d', 'whales_w', 'poc_dist_w'], mobile: ['candle_w', 'candle_d', 'candle_m', 'ladder_w', 'whales_w'] },
+    technik: { label: 'Technik', sort: ['rsi_w', 'asc'], cols: ['price', 'chg_1d', 'chg_1m', 'chg_1y', 'rsi_d', 'rsi_w', 'sma100d_dist', 'sma50w_dist', 'sma200w_dist', 'hi52_dist'], mobile: ['rsi_w', 'sma200w_dist', 'hi52_dist'] }
+  };
+  var CRITERIA = [
+    ['Umsatzwachstum über 5 % pro Jahr (10 Jahre)', 'rev_cagr', 'pct'],
+    ['Umsatzwachstum laut Schätzungen über 5 % pro Jahr', 'rev_fc', 'pct'],
+    ['EBIT-Wachstum über 5 % pro Jahr (10 Jahre)', 'ebit_cagr', 'pct'],
+    ['Gewinnwachstum laut Schätzungen über 5 % pro Jahr', 'eps_fc', 'pct'],
+    ['Nettoschulden unter dem Vierfachen des EBIT', 'nd_ebit', 'x'],
+    ['Kein Jahr mit operativem Verlust', 'ebit_pos', 'txt'],
+    ['EBIT nie um mehr als die Hälfte eingebrochen', 'ebit_maxdd', 'pct'],
+    ['Eigenkapitalrendite über 15 %', 'roe', 'pct'],
+    ['Kapitalrendite (ROCE) über 15 %', 'roce', 'pct'],
+    ['Renditeerwartung über 10 % pro Jahr', 'exp_ret', 'pct']
+  ];
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function deDate(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '.' + m[2] + '.' + m[1] : (iso || '–'); }
+  function deStamp(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}) UTC$/.exec(String(s || ''));
+    if (!m) return s || '';
+    var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
+    return d.toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit' }) + ' um ' + d.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+  }
+  function tone(v, limit) { return v === null ? '' : v >= limit ? ' pos' : v <= -limit ? ' neg' : ''; }
+
+  /* ── Bausteine ── */
+  function strip(row) {
+    var on = row.signals || [], nw = row.new_sig || [], html = '', prev = null, names = [];
+    META.signals.forEach(function (s, i) {
+      var cls = FAM[s.group] || '', day = /_d$/.test(s.code);
+      var gap = prev !== null && (prev.group !== s.group || (/_w$/.test(prev.code) && day && s.group === 'VH-System'));
+      var active = on.indexOf(s.code) >= 0;
+      if (active) names.push(s.label);
+      html += '<i class="' + cls + (active ? ' on' : '') + (nw.indexOf(s.code) >= 0 ? ' new' : '') + (gap ? ' gap' : '') + (day ? ' day' : '') + '" title="' + esc(s.label) + '"></i>';
+      prev = s;
+    });
+    var aria = names.length ? names.length + ' Signale: ' + names.join(', ') : 'kein Signal';
+    return '<span class="strip" role="img" aria-label="' + esc(aria) + '">' + html + '</span>';
+  }
+  function qbar(row) {
+    var html = '';
+    for (var i = 1; i <= 10; i++) {
+      var v = row['q' + i];
+      html += '<i class="' + (v === 1 ? 'y' : v === 0 ? 'n' : 'na') + '" title="' + esc(CRITERIA[i - 1][0]) + '"></i>';
+    }
+    return '<span class="qbar" role="img" aria-label="' + esc(row.quality === null || row.quality === undefined ? 'nicht berechenbar' : row.quality + ' von 10 Kriterien erfüllt') + '">' + html + '</span>';
+  }
+  function cell(row, key, compact) {
+    var c = COL[key], f = STATE.filter, v;
+    switch (c.kind) {
+      case 'price': return '<span class="num">' + L.fmtPrice(row.price) + '</span>';
+      case 'pct':
+        v = L.value(row, key, f);
+        return '<span class="num' + (c.tone ? tone(v, c.tone) : '') + '">' + L.fmtPct(v, c.digits, c.signed) + '</span>';
+      case 'num':
+        v = row[key];
+        return '<span class="num' + (c.est ? ' dim' : '') + '">' + L.fmt(v, c.digits === undefined ? 1 : c.digits) + '</span>';
+      case 'int':
+        v = L.value(row, key, f);
+        return '<span class="num' + (v ? '' : ' dim') + '">' + (v === null ? '–' : v) + '</span>';
+      case 'strip': return strip(row);
+      case 'quality':
+        return row.quality === null || row.quality === undefined ? '<span class="dim">–</span>'
+          : '<span class="num"><b>' + row.quality + '</b><span class="dim">/10</span></span>';
+      case 'qbar': return qbar(row);
+      case 'fv': return '<span class="num">' + L.fmtPrice(row[f.fvMethod]) + '</span>';
+      case 'candle':
+        v = row[key];
+        return v ? '<span class="sq ' + esc(v) + '"></span>' + (compact ? '<span class="sr">' + esc(v) + '</span>' : esc(v)) : '<span class="dim">–</span>';
+      case 'hole':
+        if (!row.hole_w || row.hole_w === 'kein') return '<span class="dim">–</span>';
+        return esc(row.hole_w) + (row.hole_bot_w !== null && row.hole_w !== 'abgelaufen'
+          ? ' <span class="num dim">' + L.fmtPrice(row.hole_bot_w) + '–' + L.fmtPrice(row.hole_top_w) + '</span>' : '');
+      case 'ladder':
+        v = row[key];
+        var st = row['ladder_state_' + c.tf];
+        if (st === 'gestoppt') return '<span class="dim">gestoppt</span>';
+        return v === null || v === undefined ? '<span class="dim">–</span>' : '<span class="num">' + v + ' %</span>';
+    }
+    return '';
+  }
+
+  /* ── Liste und Tabelle ── */
+  function currentSort() {
+    var v = VIEWS[STATE.view] || VIEWS.signale;
+    return STATE.sortKey ? [STATE.sortKey, STATE.sortDir] : v.sort;
+  }
+  function filtered() {
+    var s = currentSort();
+    return L.sortRows(ROWS.filter(function (r) { return L.matches(r, STATE.filter); }), s[0], s[1], STATE.filter);
+  }
+  function render() {
+    if (!META) return;
+    if (!VIEWS[STATE.view]) STATE.view = 'signale';
+    var view = VIEWS[STATE.view], rows = filtered(), s = currentSort(), out = $('out');
+    $('count').innerHTML = '<b>' + rows.length + '</b> von ' + ROWS.length + ' Aktien';
+    $('applyBtn').textContent = rows.length + ' Ergebnisse zeigen';
+    var nf = L.activeCount(STATE.filter);
+    $('filterBtn').textContent = nf ? 'Filter (' + nf + ')' : 'Filter';
+    Array.prototype.forEach.call($('tabs').children, function (b) { b.setAttribute('aria-selected', b.dataset.view === STATE.view ? 'true' : 'false'); });
+    fillSort(view, s);
+    if (!ROWS.length) {
+      out.innerHTML = '<div class="empty"><p>Noch keine Ergebnisse vorhanden.</p><p>Starte den ersten Lauf im GitHub-Repository unter „Actions“, Workflow „Screener“, „Run workflow“.</p></div>';
+      return;
+    }
+    if (!rows.length) {
+      out.innerHTML = '<div class="empty"><p>Keine Aktie erfüllt alle gewählten Filter.</p><button class="btn" type="button" data-act="reset">Filter zurücksetzen</button></div>';
+      return;
+    }
+    out.innerHTML = narrow.matches ? listHtml(rows, view) : tableHtml(rows, view, s);
+  }
+  function tableHtml(rows, view, s) {
+    var h = '<div class="tablewrap"><table><thead><tr><th class="name left" scope="col"' + sortAttr('ticker', s) + '><button type="button" data-sort="ticker">Aktie</button></th>';
+    view.cols.forEach(function (k) {
+      var c = COL[k], sk = c.sort || k;
+      if (c.nosort) { h += '<th scope="col" class="plain ' + (c.left ? 'left' : '') + '"' + (c.tip ? ' title="' + esc(c.tip) + '"' : '') + '>' + esc(c.label) + '</th>'; return; }
+      h += '<th scope="col" class="' + (c.left ? 'left' : '') + '"' + sortAttr(sk, s) + (c.tip ? ' title="' + esc(c.tip) + '"' : '') + '><button type="button" data-sort="' + sk + '">' + esc(c.label) + '</button></th>';
+    });
+    h += '</tr></thead><tbody>';
+    rows.forEach(function (r) {
+      h += '<tr data-t="' + esc(r.ticker) + '"><td class="name"><button type="button" class="tk">' + esc(r.ticker) + '</button><span class="co">' + esc(r.name) + '</span></td>';
+      view.cols.forEach(function (k) { h += '<td class="' + (COL[k].left ? 'left' : '') + '">' + cell(r, k) + '</td>'; });
+      h += '</tr>';
+    });
+    return h + '</tbody></table></div>';
+  }
+  function sortAttr(key, s) { return s[0] === key ? ' aria-sort="' + (s[1] === 'asc' ? 'ascending' : 'descending') + '"' : ''; }
+  function listHtml(rows, view) {
+    var h = '<div class="rows">';
+    rows.forEach(function (r) {
+      h += '<button type="button" class="row" data-t="' + esc(r.ticker) + '"><span class="l1"><span class="tk">' + esc(r.ticker) + '</span><span class="co">' + esc(r.name) + '</span>' + strip(r) + '</span><span class="l2"><span>' + cell(r, 'price') + '</span><span>' + cell(r, 'chg_1d') + '</span>';
+      view.mobile.forEach(function (k) { h += '<span><span>' + esc(COL[k].short || COL[k].label) + '</span>' + cell(r, k, true) + '</span>'; });
+      h += '</span></button>';
+    });
+    return h + '</div>';
+  }
+  function fillSort(view, s) {
+    var sel = $('sortSel'), keys = ['ticker'].concat(view.cols.filter(function (k) { return !COL[k].nosort; }).map(function (k) { return COL[k].sort || k; }));
+    var seen = {}, h = '';
+    keys.forEach(function (k) {
+      if (seen[k]) return;
+      seen[k] = 1;
+      var lab = k === 'ticker' ? 'Ticker' : (COL[k] ? COL[k].label : k);
+      h += '<option value="' + k + ':desc">' + esc(lab) + ', höchste zuerst</option><option value="' + k + ':asc">' + esc(lab) + ', niedrigste zuerst</option>';
+    });
+    sel.innerHTML = h;
+    sel.value = s[0] + ':' + s[1];
+  }
+
+  /* ── Detailansicht ── */
+  function kv(rows, cls, head) {
+    var h = '<div class="kv ' + (cls || '') + '">';
+    if (head) head.forEach(function (x) { h += '<div class="h">' + esc(x) + '</div>'; });
+    rows.forEach(function (r) { h += '<div class="k">' + esc(r[0]) + '</div>'; for (var i = 1; i < r.length; i++) h += '<div>' + r[i] + '</div>'; });
+    return h + '</div>';
+  }
+  function n1(x, d) { return '<span class="num">' + L.fmt(x, d === undefined ? 1 : d) + '</span>'; }
+  function pc(x, d, signed, t) { var v = typeof x === 'number' ? x : null; return '<span class="num' + (t ? tone(v, t) : '') + '">' + L.fmtPct(v, d, signed) + '</span>'; }
+  function pr(x) { return '<span class="num">' + L.fmtPrice(x) + '</span>'; }
+  function cand(v) { return v ? '<span class="sq ' + esc(v) + '"></span>' + esc(v) : '<span class="dim">–</span>'; }
+  function holeTxt(r, tf) {
+    var st = r['hole_' + tf];
+    if (!st || st === 'kein') return '<span class="dim">keines</span>';
+    var z = st !== 'abgelaufen' && r['hole_bot_' + tf] !== null ? ' ' + pr(r['hole_bot_' + tf]) + '–' + pr(r['hole_top_' + tf]) : '';
+    return esc(st) + z + (r['hole_type_' + tf] ? ' <span class="dim">(' + (r['hole_type_' + tf] === 'blau' ? 'im blauen Band' : 'im roten Band') + ')</span>' : '');
+  }
+  function ladTxt(r, tf) {
+    var st = r['ladder_state_' + tf], p = r['ladder_' + tf];
+    if (!st || st === 'keine') return '<span class="dim">keine</span>';
+    if (st === 'gestoppt') return 'gestoppt';
+    return n1(p, 0) + ' % ' + esc(st) + (r['ladder_res_' + tf] ? ' <span class="dim">S3 ab ' + L.fmtPrice(r['ladder_res_' + tf]) + '</span>' : '');
+  }
+  var S = window.ScreenerStock, openTicker = null;
+
+  function loadDetail(t) {                    /* Zeitreihen einer Aktie: erst beim Öffnen geladen */
+    if (window.__DETAIL__) return Promise.resolve(window.__DETAIL__[t] || null);
+    if (!META.n_detail) return Promise.resolve(null);
+    return fetch('data/detail/' + encodeURIComponent(t) + '.json', { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.json() : null; }).catch(function () { return null; });
+  }
+
+  function openDetail(ticker) {
+    var r = null;
+    ROWS.forEach(function (x) { if (x.ticker === ticker) r = x; });
+    if (!r) return;
+    var d = $('detail'), f = {}, h = '';
+    h += '<div class="d-head"><div class="bar"><button class="close" type="button" data-act="closeDetail">Zurück<span class="only-wide"> zur Liste</span></button>';
+    h += '<h2 id="dTitle">' + esc(r.ticker) + '</h2>';
+    h += '<div class="px num">' + L.fmtPrice(r.price) + '<small class="' + tone(r.chg_1d, 0.0001).trim() + '">' + L.fmtPct(r.chg_1d, 1, true) + '</small></div>';
+    h += '<p>' + esc(r.name) + (r.sector ? ', ' + esc(r.sector) : '') + '</p></div>' + S.nav() + '</div>';
+
+    if ((r.signals || []).length) {
+      f.signals = '<ul class="siglist">';
+      META.signals.forEach(function (s) {
+        if (r.signals.indexOf(s.code) < 0) return;
+        var age = (r.sig_age || {})[s.code];
+        var when = STATE_SIGNALS[s.code] ? 'aktuell' : L.ageText(age, /_w$/.test(s.code));
+        f.signals += '<li class="' + (FAM[s.group] || '') + '"><i></i><span style="color:var(--ink)">' + esc(s.label) + ((r.new_sig || []).indexOf(s.code) >= 0 ? ' <b>neu</b>' : '') + '</span><em>' + esc(when) + '</em></li>';
+      });
+      f.signals += '</ul>';
+    } else f.signals = '<p class="note">Kein Signal aktiv.</p>';
+
+    f.vh = kv([
+      ['Kerze', cand(r.candle_w), cand(r.candle_d)],
+      ['Band', cand(r.band_w) + (r.band_fall_w && r.band_w === 'blau' ? ', fallend' : ''), cand(r.band_d) + (r.band_fall_d && r.band_d === 'blau' ? ', fallend' : '')],
+      ['Volatility Hole', holeTxt(r, 'w'), holeTxt(r, 'd')],
+      ['Kauf-Leiter', ladTxt(r, 'w'), ladTxt(r, 'd')],
+      ['Whales / Retail', pc(r.whales_w, 0) + ' / ' + pc(r.retail_w, 0), pc(r.whales_d, 0) + ' / ' + pc(r.retail_d, 0)],
+      ['POC', pr(r.poc_w) + ' <span class="dim">(' + L.fmtPct(r.poc_dist_w, 0, true) + ')</span>', pr(r.poc_d) + ' <span class="dim">(' + L.fmtPct(r.poc_dist_d, 0, true) + ')</span>'],
+      ['Schwerster Balken darüber', pr(r.overhead_w), pr(r.overhead_d)],
+      ['Liquidität darüber', pr(r.liq_up_w), pr(r.liq_up_d)],
+      ['Liquidität darunter', pr(r.liq_dn_w), pr(r.liq_dn_d)]
+    ], '', ['', 'Woche', 'Tag']) + '<p class="note">Monat: Kerze ' + cand(r.candle_m) + ', Band ' + cand(r.band_m) + '</p>';
+
+    f.technik = kv([
+      ['RSI Woche / Tag', n1(r.rsi_w, 0) + ' / ' + n1(r.rsi_d, 0)],
+      ['Abstand zum SMA 200 Wochen', pc(r.sma200w_dist, 1, true)],
+      ['Abstand zum SMA 50 Wochen', pc(r.sma50w_dist, 1, true)],
+      ['Abstand zum SMA 100 Tage', pc(r.sma100d_dist, 1, true)],
+      ['Abstand zum 52-Wochen-Hoch / -Tief', pc(r.hi52_dist, 0, true) + ' / ' + pc(r.lo52_dist, 0, true)],
+      ['1 Monat / 1 Jahr', pc(r.chg_1m, 1, true, 0.0001) + ' / ' + pc(r.chg_1y, 1, true, 0.0001)]
+    ], 'two');
+
+    if (r.fv_n) {
+      var fr = [];
+      L.FV_METHODS.forEach(function (m) {
+        if (m[0] !== 'fv' && typeof r[m[0]] !== 'number') return;
+        fr.push([m[1], m[0] === 'fv' ? '<b>' + pr(r.fv) + '</b>' : pr(r[m[0]]), pc(L.upsideFor(r, m[0]), 0, true, 10)]);
+      });
+      f.fv = kv(fr, '', ['Methode', 'Wert je Aktie', 'Kurs dazu']);
+      f.fv += '<p class="note">Positiver Abstand heißt: Der Kurs liegt unter dem errechneten Wert. Die Multiplikator-Methoden nehmen an, dass die Aktie wieder so bewertet wird wie im Median der letzten Jahre.</p>';
+    } else f.fv = '<p class="note">Für diese Aktie lässt sich kein Fair Value berechnen. Es fehlen Bilanzdaten oder die Kennzahlen sind negativ.</p>';
+
+    if (r.fpe1 !== null && r.fpe1 !== undefined || r.fpe2 !== null && r.fpe2 !== undefined) {
+      f.fpe = '<div class="fpe">';
+      for (var k = 1; k <= 5; k++) f.fpe += '<div class="' + (k > 2 ? 'est' : '') + '"><small>Jahr +' + k + '</small><b class="num">' + L.fmt(r['fpe' + k]) + '</b><small>Gewinn je Aktie ' + L.fmt(r['eps' + k], 2) + '</small></div>';
+      f.fpe += '</div><p class="note">Jahr +1 und +2: Konsens der Analysten laut Yahoo. Jahr +3 bis +5: hochgerechnet' + (r.eps_g !== null && r.eps_g !== undefined ? ' mit ' + L.fmtPct(r.eps_g) + ' Wachstum pro Jahr (' + esc(r.eps_g_src) + ')' : ', sobald eine Wachstumsschätzung vorliegt') + '.</p>';
+    } else f.fpe = '<p class="note">Yahoo liefert für diese Aktie keine Gewinnschätzungen.</p>';
+
+    f.qualityTitle = 'Qualität: ' + (r.quality === null || r.quality === undefined ? 'nicht berechenbar' : r.quality + ' von 10 Punkten');
+    f.quality = '<ul class="crit">';
+    CRITERIA.forEach(function (c, i) {
+      var q = r['q' + (i + 1)], v = r[c[1]];
+      var val = c[2] === 'pct' ? L.fmtPct(v) : c[2] === 'x' ? (typeof v === 'number' ? L.fmt(v) + '-fach' : '–') : (v || '–');
+      f.quality += '<li class="' + (q === 1 ? 'y' : q === 0 ? 'n' : 'na') + '"><span class="m">' + (q === 1 ? '✓' : q === 0 ? '✗' : '–') + '</span><span>' + esc(c[0]) + '</span><span class="num">' + esc(val) + '</span></li>';
+    });
+    f.quality += '</ul>';
+    if (r.q_n !== undefined && r.q_n < 10) f.quality += '<p class="note">' + (10 - r.q_n) + ' Kriterien ließen sich mangels Daten nicht berechnen. Sie zählen als nicht erfüllt.</p>';
+
+    f.notes = '';
+    if ((r.notes || []).length) {
+      f.notes += '<h4>Hinweise zu den Daten</h4><ul class="siglist">';
+      r.notes.forEach(function (n) { f.notes += '<li><span>' + esc(n) + '</span></li>'; });
+      f.notes += '</ul>';
+    }
+    f.notes += '<p class="note">Kurse vom ' + esc(deDate(r.date)) + (r.fy_end ? ', letzter Jahresabschluss zum ' + esc(deDate(r.fy_end)) : '') + (r.est_date ? ', Schätzungen abgerufen am ' + esc(deDate(r.est_date)) : '') + '. Bilanzdaten: SEC EDGAR. Kurse, Dividenden, Schätzungen und Kursziele: Yahoo Finance.</p>';
+    var sym = String(r.ticker).replace('.', '-');
+    if (!META.demo) f.notes += '<div class="links"><a href="https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(String(r.ticker)) + '" target="_blank" rel="noopener">Chart in TradingView öffnen</a><a href="https://finance.yahoo.com/quote/' + encodeURIComponent(sym) + '" target="_blank" rel="noopener">Yahoo Finance öffnen</a></div>';
+
+    var ctx = { L: L, META: META, esc: esc, deDate: deDate };
+    d.className = 'nodata';
+    d.innerHTML = h + '<div class="d-body">' + S.page(r, f, ctx) + '</div>';
+    if (!d.open) d.showModal();
+    d.scrollTop = 0;
+    openTicker = r.ticker;
+    loadDetail(r.ticker).then(function (det) { if (openTicker === r.ticker && d.open) S.mount(d, r, det, ctx); });
+  }
+
+  /* ── Filter-Formular ── */
+  function buildFilters() {
+    var counts = {};
+    ROWS.forEach(function (r) { (r.signals || []).forEach(function (s) { counts[s] = (counts[s] || 0) + 1; }); });
+    var h = '', group = null;
+    META.signals.forEach(function (s) {
+      if (s.group !== group) { group = s.group; h += '<p class="group-name">' + esc(group) + '</p>'; }
+      h += '<label class="check"><input type="checkbox" name="sig" value="' + esc(s.code) + '"><i class="' + (FAM[s.group] || '') + '"></i><span>' + esc(s.label) + '</span><span class="cnt num">' + (counts[s.code] || 0) + '</span></label>';
+    });
+    $('sigBoxes').innerHTML = h;
+    $('fvMethod').innerHTML = L.FV_METHODS.map(function (m) { return '<option value="' + m[0] + '">' + esc(m[1]) + '</option>'; }).join('');
+    var sectors = {};
+    ROWS.forEach(function (r) { if (r.sector) sectors[r.sector] = 1; });
+    $('sector').innerHTML = '<option value="">Alle Sektoren</option>' + Object.keys(sectors).sort().map(function (s) { return '<option>' + esc(s) + '</option>'; }).join('');
+    $('tabs').innerHTML = Object.keys(VIEWS).map(function (k) { return '<button type="button" role="tab" data-view="' + k + '">' + esc(VIEWS[k].label) + '</button>'; }).join('');
+  }
+  function formToState() {
+    var fm = $('filters'), f = STATE.filter;
+    f.q = fm.q.value;
+    f.sector = fm.sector.value;
+    f.sigMode = fm.sigMode.value === 'all' ? 'all' : 'any';
+    f.onlyNew = fm.onlyNew.checked;
+    f.completeOnly = fm.completeOnly.checked;
+    f.fvMethod = fm.fvMethod.value || 'fv';
+    f.peYear = parseInt(fm.peYear.value, 10) || 1;
+    f.signals = Array.prototype.filter.call(fm.querySelectorAll('input[name=sig]'), function (c) { return c.checked; }).map(function (c) { return c.value; });
+    ['minSig', 'minUpside', 'minQuality', 'maxPe', 'maxRsiW', 'below200', 'below50', 'below100'].forEach(function (k) {
+      var v = fm[k].value.replace(',', '.');
+      f[k] = v === '' || !isFinite(parseFloat(v)) ? null : parseFloat(v);
+    });
+  }
+  function stateToForm() {
+    var fm = $('filters'), f = STATE.filter;
+    fm.q.value = f.q;
+    fm.sector.value = f.sector;
+    fm.sigMode.value = f.sigMode;
+    fm.onlyNew.checked = f.onlyNew;
+    fm.completeOnly.checked = f.completeOnly;
+    fm.fvMethod.value = f.fvMethod;
+    fm.peYear.value = String(f.peYear);
+    Array.prototype.forEach.call(fm.querySelectorAll('input[name=sig]'), function (c) { c.checked = f.signals.indexOf(c.value) >= 0; });
+    ['minSig', 'minUpside', 'minQuality', 'maxPe', 'maxRsiW', 'below200', 'below50', 'below100'].forEach(function (k) { fm[k].value = f[k] === null ? '' : f[k]; });
+  }
+  function saveState() {
+    var h = L.encodeState(STATE);
+    try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch (e) { /* z. B. in einer Vorschau ohne Adresszeile */ }
+    try { localStorage.setItem('screener-state', h); } catch (e) { /* Speicher nicht verfügbar */ }
+  }
+  function update() { formToState(); saveState(); render(); }
+
+  /* ── Ereignisse ── */
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    var act = t.closest('[data-act]');
+    if (act) {
+      var a = act.dataset.act;
+      if (a === 'openFilters') document.body.classList.add('filters-open');
+      else if (a === 'closeFilters') document.body.classList.remove('filters-open');
+      else if (a === 'closeDetail') $('detail').close();
+      else if (a === 'reset') { STATE.filter = JSON.parse(JSON.stringify(L.DEFAULT_FILTER)); stateToForm(); saveState(); render(); }
+      else if (a === 'csv') exportCsv();
+      return;
+    }
+    var tab = t.closest('[data-view]');
+    if (tab) { STATE.view = tab.dataset.view; STATE.sortKey = null; saveState(); render(); return; }
+    var sort = t.closest('[data-sort]');
+    if (sort) {
+      var cur = currentSort(), key = sort.dataset.sort;
+      STATE.sortDir = cur[0] === key ? (cur[1] === 'desc' ? 'asc' : 'desc') : (key === 'ticker' ? 'asc' : 'desc');
+      STATE.sortKey = key;
+      saveState(); render(); return;
+    }
+    var row = t.closest('[data-t]');
+    if (row) openDetail(row.dataset.t);
+  });
+  $('filters').addEventListener('input', update);
+  $('filters').addEventListener('change', update);
+  $('sortSel').addEventListener('change', function () { var p = this.value.split(':'); STATE.sortKey = p[0]; STATE.sortDir = p[1]; saveState(); render(); });
+  $('detail').addEventListener('close', function () { openTicker = null; });
+  if (narrow.addEventListener) narrow.addEventListener('change', render);
+
+  function exportCsv() {
+    var rows = filtered();
+    if (!rows.length) return;
+    var cols = Object.keys(rows[0]).filter(function (k) { return k !== 'sig_age'; });
+    var blob = new Blob(['﻿' + L.toCsv(rows, cols)], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'screener-auswahl-' + (META.data_date || '') + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  /* ── Start ── */
+  function start(data) {
+    META = data.meta || {}; ROWS = data.rows || [];
+    META.signals = META.signals || [];
+    if (!location.hash) {
+      try { var saved = localStorage.getItem('screener-state'); if (saved) STATE = L.decodeState(saved); } catch (e) { /* ohne gespeicherten Zustand starten */ }
+    }
+    $('stand').innerHTML = 'Kurse vom <b>' + esc(deDate(META.data_date)) + '</b>, berechnet am ' + esc(deStamp(META.generated_at));
+    var notes = [];
+    if (META.demo) notes.push('<b>Beispieldaten.</b> Die Aktien DEMO01 bis DEMO40 sind erfunden. Nach dem ersten echten Lauf stehen hier die S&amp;P-500-Werte.');
+    if (META.partial) notes.push('<b>Testlauf.</b> Diese Daten enthalten nur ' + ROWS.length + ' ausgewählte Aktien. Der nächste volle Lauf zeigt wieder alle.');
+    var ageDays = META.demo || !META.data_date ? 0 : Math.floor((Date.now() - new Date(META.data_date + 'T00:00:00Z').getTime()) / 864e5);
+    if (ageDays > 5) notes.push('<b>Die Kurse sind ' + ageDays + ' Tage alt.</b> Der tägliche Lauf ist vermutlich ausgefallen. Im Repository unter „Actions“ steht, woran es lag.');
+    if ((META.missing || []).length) notes.push(META.missing.length + ' Aktien ohne Kursdaten in diesem Lauf: ' + esc(META.missing.slice(0, 15).join(', ')) + (META.missing.length > 15 ? ' und weitere' : '') + '.');
+    if (ROWS.length && META.n_with_fundamentals !== undefined && META.n_with_fundamentals < ROWS.length * 0.8) notes.push('Bilanzdaten liegen erst für ' + META.n_with_fundamentals + ' von ' + ROWS.length + ' Aktien vor. Der Rest folgt mit den nächsten Läufen.');
+    if (notes.length) { $('banner').innerHTML = notes.join('<br>'); $('banner').hidden = false; }
+    $('foot').innerHTML = '<button class="btn" type="button" data-act="csv">Auswahl als CSV speichern</button> &nbsp; <a href="data/latest.csv">Alle Daten als CSV</a><br><br>' + esc(META.sources || '') + ' Signale und Kennzahlen sind Rechenergebnisse aus diesen Daten und können Fehler enthalten. Keine Anlageberatung.';
+    buildFilters();
+    stateToForm();
+    render();
+    var open = /(?:^|[#&])aktie=([^&]+)/.exec(location.hash);
+    if (open) openDetail(decodeURIComponent(open[1]).toUpperCase());
+  }
+  if (window.__DATA__) start(window.__DATA__);
+  else fetch('data/latest.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(start).catch(function () {
+    $('stand').textContent = 'Keine Daten gefunden';
+    start({ meta: { signals: [] }, rows: [] });
+  });
+})();
+</script>
+</body>
+</html>

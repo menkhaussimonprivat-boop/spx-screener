@@ -1,0 +1,432 @@
+"""Fundamentalanalyse: Qualitätsscore (10 Kriterien), erwartetes KGV für fünf Jahre, Fair Value.
+
+Qualitätsscore
+    Zehn Ja/Nein-Kriterien zu Wachstum, Risiko, Rentabilität und Bewertung, je ein Punkt.
+    Die Kriterien folgen einer öffentlich beschriebenen 10-Punkte-Checkliste für Qualitätsaktien.
+    Die Rechnung hier ist eine eigene Umsetzung aus Rohdaten; die Werte können von anderen
+    Anbietern abweichen. Zwei Kriterien brauchen 3-Jahres-Prognosen, die es kostenlos nicht gibt.
+    Sie werden über die 2-Jahres-Schätzungen von Yahoo angenähert (EBIT über den Gewinn je Aktie).
+
+Erwartetes KGV
+    Jahr +1 und +2: Analystenkonsens von Yahoo. Jahr +3 bis +5: hochgerechnet mit der langfristigen
+    Wachstumsschätzung, ersatzweise mit dem Wachstum von Jahr +1 auf +2 (begrenzt).
+
+Fair Value
+    Vier Multiplikator-Methoden (Gewinn, EBIT, operativer Cashflow, Free Cashflow): historischer
+    Median-Multiplikator der letzten bis zu zehn Geschäftsjahre mal aktuelle Kennzahl. Dazu ein
+    einfaches zweistufiges DCF. Der kombinierte Wert ist der Median der verfügbaren Methoden.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import math
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from .prices import close_on_or_before, dividends_between, split_factor_after
+
+NAN = float("nan")
+FINANCIAL_SECTORS = {"Financials"}
+REAL_ESTATE_SECTORS = {"Real Estate"}
+
+
+def _f(x: Any) -> float:
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return NAN
+    return v if math.isfinite(v) else NAN
+
+
+def _ok(x: float) -> bool:
+    return x is not None and not (isinstance(x, float) and math.isnan(x))
+
+
+def _nz(x: float, d: float = 0.0) -> float:
+    return x if _ok(x) else d
+
+
+def cagr(first: float, last: float, years: float) -> float:
+    if not (_ok(first) and _ok(last)) or years <= 0 or first <= 0 or last <= 0:
+        return NAN
+    return (last / first) ** (1.0 / years) - 1.0
+
+
+def _clamp(x: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, x))
+
+
+def _median(vals: list[float]) -> float:
+    vals = [v for v in vals if _ok(v)]
+    return float(np.median(vals)) if vals else NAN
+
+
+def _years_between(a: str, b: str) -> float:
+    return (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days / 365.25
+
+
+def dcf_per_share(fcf0: float, g1: float, r: float, g_term: float, net_debt: float, shares: float) -> float:
+    """Zweistufiges DCF: 5 Jahre Wachstum g1, danach 5 Jahre lineares Abschmelzen auf g_term, dann ewige Rente."""
+    if not (_ok(fcf0) and _ok(shares)) or fcf0 <= 0 or shares <= 0 or r <= g_term:
+        return NAN
+    pv = 0.0
+    cf = fcf0
+    for t in range(1, 11):
+        g = g1 if t <= 5 else g1 + (g_term - g1) * (t - 5) / 5.0
+        cf *= 1.0 + g
+        pv += cf / (1.0 + r) ** t
+    terminal = cf * (1.0 + g_term) / (r - g_term)
+    pv += terminal / (1.0 + r) ** 10
+    return (pv - _nz(net_debt)) / shares
+
+
+def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: float,
+            sector: str, cfg: dict) -> dict[str, Any]:
+    """Rechnet alle Fundamental-Felder für eine Aktie. Fehlende Daten ergeben None, nie geratene Werte."""
+    fc = cfg["fundamentals"]
+    yh = yh or {}
+    out: dict[str, Any] = {}
+    notes: list[str] = []
+    is_fin = sector in FINANCIAL_SECTORS
+    is_re = sector in REAL_ESTATE_SECTORS
+
+    years = [y for y in ((sec or {}).get("years") or []) if y.get("revenue") is not None or y.get("net_income") is not None]
+    years = years[-(int(fc["history_years"]) + 1):]
+    n = len(years)
+
+    def col(key: str) -> list[float]:
+        return [_f(y.get(key)) for y in years]
+
+    rev, ebit, ni, ocf, capex = col("revenue"), col("ebit"), col("net_income"), col("ocf"), col("capex")
+    div_paid, buybacks = col("dividends"), col("buybacks")
+    equity, assets, liab_c, goodwill = col("equity"), col("assets"), col("liab_current"), col("goodwill")
+    cash, debt, shares_raw = col("cash"), col("debt"), col("shares")
+    fcf = [o - c if _ok(o) and _ok(c) else NAN for o, c in zip(ocf, capex)]
+    last = n - 1
+
+    price = _f(price)
+    if not _ok(price):
+        price = _f(yh.get("currentPrice")) if _ok(_f(yh.get("currentPrice"))) else _f(yh.get("regularMarketPrice"))
+
+    # ── Aktienzahl: Erstmeldungen um spätere Splits bereinigen ──
+    shares_adj: list[float] = []
+    for y, s in zip(years, shares_raw):
+        if _ok(s) and px is not None and y.get("shares_filed"):
+            s = s * split_factor_after(px, y["shares_filed"])
+        shares_adj.append(s)
+
+    mcap_now = _f(yh.get("marketCap"))
+    if not _ok(mcap_now) and n and _ok(shares_adj[last]) and _ok(price):
+        mcap_now = shares_adj[last] * price
+        notes.append("Börsenwert aus Bilanz-Aktienzahl geschätzt")
+    shares_now = mcap_now / price if _ok(mcap_now) and _ok(price) and price > 0 else NAN
+
+    if n and _ok(shares_now) and _ok(shares_adj[last]) and shares_adj[last] > 0:
+        k = shares_now / shares_adj[last]
+        if k < 0.75 or k > 1.33:              # z. B. mehrere Aktienklassen: Historie auf heutige Basis skalieren
+            shares_adj = [s * k if _ok(s) else s for s in shares_adj]
+            notes.append("Aktienzahl der Historie auf heutige Basis skaliert")
+
+    td, tc = _f(yh.get("totalDebt")), _f(yh.get("totalCash"))
+    if _ok(td) or _ok(tc):
+        net_debt = _nz(td) - _nz(tc)
+    elif n and (_ok(debt[last]) or _ok(cash[last])):
+        net_debt = _nz(debt[last]) - _nz(cash[last])
+    else:
+        net_debt = NAN
+
+    # ── Historische Multiplikatoren je Geschäftsjahr ──
+    px_y, pe_y, ev_ebit_y, p_ocf_y, p_fcf_y = ([NAN] * n for _ in range(5))
+    if px is not None:
+        for i, y in enumerate(years):
+            p_fy = close_on_or_before(px, y["end"])
+            if not (_ok(p_fy) and _ok(shares_adj[i])):
+                continue
+            px_y[i] = p_fy
+            mc = p_fy * shares_adj[i]
+            ev = mc + _nz(debt[i]) - _nz(cash[i])
+            if _ok(ni[i]) and ni[i] > 0:
+                pe_y[i] = mc / ni[i]
+            if _ok(ebit[i]) and ebit[i] > 0:
+                ev_ebit_y[i] = ev / ebit[i]
+            if _ok(ocf[i]) and ocf[i] > 0:
+                p_ocf_y[i] = mc / ocf[i]
+            if _ok(fcf[i]) and fcf[i] > 0:
+                p_fcf_y[i] = mc / fcf[i]
+    pe_h, ev_ebit_h, p_ocf_h, p_fcf_h = ([v for v in vals if _ok(v)] for vals in (pe_y, ev_ebit_y, p_ocf_y, p_fcf_y))
+
+    mc_cfg = fc["multiple_clamp"]
+    min_y = int(fc["min_years_multiple"])
+
+    def med(vals: list[float], key: str) -> float:
+        if len(vals) < min_y:
+            return NAN
+        lo, hi = mc_cfg[key]
+        return _clamp(float(np.median(vals)), lo, hi)
+
+    pe_med, ev_ebit_med = med(pe_h, "pe"), med(ev_ebit_h, "ev_ebit")
+    p_ocf_med, p_fcf_med = med(p_ocf_h, "p_ocf"), med(p_fcf_h, "p_fcf")
+
+    # ── Aktuelle Basiswerte ──
+    eps_ttm = _f(yh.get("trailingEps"))
+    if not _ok(eps_ttm) and n and _ok(ni[last]) and _ok(shares_now) and shares_now > 0:
+        eps_ttm = ni[last] / shares_now
+    ebit_now = ebit[last] if n else NAN
+    ocf_now = ocf[last] if n else NAN
+    fcf_now = fcf[last] if n else NAN
+    if not _ok(fcf_now):
+        fcf_now = _f(yh.get("freeCashflow"))
+        if _ok(fcf_now):
+            notes.append("Free Cashflow aktuell von Yahoo (Investitionen fehlen in den SEC-Daten)")
+    ni_now = ni[last] if n else NAN
+
+    # ── Erwartetes KGV, Jahr +1 bis +5 ──
+    eps1, eps2 = _f(yh.get("eps_0y")), _f(yh.get("eps_1y"))
+    ltg = _f(yh.get("ltg"))
+    g_lo, g_hi = fc["eps_growth_clamp"]
+    g_src = None
+    g_eps = NAN
+    if _ok(ltg) and -0.5 < ltg < 1.0:
+        g_eps, g_src = _clamp(ltg, g_lo, g_hi), "langfristige Analystenschätzung"
+    elif _ok(eps1) and _ok(eps2) and eps1 > 0 and eps2 > 0:
+        g_eps, g_src = _clamp(eps2 / eps1 - 1.0, g_lo, g_hi), "Wachstum von Jahr +1 auf +2"
+    eps_path = [eps1, eps2, NAN, NAN, NAN]
+    if _ok(eps2) and _ok(g_eps):
+        for k in range(2, 5):
+            eps_path[k] = eps_path[k - 1] * (1.0 + g_eps) if eps_path[k - 1] > 0 else NAN
+    for k, e in enumerate(eps_path, start=1):
+        out[f"eps{k}"] = e if _ok(e) else None
+        out[f"fpe{k}"] = price / e if _ok(e) and e > 0 and _ok(price) else None
+    out["eps_g"] = g_eps * 100.0 if _ok(g_eps) else None
+    out["eps_g_src"] = g_src
+    out["pe_ttm"] = price / eps_ttm if _ok(eps_ttm) and eps_ttm > 0 and _ok(price) else None
+    if not _ok(eps1):
+        notes.append("keine Gewinnschätzungen von Yahoo")
+
+    # ── Prognose-Wachstum (Näherungen für die Kriterien 2 und 4) ──
+    rev_base = _f(yh.get("rev_year_ago"))
+    if not _ok(rev_base) and n:
+        rev_base = rev[last]
+    rev_fc = cagr(rev_base, _f(yh.get("rev_1y")), 2.0)
+    if not _ok(rev_fc):
+        rev_fc = cagr(rev_base, _f(yh.get("rev_0y")), 1.0)
+    eps_fc = cagr(_f(yh.get("eps_year_ago")), eps2, 2.0)
+    if not _ok(eps_fc):
+        eps_fc = cagr(eps1, eps2, 1.0)
+    if not _ok(eps_fc) and _ok(ltg):
+        eps_fc = ltg
+
+    # ── Qualitätsscore ──
+    q: list[bool | None] = [None] * 10
+    span = _years_between(years[0]["end"], years[last]["end"]) if n >= 2 else 0.0
+
+    def growth_window(series: list[float]) -> tuple[float, float, float]:
+        """Erster und letzter gültiger Wert der Reihe und die Jahre dazwischen."""
+        idx = [i for i, x in enumerate(series) if _ok(x)]
+        if len(idx) < 2:
+            return NAN, NAN, 0.0
+        return series[idx[0]], series[idx[-1]], _years_between(years[idx[0]]["end"], years[idx[-1]]["end"])
+
+    r0, r1, r_span = growth_window(rev)
+    rev_cagr = cagr(r0, r1, r_span) if r_span >= 4.5 else NAN
+    q[0] = (rev_cagr > 0.05) if _ok(rev_cagr) else None
+    q[1] = (rev_fc > 0.05) if _ok(rev_fc) else None
+
+    ebit_cagr = NAN
+    e0, e1, e_span = growth_window(ebit)
+    if e_span >= 4.5:
+        if e1 <= 0:
+            q[2] = False
+        elif e0 <= 0:
+            q[2] = True                      # vom Verlust in den Gewinn gedreht
+        else:
+            ebit_cagr = cagr(e0, e1, e_span)
+            q[2] = ebit_cagr > 0.05
+    q[3] = (eps_fc > 0.05) if _ok(eps_fc) else None
+
+    nd_ebit = NAN
+    if _ok(net_debt) and _ok(ebit_now):
+        if net_debt <= 0:
+            q[4] = True
+            nd_ebit = net_debt / ebit_now if ebit_now > 0 else NAN
+        elif ebit_now > 0:
+            nd_ebit = net_debt / ebit_now
+            q[4] = nd_ebit < 4.0
+        else:
+            q[4] = False
+
+    ebit_valid = [e for e in ebit if _ok(e)]
+    ebit_pos = sum(1 for e in ebit_valid if e > 0)
+    max_dd = NAN
+    if len(ebit_valid) >= 5:
+        q[5] = ebit_pos == len(ebit_valid)
+        peak, max_dd = -math.inf, 0.0
+        for e in ebit_valid:
+            peak = max(peak, e)
+            if peak > 0:
+                max_dd = max(max_dd, (peak - e) / peak)
+        q[6] = max_dd < 0.5
+
+    roe = NAN
+    if n and _ok(ni_now) and _ok(equity[last]):
+        eq_avg = (equity[last] + equity[last - 1]) / 2.0 if n >= 2 and _ok(equity[last - 1]) else equity[last]
+        if eq_avg > 0:
+            roe = ni_now / eq_avg
+            q[7] = roe > 0.15
+        else:
+            q[7] = ni_now > 0
+            notes.append("negatives Eigenkapital: Eigenkapitalrendite nicht berechenbar, bei Gewinn als erfüllt gewertet")
+
+    roce = NAN
+    if n and _ok(ebit_now) and _ok(assets[last]) and _ok(liab_c[last]):
+        cap_employed = assets[last] - liab_c[last] - _nz(goodwill[last])
+        if cap_employed > 0:
+            roce = ebit_now / cap_employed
+            q[8] = roce > 0.15
+        else:
+            q[8] = ebit_now > 0
+
+    g_exp = _clamp(eps_fc, -0.10, 0.20) if _ok(eps_fc) else NAN
+    yield_base = ni_now if is_fin else fcf_now
+    base_yield = yield_base / mcap_now if _ok(yield_base) and _ok(mcap_now) and mcap_now > 0 else NAN
+    exp_ret = base_yield + g_exp if _ok(base_yield) and _ok(g_exp) else NAN
+    q[9] = (exp_ret > 0.10) if _ok(exp_ret) else None
+
+    out["quality"] = int(sum(1 for x in q if x is True)) if any(x is not None for x in q) else None
+    out["q_n"] = int(sum(1 for x in q if x is not None))
+    for i, x in enumerate(q, start=1):
+        out[f"q{i}"] = None if x is None else int(x)
+
+    def pct(x: float) -> float | None:
+        return x * 100.0 if _ok(x) else None
+
+    out.update({
+        "rev_cagr": pct(rev_cagr), "rev_fc": pct(rev_fc), "ebit_cagr": pct(ebit_cagr), "eps_fc": pct(eps_fc),
+        "nd_ebit": nd_ebit if _ok(nd_ebit) else None,
+        "ebit_pos": f"{ebit_pos}/{len(ebit_valid)}" if ebit_valid else None,
+        "ebit_maxdd": pct(max_dd), "roe": pct(roe), "roce": pct(roce),
+        "fcf_yield": pct(base_yield), "exp_ret": pct(exp_ret),
+    })
+
+    # ── Fair Value ──
+    fv: dict[str, float] = {}
+    if _ok(shares_now) and shares_now > 0:
+        if _ok(pe_med) and _ok(eps_ttm) and eps_ttm > 0:
+            fv["pe"] = pe_med * eps_ttm
+        if _ok(ev_ebit_med) and _ok(ebit_now) and ebit_now > 0:
+            fv["ebit"] = (ev_ebit_med * ebit_now - _nz(net_debt)) / shares_now
+        if _ok(p_ocf_med) and _ok(ocf_now) and ocf_now > 0:
+            fv["ocf"] = p_ocf_med * ocf_now / shares_now
+        if _ok(p_fcf_med) and _ok(fcf_now) and fcf_now > 0:
+            fv["fcf"] = p_fcf_med * fcf_now / shares_now
+        fcf_recent = [x for x in fcf[-3:] if _ok(x)]
+        fcf_base = float(np.mean(fcf_recent)) if fcf_recent else fcf_now
+        g_dcf = g_exp if _ok(g_exp) else (rev_fc if _ok(rev_fc) else NAN)
+        if _ok(g_dcf):
+            g1 = _clamp(g_dcf, float(fc["growth_floor"]), float(fc["growth_cap"]))
+            fv["dcf"] = dcf_per_share(fcf_base, g1, float(fc["discount_rate"]), float(fc["terminal_growth"]),
+                                      net_debt, shares_now)
+    if is_fin:
+        fv = {k: v for k, v in fv.items() if k == "pe"}
+        notes.append("Finanzwert: nur Gewinn-Methode, EBIT- und Cashflow-Kennzahlen sind hier nicht aussagekräftig")
+    elif is_re:
+        fv = {k: v for k, v in fv.items() if k == "ocf"}
+        notes.append("Immobilienwert: nur Methode über den operativen Cashflow")
+    fv = {k: v for k, v in fv.items() if _ok(v) and v > 0}
+    for key in ("pe", "ebit", "ocf", "fcf", "dcf"):
+        out[f"fv_{key}"] = fv.get(key)
+    fv_all = _median(list(fv.values()))
+    out["fv"] = fv_all if _ok(fv_all) else None
+    out["fv_n"] = len(fv)
+    out["upside"] = (fv_all / price - 1.0) * 100.0 if _ok(fv_all) and _ok(price) and price > 0 else None
+
+    ev_now = mcap_now + _nz(net_debt) if _ok(mcap_now) else NAN
+    out.update({
+        "pe_med": pe_med if _ok(pe_med) else None,
+        "ev_ebit": ev_now / ebit_now if _ok(ev_now) and _ok(ebit_now) and ebit_now > 0 else None,
+        "ev_ebit_med": ev_ebit_med if _ok(ev_ebit_med) else None,
+        "p_ocf": mcap_now / ocf_now if _ok(mcap_now) and _ok(ocf_now) and ocf_now > 0 else None,
+        "p_ocf_med": p_ocf_med if _ok(p_ocf_med) else None,
+        "p_fcf": mcap_now / fcf_now if _ok(mcap_now) and _ok(fcf_now) and fcf_now > 0 else None,
+        "p_fcf_med": p_fcf_med if _ok(p_fcf_med) else None,
+        "mcap": mcap_now if _ok(mcap_now) else None,
+        "net_debt": net_debt if _ok(net_debt) else None,
+        "fy_end": years[last]["end"] if n else None,
+        "hist_years": n,
+    })
+    # ── Dividende, Rückkäufe, Kursziele ──
+    dps_y = [NAN] * n
+    for i, y in enumerate(years):
+        start = years[i - 1]["end"] if i else (pd.Timestamp(y["end"]) - pd.Timedelta(days=365))
+        dps_y[i] = dividends_between(px, start, y["end"])
+    dps_ttm = dividends_between(px, px.index[-1] - pd.Timedelta(days=365), px.index[-1]) if px is not None and len(px) else NAN
+    div_streak = 0
+    for i in range(n - 1, 0, -1):
+        if _ok(dps_y[i]) and _ok(dps_y[i - 1]) and dps_y[i - 1] > 0 and dps_y[i] > dps_y[i - 1] * 1.001:
+            div_streak += 1
+        else:
+            break
+    div_cagr5 = cagr(dps_y[last - 5], dps_y[last], _years_between(years[last - 5]["end"], years[last]["end"])) if n >= 6 else NAN
+    tgt_mean = _f(yh.get("targetMeanPrice"))
+    out.update({
+        "dps_ttm": dps_ttm if _ok(dps_ttm) else None,
+        "div_yield": dps_ttm / price * 100.0 if _ok(dps_ttm) and _ok(price) and price > 0 else None,
+        "payout": dps_ttm / eps_ttm * 100.0 if _ok(dps_ttm) and dps_ttm > 0 and _ok(eps_ttm) and eps_ttm > 0 else None,
+        "div_cagr5": div_cagr5 * 100.0 if _ok(div_cagr5) else None,
+        "div_streak": div_streak if n and _ok(dps_y[last]) and dps_y[last] > 0 else None,
+        "bb_yield": buybacks[last] / mcap_now * 100.0 if n and _ok(buybacks[last]) and _ok(mcap_now) and mcap_now > 0 else None,
+        "eq_ratio": equity[last] / assets[last] * 100.0 if n and _ok(equity[last]) and _ok(assets[last]) and assets[last] > 0 else None,
+        "tgt_mean": tgt_mean if _ok(tgt_mean) else None,
+        "tgt_low": _f(yh.get("targetLowPrice")) if _ok(_f(yh.get("targetLowPrice"))) else None,
+        "tgt_high": _f(yh.get("targetHighPrice")) if _ok(_f(yh.get("targetHighPrice"))) else None,
+        "tgt_n": int(_f(yh.get("numberOfAnalystOpinions"))) if _ok(_f(yh.get("numberOfAnalystOpinions"))) else None,
+        "tgt_upside": (tgt_mean / price - 1.0) * 100.0 if _ok(tgt_mean) and _ok(price) and price > 0 else None,
+        "rec_mean": _f(yh.get("recommendationMean")) if _ok(_f(yh.get("recommendationMean"))) else None,
+        "rec_key": yh.get("recommendationKey") if isinstance(yh.get("recommendationKey"), str) else None,
+        "industry": yh.get("industry") if isinstance(yh.get("industry"), str) else None,
+        "employees": int(_f(yh.get("fullTimeEmployees"))) if _ok(_f(yh.get("fullTimeEmployees"))) else None,
+        "country": yh.get("country") if isinstance(yh.get("country"), str) else None,
+    })
+
+    # ── Jahresreihen für die Diagramme der Aktienseite (alles je Geschäftsjahr, älteste zuerst) ──
+    def ratio(a: list[float], b: list[float], positive_only: bool = True) -> list[float]:
+        return [x / y if _ok(x) and _ok(y) and (y > 0 if positive_only else y != 0) else NAN for x, y in zip(a, b)]
+
+    roe_y, roce_y, nd_ebit_y = [NAN] * n, [NAN] * n, [NAN] * n
+    for i in range(n):
+        eq_avg = (equity[i] + equity[i - 1]) / 2.0 if i and _ok(equity[i]) and _ok(equity[i - 1]) else equity[i]
+        if _ok(ni[i]) and _ok(eq_avg) and eq_avg > 0:
+            roe_y[i] = ni[i] / eq_avg * 100.0
+        if _ok(ebit[i]) and _ok(assets[i]) and _ok(liab_c[i]):
+            cap = assets[i] - liab_c[i] - _nz(goodwill[i])
+            if cap > 0:
+                roce_y[i] = ebit[i] / cap * 100.0
+        if _ok(ebit[i]) and ebit[i] > 0 and (_ok(debt[i]) or _ok(cash[i])):
+            nd_ebit_y[i] = (_nz(debt[i]) - _nz(cash[i])) / ebit[i]
+    out["_hist"] = {
+        "end": [y["end"] for y in years],
+        "rev": rev, "ebit": ebit, "ni": ni, "ocf": ocf, "fcf": fcf,
+        "eps": ratio(ni, shares_adj), "sh": shares_adj,
+        "eq": equity, "debt": debt, "cash": cash, "assets": assets,
+        "px": px_y, "pe": pe_y, "ev_ebit": ev_ebit_y, "p_ocf": p_ocf_y, "p_fcf": p_fcf_y,
+        "dps": dps_y, "div": div_paid, "bb": buybacks,
+        "roe": roe_y, "roce": roce_y, "nd_ebit": nd_ebit_y,
+        "m_ebit": [v * 100.0 if _ok(v) else NAN for v in ratio(ebit, rev)],
+        "m_ni": [v * 100.0 if _ok(v) else NAN for v in ratio(ni, rev)],
+        "m_fcf": [v * 100.0 if _ok(v) else NAN for v in ratio(fcf, rev)],
+        "est": {"eps": eps_path, "rev": [_f(yh.get("rev_0y")), _f(yh.get("rev_1y"))]},
+        "med": {"pe": pe_med, "ev_ebit": ev_ebit_med, "p_ocf": p_ocf_med, "p_fcf": p_fcf_med},
+    }
+
+    if n == 0:
+        notes.append("keine Bilanzdaten von der SEC")
+    elif span < 9.5:
+        notes.append(f"nur {span:.0f} Jahre Historie: Wachstum über den verfügbaren Zeitraum gerechnet")
+    if n and any(y.get("ebit_est") for y in years):
+        notes.append("EBIT teils aus Vorsteuergewinn plus Zinsaufwand geschätzt")
+    if n and sum(1 for x in fcf if _ok(x)) < min(n, 5):
+        notes.append("Investitionsausgaben lückenhaft: Free-Cashflow-Historie unvollständig")
+    out["notes"] = notes
+    return out
