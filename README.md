@@ -11,6 +11,8 @@ filterbares Dashboard im Browser:
   und Sektor, dazu CSV-Export
 - **Aktienseite** je Titel mit Kurschart, Bewertung im Zeitverlauf, Wachstum, Rentabilität, Bilanz,
   Ausschüttung und Kurszielen
+- **Kandidaten per E-Mail**: jeden Abend die Aktien, die eine im Backtest geprüfte Regel erfüllen
+- **Backtest**: 16 Regeln aus diesen Signalen, geprüft an 20 Jahren Kursdaten, mit Urteil je Regel
 
 Das Skript läuft kostenlos auf GitHub (GitHub Actions), das Dashboard liegt auf GitHub Pages.
 Dein Computer muss dafür nicht eingeschaltet sein.
@@ -52,6 +54,7 @@ GitHub dir eine E-Mail.
 
 - **Ansichten** (Reiter oben): Signale, Bewertung, Qualität, VH-System, Technik. Jede Ansicht hat eigene
   Spalten und eine eigene Sortierung. Ein Klick auf eine Spaltenüberschrift sortiert um.
+- **Kandidaten** und **Backtest** (erster und letzter Reiter): siehe die beiden Abschnitte weiter unten.
 - **Signal-Streifen**: ein Feld je Signal. Hohe Felder stehen für Wochensignale, niedrige für Tagessignale.
   Violett: VH-System. Türkis: RSI. Bernstein: Durchschnitte. Rot: Volumen.
 - **Filter** (links, am Handy über den Knopf *Filter*): Signale ankreuzen (eines davon oder alle),
@@ -167,11 +170,89 @@ Bei Finanzwerten zählt nur die Gewinn-Methode, bei Immobilienwerten nur der ope
 
 *Zum Fair Value* im Dashboard: +30 % heißt, der Fair Value liegt 30 % über dem Kurs.
 
+## Kandidaten und tägliche E-Mail
+
+Nach jedem vollen Lauf prüft der Screener, welche Aktien eine Regel erfüllen, die im Backtest standgehalten hat.
+Das Ergebnis steht im Reiter **Kandidaten** und geht auf Wunsch per E-Mail raus.
+
+- **Neu**: Der Auslöser ist seit dem letzten Lauf dazugekommen.
+- **Weiter aktiv**: Der Auslöser liegt höchstens 10 Handelstage zurück. Im Backtest hat ein um 5 oder 10 Tage
+  späterer Kauf das Ergebnis nicht verschlechtert. Du musst also nicht am selben Abend handeln.
+- **Nah am Auslöser**: Der Aktie fehlen höchstens 5 Prozentpunkte bis zur Schwelle.
+- **Marktlage**: wie weit die Durchschnittsaktie unter ihrem 1-Jahres-Hoch steht. Ab 20 % gilt das als Panik.
+- Bei jedem Kandidaten steht, wie lange die Regel im Test gehalten hat und wie belastbar der Beleg ist.
+
+Welche Regeln Kandidaten liefern, entscheidet der Backtest-Bericht (`docs/data/backtest.json`): alle mit dem Urteil
+„Gestützt“ oder „Hinweis“, deren Vorteil auch nach Abzug des Marktrisikos mindestens 2 Prozentpunkte je Kauf beträgt.
+Wochen-Regeln lösen am letzten Handelstag einer Woche aus, weil sie mit Wochenschlusskursen rechnen.
+
+### E-Mail einrichten (Gmail)
+
+1. Im Google-Konto die **Bestätigung in zwei Schritten** einschalten (Sicherheit → So melden Sie sich bei Google an).
+   Ohne sie gibt es keine App-Passwörter.
+2. Unter <https://myaccount.google.com/apppasswords> ein **App-Passwort** anlegen, Name zum Beispiel „Screener“.
+   Google zeigt 16 Zeichen, nur dieses eine Mal. Kopieren.
+3. Im Repository: *Settings* → *Secrets and variables* → *Actions* → *New repository secret*. Zwei Secrets anlegen:
+   - `SMTP_USER`: deine Gmail-Adresse
+   - `SMTP_PASSWORD`: das App-Passwort (mit oder ohne Leerzeichen)
+4. Testen: *Actions* → *Screener* → *Run workflow* ohne Eingaben. Nach wenigen Minuten kommt die Mail.
+   In der Zusammenfassung des Laufs steht unter „Kandidaten“, ob sie gesendet wurde.
+
+Das App-Passwort gilt nur für den Mailversand und lässt sich auf derselben Google-Seite jederzeit löschen.
+Es steht als Secret in keinem Protokoll. Ändert sich dein Google-Passwort, widerruft Google alle App-Passwörter:
+dann ein neues anlegen und das Secret ersetzen.
+
+Weitere Secrets, alle freiwillig:
+
+| Secret | Zweck | Standard |
+|---|---|---|
+| `MAIL_TO` | Empfänger, mehrere durch Komma getrennt | die Adresse aus `SMTP_USER` |
+| `SMTP_HOST` | Mailserver eines anderen Anbieters | `smtp.gmail.com` |
+| `SMTP_PORT` | 465 (verschlüsselt) oder 587 (STARTTLS) | 465 |
+
+In `config.yaml` unter `notify` steht, wann eine Mail kommt: `send: always` (nach jedem vollen Lauf, Standard),
+`new` (nur bei neuen Kandidaten) oder `never`. Testläufe mit einzelnen Aktien lösen nie eine Mail aus.
+
+## Backtest
+
+Der Reiter **Backtest** zeigt, was die Regeln in der Vergangenheit gebracht hätten: 16 Regeln aus den Signalen
+dieses Screeners, gerechnet auf den Aktien des heutigen S&P 500 mit Kursen seit 2005 und Bilanzen seit 2013.
+
+So wird gerechnet:
+
+- Ein Signal gilt zum Schlusskurs seines Tages, gekauft wird zur Eröffnung des nächsten Handelstags.
+- Bilanzdaten zählen erst ab dem Tag nach ihrer ersten Meldung bei der SEC, in der damals gemeldeten Fassung.
+- Renditen enthalten Dividenden. Je Kauf und Verkauf fallen 0,15 % Kosten an.
+- Eine Aktie zählt erst ab dem Tag ihrer Aufnahme in den Index.
+- Depot mit höchstens 20 gleich großen Positionen.
+- Maßstab ist die **Durchschnittsaktie**: der Durchschnitt aller damaligen Indexmitglieder über dieselben Tage.
+  „Punkte je Kauf“ ist die Rendite eines Kaufs minus die Rendite der Durchschnittsaktie.
+- **Nach Abzug des Marktrisikos**: Tief gefallene Aktien schwingen stärker als der Markt. Steigt der Markt nach dem
+  Kauf, liegen sie schon deshalb vorn. Diese Zahl zeigt, was übrig bleibt, wenn man das herausrechnet.
+- Der t-Wert misst den Abstand vom Zufall. Käufe aus demselben Zeitraum zählen dabei als eine Erfahrung.
+- Eine Kontrolle mit Zufallskäufen läuft mit. Sie muss beim Durchschnitt landen, sonst rechnet der Test falsch.
+
+Die Urteile:
+
+| Urteil | Bedingung |
+|---|---|
+| Gestützt | Vorteil je Kauf positiv, t-Wert ab 2, in jedem Zeitabschnitt positiv, und nach Abzug des Marktrisikos weiter auffällig |
+| Hinweis | Vorteil positiv, t-Wert ab 1,5, in jedem Zeitabschnitt positiv; nach Abzug des Marktrisikos positiv, aber nicht gesichert |
+| Nur Marktrisiko | Vorteil vorhanden, verschwindet aber nach Abzug des Marktrisikos |
+| Kein Vorteil | vom Durchschnitt nicht zu unterscheiden |
+| Schlechter | messbar schlechter als die Durchschnittsaktie |
+
+**Neu rechnen**: *Actions* → *Backtest* → *Run workflow*. Der Lauf lädt die Kurshistorie neu, rechnet alle Regeln und
+speichert den Bericht. Er dauert 20 bis 30 Minuten. Sinnvoll etwa einmal im Jahr oder nach Änderungen an den Signalen
+in `config.yaml`. Der tägliche Lauf übernimmt danach die Regeln mit bestandenem Urteil von selbst.
+Die Regeln selbst stehen in `screener/strategies.py`.
+
 ## Einstellungen ändern
 
 Alle Schwellen stehen in `config.yaml` (direkt auf GitHub bearbeitbar: Datei öffnen → Stift-Symbol).
 Die Änderung wirkt beim nächsten Lauf. Beispiele: RSI-Schwelle, die 50 % bei den Durchschnitten,
-die Volumen-Faktoren, die Hole-Erkennung (`time`, `climax`, `squeeze`), Abzinsung und Wachstumsgrenzen im DCF.
+die Volumen-Faktoren, die Hole-Erkennung (`time`, `climax`, `squeeze`), Abzinsung und Wachstumsgrenzen im DCF,
+die Regeln für die Kandidaten und der Zeitpunkt der E-Mail.
 Die vollständige Liste mit Standardwerten steht in `screener/config.py`.
 
 ## Testlauf
@@ -195,8 +276,14 @@ Tests:
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest tests -q
-node --test tests/logic.test.js
-node --test tests/charts.test.js
+node --test tests/logic.test.js tests/charts.test.js tests/strategies.test.js
+```
+
+Backtest lokal (braucht die exportierte Kurshistorie, etwa 40 MB):
+
+```bash
+python -m screener.export_prices --out export --start 2005-01-01 --sec-years 20
+python -m screener.backtest --data export --features export/features.npz --cross-check
 ```
 
 Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
@@ -227,6 +314,13 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
   können Wachstum und Serie der Erhöhungen verzerren. Die Dividendenhistorie reicht so weit wie die Kurshistorie.
 - **Ränge im Vergleich** beziehen sich nur auf die Aktien des jeweiligen Laufs, also auf den S&P 500.
   Ein hoher Rang heißt „besser als die meisten im Index“, nicht „gut“.
+- **Der Backtest kennt nur heutige Indexmitglieder.** Firmen, die ausgeschieden oder untergegangen sind, fehlen.
+  Das schönt vor allem Regeln, die abgestürzte Aktien kaufen. Der Bericht nennt je Regel, wie viele unsichtbare
+  Totalverluste den Vorteil aufbrauchen würden.
+- **Der Backtest hat viele Varianten gesehen**, rund 100. Einzelne gute Ergebnisse entstehen dann auch durch Zufall.
+  Kein Ergebnis dort ist ein Beweis, und keines sagt, was künftig geschieht.
+- **Kandidaten sind keine Empfehlungen.** Die Regeln kaufen Aktien, die tief gefallen sind und stärker schwanken
+  als der Markt. Im Test endete etwa jeder vierte bis dritte Kauf im Minus.
 
 ## Wenn etwas nicht läuft
 
@@ -237,6 +331,9 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | Banner „Bilanzdaten liegen erst für … vor“ | Der erste Lauf wurde gebremst. Die fehlenden Aktien folgen mit den nächsten Läufen von selbst. |
 | Viele Aktien ohne Qualitätsscore, SEC-Fehler im Protokoll | Secret `SEC_USER_AGENT` prüfen (Schritt 4). |
 | Banner „Die Kurse sind … Tage alt“ | Der geplante Lauf ist ausgefallen. Unter *Actions* nachsehen. Dort lässt sich ein deaktivierter Workflow wieder einschalten. GitHub schaltet Zeitpläne in öffentlichen Repositories nach 60 Tagen ohne Aktivität ab. |
+| Zusammenfassung meldet „E-Mail: nicht eingerichtet“ | Die Secrets `SMTP_USER` und `SMTP_PASSWORD` fehlen (Abschnitt „E-Mail einrichten“). |
+| „E-Mail: Anmeldung am Mailserver abgelehnt“ | App-Passwort falsch oder widerrufen, oder die Bestätigung in zwei Schritten ist aus. Neues App-Passwort anlegen und das Secret ersetzen. |
+| Reiter *Kandidaten* ist leer oder meldet einen fehlenden Bericht | `docs/data/backtest.json` fehlt. Den Workflow *Backtest* einmal laufen lassen. |
 | Lauf scheitert bei *Pakete installieren* oder mit einer Fehlermeldung aus `yfinance` | Meist eine Änderung bei Yahoo. Oft hilft ein neuer Lauf einige Tage später, weil dann eine neue Version von `yfinance` installiert wird. |
 
 ## Dateien
@@ -244,13 +341,19 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | Pfad | Inhalt |
 |---|---|
 | `.github/workflows/screener.yml` | Zeitplan und Ablauf auf GitHub |
+| `.github/workflows/backtest.yml` | Backtest neu rechnen (von Hand zu starten) |
 | `config.yaml` | deine Einstellungen |
 | `screener/run.py` | Hauptlauf: Daten holen, rechnen, Ergebnis schreiben |
 | `screener/signals.py`, `indicators.py`, `vh.py` | technische Signale und VH-System |
 | `screener/fundamentals.py`, `sec.py`, `estimates.py` | Qualitätsscore, KGV, Fair Value und ihre Datenquellen |
 | `screener/prices.py`, `universe.py` | Kurse und Indexliste |
+| `screener/strategies.py`, `backtest.py`, `pit.py` | die geprüften Regeln, der Rechenkern des Backtests, Bilanzdaten zum damaligen Wissensstand |
+| `screener/export_prices.py` | Kurshistorie für den Backtest laden |
+| `screener/candidates.py`, `notify.py` | Kandidaten des Tages und die E-Mail |
 | `docs/index.html`, `docs/logic.js` | das Dashboard |
 | `docs/stock.js`, `docs/charts.js` | die Aktienseite und ihre Diagramme (eigener Code, keine Fremdbibliothek) |
+| `docs/strategies.js` | die Seiten Kandidaten und Backtest |
+| `docs/data/backtest.json`, `candidates.json` | Backtest-Bericht und Kandidaten des letzten Laufs |
 | `docs/data/` | Ergebnis des letzten Laufs (JSON und CSV) und Signal-Protokoll |
 | `docs/data/detail/` | Zeitreihen je Aktie für die Aktienseite, bei jedem Lauf neu erzeugt |
 | `data/cache/` | zwischengespeicherte Bilanzen und Schätzungen |

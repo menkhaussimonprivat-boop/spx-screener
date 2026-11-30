@@ -17,3 +17,11 @@ fundamentals:
   discount_rate: 0.09     # Abzinsung im DCF
   terminal_growth: 0.025  # ewiges Wachstum im DCF
   growth_cap: 0.15        # höchstes Wachstum, mit dem das DCF rechnet
+
+candidates:
+  setups: auto            # auto = alle Regeln, die der Backtest stützt. Oder eine eigene Liste, z. B. [lt_any50]
+  window_days: 10         # so viele Handelstage bleibt eine Aktie nach dem Auslöser auf der Liste
+  near_points: 5          # "Nah am Auslöser": höchstens so viele Prozentpunkte fehlen
+
+notify:
+  send: always            # always = Mail nach jedem vollen Lauf, new = nur bei neuen Kandidaten, never = nie

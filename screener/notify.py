@@ -1,0 +1,301 @@
+"""Tägliche E-Mail mit den Kandidaten.
+
+Der Versand läuft über einen gewöhnlichen Mailserver (SMTP). Die Zugangsdaten kommen aus Umgebungsvariablen,
+die GitHub aus den Repository-Secrets füllt:
+
+    SMTP_USER      Anmeldename, meist die eigene Mailadresse
+    SMTP_PASSWORD  Passwort; bei Gmail ein App-Passwort
+    SMTP_HOST      optional, Standard smtp.gmail.com
+    SMTP_PORT      optional, Standard 465 (verschlüsselt); 587 nutzt STARTTLS
+    MAIL_TO        optional, Empfänger; Standard ist SMTP_USER
+
+Fehlen SMTP_USER oder SMTP_PASSWORD, wird nichts gesendet. Adressen und Fehlermeldungen des Servers
+erscheinen nie im Protokoll: Protokoll und Zusammenfassung eines öffentlichen Repositorys sind öffentlich.
+"""
+from __future__ import annotations
+
+import html
+import logging
+import os
+import smtplib
+import ssl
+from email.message import EmailMessage
+from email.utils import formataddr, formatdate, make_msgid
+from typing import Any
+from urllib.parse import quote
+
+log = logging.getLogger("screener.notify")
+NBSP = "\u00a0"
+EVIDENCE = {"gestuetzt": "im Backtest gestützt", "hinweis": "im Backtest ein Hinweis, kein Beweis"}
+
+
+# ─────────────────────────── Text ───────────────────────────
+
+def de(x: Any, nd: int = 1) -> str:
+    if not isinstance(x, (int, float)):
+        return "–"
+    return f"{x:,.{nd}f}".translate(str.maketrans({",": ".", ".": ","}))
+
+
+def pct(x: Any, nd: int = 0, signed: bool = False) -> str:
+    if not isinstance(x, (int, float)):
+        return "–"
+    s = de(abs(x) if not signed else x, nd)
+    if signed and x > 0:
+        s = "+" + s
+    return s.replace("-", "−") + NBSP + "%"
+
+
+def de_date(iso: str | None, year: bool = True) -> str:
+    if not iso or len(iso) < 10:
+        return "–"
+    return f"{iso[8:10]}.{iso[5:7]}." + (iso[0:4] if year else "")
+
+
+def dashboard_url(cfg: dict) -> str:
+    url = (cfg.get("notify") or {}).get("dashboard_url") or ""
+    if not url:
+        repo = os.environ.get("GITHUB_REPOSITORY", "")
+        if "/" in repo:
+            owner, name = repo.split("/", 1)
+            url = f"https://{owner.lower()}.github.io/" + ("" if name.lower() == f"{owner.lower()}.github.io" else f"{name}/")
+    return url if not url or url.endswith("/") else url + "/"
+
+
+def depth_text(it: dict) -> str:
+    """Abstand zu dem Durchschnitt, auf den sich der jüngste Auslöser bezieht."""
+    first = (it.get("setups") or [{}])[0]
+    d, name = first.get("dist"), first.get("what")
+    if not isinstance(d, (int, float)) or not name:
+        d, name = it.get("dist200"), "200-Wochen-Schnitt"
+    if not isinstance(d, (int, float)):
+        return ""
+    return f"{pct(d)} {'unter' if d < 0 else 'über'} dem {name}"
+
+
+def facts(it: dict) -> list[str]:
+    out = [depth_text(it)]
+    if it.get("quality") is not None and it.get("q_n"):
+        out.append(f"Qualität {it['quality']}/{it['q_n']}")
+    if isinstance(it.get("fpe1"), (int, float)) and it["fpe1"] > 0:
+        out.append(f"KGV nächstes Jahr {de(it['fpe1'])}")
+    if isinstance(it.get("upside"), (int, float)):
+        out.append(f"zum Fair Value {pct(it['upside'], 0, True)}")
+    return [x for x in out if x]
+
+
+def days_text(n: int) -> str:
+    return "heute" if n == 0 else "seit 1 Handelstag" if n == 1 else f"seit {n} Handelstagen"
+
+
+def market_text(m: dict | None) -> str:
+    if not m or not isinstance(m.get("dd_avg"), (int, float)):
+        return ""
+    state = "Panik" if m.get("panic") else "ruhig" if m["dd_avg"] > -12 else "angespannt"
+    return f"Marktlage: {state}. Die Durchschnittsaktie steht {pct(m['dd_avg'])} unter ihrem 1-Jahres-Hoch."
+
+
+def rule_text(s: dict) -> str:
+    """Ein Absatz je Regel: Was hat der Backtest ergeben?"""
+    if not s.get("n_trades") or not isinstance(s.get("avg"), (int, float)):
+        return ""
+    lost = 100 - s["win"] if isinstance(s.get("win"), (int, float)) else None
+    txt = (f"{s['n_trades']} Käufe von {s['from']} bis {s['to']}, gehalten {s['hold']}: im Schnitt {pct(s['avg'], 0, True)}, "
+           f"das sind {de(s['excess'], 0)} Prozentpunkte mehr als die Durchschnittsaktie im selben Zeitraum.")
+    if isinstance(s.get("alpha"), (int, float)) and isinstance(s.get("beta"), (int, float)):
+        sure = isinstance(s.get("alpha_t"), (int, float)) and s["alpha_t"] >= 2
+        txt += (f" Ein Teil davon ist höheres Marktrisiko: Diese Aktien schwingen etwa {de(s['beta'], 1)}-mal so stark wie der Markt. "
+                f"Rechnet man das heraus, bleiben {de(s['alpha'], 0)} Punkte, {'auch das ist statistisch auffällig' if sure else 'statistisch nicht gesichert'}.")
+    if lost is not None and isinstance(s.get("p10"), (int, float)):
+        txt += f" {pct(lost)} der Käufe endeten im Minus, jeder zehnte verlor mehr als {pct(s['p10'])}."
+    if isinstance(s.get("breakeven"), (int, float)):
+        txt += (f" Der Vorteil wäre aufgebraucht, wenn {pct(s['breakeven'])} aller Fälle ein Totalverlust gewesen wären, "
+                "den der Test nicht sehen kann.")
+    return txt
+
+
+def subject(cand: dict) -> str:
+    day = de_date(cand.get("date"), year=False)
+    new = [it["ticker"] for it in cand.get("items", []) if it.get("new")]
+    if new:
+        names = ": " + ", ".join(new) if len(new) <= 4 else ""
+        return f"Screener {day} – {len(new)} {'neuer Kandidat' if len(new) == 1 else 'neue Kandidaten'}{names}"
+    if cand.get("n_active"):
+        return f"Screener {day} – keine neuen Kandidaten, {cand['n_active']} weiter aktiv"
+    return f"Screener {day} – keine Kandidaten"
+
+
+def compose(cand: dict, meta: dict, cfg: dict) -> tuple[str, str, str]:
+    """Betreff, Textfassung und HTML-Fassung der Mail."""
+    url = dashboard_url(cfg)
+    setups = {s["key"]: s for s in cand.get("setups", [])}
+    items = cand.get("items", [])
+    limit = int((cfg.get("notify") or {}).get("max_items", 12))
+    new, active = [it for it in items if it.get("new")], [it for it in items if not it.get("new")]
+    rank = {"gestuetzt": 0, "hinweis": 1}
+
+    def link(ticker: str) -> str:
+        return f"{url}#aktie={quote(str(ticker), safe='')}" if url else ""
+
+    def setup_line(it: dict) -> str:
+        parts = [f"{setups[s['key']]['name']} ({de_date(s['date'], year=False)})" for s in it["setups"] if s["key"] in setups]
+        return "Auslöser: " + "; ".join(parts)
+
+    def type_line(it: dict) -> str:
+        ss = sorted((setups[s["key"]] for s in it["setups"] if s["key"] in setups), key=lambda s: rank.get(s["verdict"], 9))
+        if not ss:
+            return ""
+        s = ss[0]
+        return f"{s['kind_label']}, im Test {s['hold']} gehalten, {EVIDENCE.get(s['verdict'], 'im Backtest ohne Beleg')}."
+
+    head = "Keine neuen Kandidaten" if not new else "1 neuer Kandidat" if len(new) == 1 else f"{len(new)} neue Kandidaten"
+    stand = f"S&P 500 Screener · Kurse vom {de_date(cand.get('date') or meta.get('data_date'))}"
+    T: list[str] = [stand, head, ""]            # Textfassung
+    H: list[str] = []                           # HTML-Fassung
+    e = html.escape
+    P = 'style="margin:8px 0 0;"'
+    H2 = 'style="font-size:17px;line-height:1.3;margin:28px 0 4px;"'
+    ROW = 'style="border-top:1px solid rgba(128,128,128,.4);padding:12px 0;"'
+    SMALL = 'style="margin:6px 0 0;font-size:14px;opacity:.8;"'
+
+    def a(href: str, text: str) -> str:
+        return f'<a href="{e(href, quote=True)}">{e(text)}</a>' if href else e(text)
+
+    H.append(f'<p style="margin:0 0 4px;font-size:14px;opacity:.8;">{e(stand)}</p>')
+    H.append(f'<h1 style="margin:0 0 10px;font-size:23px;line-height:1.25;">{e(head)}</h1>')
+    mt = market_text(cand.get("market"))
+    if mt:
+        T += [mt, ""]
+        H.append(f'<p style="margin:0;">{e(mt)}</p>')
+    if cand.get("note"):
+        T += [cand["note"], ""]
+        H.append(f"<p {P}>{e(cand['note'])}</p>")
+
+    def block(title: str, group: list[dict], compact: bool) -> None:
+        if not group:
+            return
+        T.extend([f"{title} ({len(group)})", "-" * 28])
+        H.append(f"<h2 {H2}>{e(title)} ({len(group)})</h2>")
+        for it in group[:limit]:
+            price = f"{de(it.get('price'), 2)}{NBSP}$" if isinstance(it.get("price"), (int, float)) else ""
+            sub = " · ".join(x for x in (price, it.get("sector") or "") if x)
+            if compact:                          # schon bekannte Kandidaten: zwei Zeilen genügen
+                names = "; ".join(setups[s["key"]]["name"] for s in it["setups"] if s["key"] in setups)
+                when = days_text(it["days_ago"]) + (f", seither {pct(it['since'], 0, True)}" if isinstance(it.get("since"), (int, float)) else "")
+                lines = [f"{names}, {when}", " · ".join(facts(it))]
+            else:
+                lines = [x for x in (setup_line(it), " · ".join(facts(it)), type_line(it)) if x]
+            T.extend([f"{it['ticker']} · {it['name']}", sub, *lines] + ([link(it["ticker"])] if url else []) + [""])
+            H.append(f'<div {ROW}><p style="margin:0;font-size:18px;line-height:1.3;"><b>{a(link(it["ticker"]), it["ticker"])}</b> · {e(it["name"])}</p>'
+                     f'<p style="margin:2px 0 0;font-size:14px;opacity:.8;">{e(sub)}</p>' + "".join(f"<p {P}>{e(x)}</p>" for x in lines) + "</div>")
+        if len(group) > limit:
+            more = f"und {len(group) - limit} weitere im Dashboard"
+            T.extend([more, ""])
+            H.append(f"<p {P}>{a(url + '#ansicht=kandidaten' if url else '', more)}</p>")
+
+    block("Neu", new, False)
+    block("Weiter aktiv", active, True)
+
+    near = cand.get("near", [])
+    if near:
+        T.extend(["Nah am Auslöser", "-" * 28])
+        H.append(f"<h2 {H2}>Nah am Auslöser</h2>")
+        for n in near:
+            if not isinstance(n.get("dist"), (int, float)) or not isinstance(n.get("trigger"), (int, float)):
+                continue
+            line = f"{pct(n['dist'], 1)} unter dem {n['what']}, Auslöser bei {pct(n['trigger'])}"
+            if n.get("quality") is not None and n.get("q_n"):
+                line += f" · Qualität {n['quality']}/{n['q_n']}"
+            T.append(f"{n['ticker']} · {n['name']}: {line}")
+            H.append(f'<p {P}><b>{a(link(n["ticker"]), n["ticker"])}</b> · {e(n["name"])}<br>{e(line)}</p>')
+        T.append("")
+
+    rules = [(s, rule_text(s)) for s in cand.get("setups", [])]
+    rules = [(s, t) for s, t in rules if t]
+    if rules:
+        T.extend(["Was der Backtest zu den Regeln sagt", "-" * 28])
+        H.append(f"<h2 {H2}>Was der Backtest zu den Regeln sagt</h2>")
+        for s, t in rules:
+            T.extend([f"{s['name']} ({s['verdict_label']}): {t}", ""])
+            H.append(f"<p {P}><b>{e(s['name'])}</b> ({e(str(s['verdict_label']))}): {e(t)}</p>")
+        warn = ("Der Test kennt nur Firmen, die heute im Index sind. Firmen, die nach einem Absturz aus dem Index fielen oder "
+                "untergingen, fehlen. Der gemessene Vorteil ist deshalb zu hoch.")
+        T.extend([warn, ""])
+        H.append(f"<p {P}>{e(warn)}</p>")
+
+    foot = []
+    if isinstance(meta.get("n_new_signals"), int):
+        foot.append(f"Im Screener heute: {meta['n_new_signals']} neue Signale bei {meta.get('n_rows', '–')} Aktien.")
+    foot.append("Automatische Auswertung öffentlicher Daten, sie kann Fehler enthalten. Keine Anlageberatung.")
+    T.extend(foot)
+    if url:
+        T.extend(["", f"Kandidaten: {url}#ansicht=kandidaten", f"Backtest: {url}#ansicht=backtest"])
+        H.append(f'<p style="margin:28px 0 0;">{a(url + "#ansicht=kandidaten", "Kandidaten im Dashboard")} · {a(url + "#ansicht=backtest", "Backtest ansehen")}</p>')
+    H.append("".join(f"<p {SMALL}>{e(x)}</p>" for x in foot))
+    body = ('<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"></head>'
+            '<body style="margin:0;padding:0;"><div style="max-width:600px;margin:0 auto;padding:16px;'
+            "font:16px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;\">" + "".join(H) + "</div></body></html>")
+    return subject(cand), "\n".join(T).replace(NBSP, " ") + "\n", body
+
+
+# ─────────────────────────── Versand ───────────────────────────
+
+def configured() -> bool:
+    return bool(os.environ.get("SMTP_USER", "").strip() and os.environ.get("SMTP_PASSWORD", "").strip())
+
+
+def send(subject_line: str, text: str, body_html: str) -> tuple[bool | None, str]:
+    """Sendet die Mail. Rückgabe: (True/False/None für »nicht eingerichtet«, kurzer Status ohne Adressen)."""
+    if not configured():
+        return None, "nicht eingerichtet (Secrets SMTP_USER und SMTP_PASSWORD fehlen)"
+    user, password = os.environ["SMTP_USER"].strip(), os.environ["SMTP_PASSWORD"].strip()
+    host = os.environ.get("SMTP_HOST", "").strip() or "smtp.gmail.com"
+    try:
+        port = int(os.environ.get("SMTP_PORT", "").strip() or 465)
+    except ValueError:
+        return False, "SMTP_PORT ist keine Zahl"
+    if host.endswith("gmail.com") or host.endswith("googlemail.com"):
+        password = password.replace(" ", "")          # Google zeigt App-Passwörter in Vierergruppen mit Leerzeichen
+    to = [x.strip() for x in (os.environ.get("MAIL_TO", "").strip() or user).replace(";", ",").split(",") if x.strip()]
+    sender = user if "@" in user else (to[0] if to else user)
+    msg = EmailMessage()
+    msg["Subject"] = subject_line
+    msg["From"] = formataddr(("S&P 500 Screener", sender))
+    msg["To"] = ", ".join(to)
+    msg["Date"] = formatdate(localtime=False)
+    msg["Message-ID"] = make_msgid(domain=sender.rsplit("@", 1)[-1] if "@" in sender else None)
+    msg.set_content(text)
+    msg.add_alternative(body_html, subtype="html")
+    try:
+        ctx = ssl.create_default_context()
+        if port == 465:
+            server: smtplib.SMTP = smtplib.SMTP_SSL(host, port, timeout=30, context=ctx)
+        else:
+            server = smtplib.SMTP(host, port, timeout=30)
+        with server:
+            if port != 465:
+                server.starttls(context=ctx)
+            server.login(user, password)
+            server.send_message(msg, from_addr=sender, to_addrs=to)
+    except smtplib.SMTPAuthenticationError:
+        return False, "Anmeldung am Mailserver abgelehnt. SMTP_USER und SMTP_PASSWORD prüfen (bei Gmail: App-Passwort)."
+    except smtplib.SMTPRecipientsRefused:
+        return False, "Der Mailserver lehnt den Empfänger ab. MAIL_TO prüfen."
+    except (smtplib.SMTPException, OSError) as exc:      # Meldung des Servers nicht ausgeben: Sie kann Adressen enthalten
+        return False, f"Versand fehlgeschlagen ({type(exc).__name__}). SMTP_HOST und SMTP_PORT prüfen."
+    return True, "gesendet"
+
+
+def daily(cand: dict, meta: dict, cfg: dict) -> str:
+    """Entscheidet, ob heute eine Mail fällig ist, und sendet sie. Rückgabe: Status für die Zusammenfassung."""
+    mode = str((cfg.get("notify") or {}).get("send", "always")).lower()
+    if meta.get("demo") or meta.get("partial"):
+        return "nicht gesendet (Test- oder Beispiellauf)"
+    if mode == "never":
+        return "abgeschaltet (notify.send: never)"
+    if mode == "new" and not cand.get("n_new"):
+        return "nicht gesendet (keine neuen Kandidaten)"
+    ok, status = send(*compose(cand, meta, cfg))
+    (log.info if ok or ok is None else log.warning)("E-Mail: %s", status)
+    return status

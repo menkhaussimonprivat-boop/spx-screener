@@ -1,0 +1,231 @@
+"""Kandidaten des Tages und die E-Mail dazu."""
+import json
+import os
+import smtplib
+
+import pytest
+
+from screener import candidates, config, demo, notify, run
+
+
+def setup(key: str, feeds: bool = True, code: str = "gestuetzt") -> dict:
+    return {"key": key, "name": f"Regel {key}", "kind": "lang", "hold": "12 Monate", "rule": "…", "start": "2006-01-03", "end": "2026-11-27",
+            "n_trades": 144, "vh": False, "verdict": {"code": code, "label": "Gestützt" if code == "gestuetzt" else "Hinweis", "feeds": feeds},
+            "trades": {"avg": 37.4, "excess": 17.9, "win": 69.0, "p10": -26.5, "t": 3.4}, "stress": {"breakeven_loss_share": 13.0}}
+
+
+REPORT = {"meta": {"from": "2005-01-03", "to": "2026-11-27"},
+          "strategies": [setup("lt_any50"), setup("lt_200w40"), setup("sw_s1_d", feeds=False, code="kein_vorteil"), {**setup("ctl_random"), "kind": "kontrolle"}]}
+
+
+@pytest.fixture(scope="module")
+def world():
+    """Acht erfundene Aktien; eine davon stürzt in den letzten Tagen ab."""
+    uni, px, sec_cache, yh = demo.build(n_tickers=8, seed=4)
+    df = px["DEMO02"].copy()
+    fall = [0.80, 0.62, 0.50, 0.42, 0.36, 0.33]
+    for col in ("Open", "High", "Low", "Close"):
+        df.iloc[-len(fall):, df.columns.get_loc(col)] = df[col].iloc[-len(fall) - 1] * __import__("numpy").array(fall)
+    px = {**px, "DEMO02": df}
+    rows = [{"ticker": t, "name": f"Firma <{t}>", "sector": "Industrials", "price": float(px[t]["Close"].iloc[-1]), "quality": 6, "q_n": 10,
+             "fv_n": 3, "upside": 20.0, "fpe1": 12.0, "n_sig": 2} for t in px]
+    return uni, px, sec_cache, yh, rows
+
+
+def find(world, cfg=None, report=REPORT, prev=None):
+    uni, px, sec_cache, yh, rows = world
+    return candidates.find(cfg or config.load_config(None), uni, px, sec_cache, yh, rows, report, prev)
+
+
+def test_only_rules_the_backtest_supports_feed_the_list():
+    cfg = config.load_config(None)
+    assert [s["key"] for s in candidates.feeding(REPORT, cfg)] == ["lt_any50", "lt_200w40"]
+    cfg["candidates"]["setups"] = ["sw_s1_d", "ctl_random"]          # von Hand gewählt; die Kontrolle bleibt draußen
+    assert [s["key"] for s in candidates.feeding(REPORT, cfg)] == ["sw_s1_d"]
+    assert candidates.feeding(None, cfg) == []
+
+
+def test_crash_makes_a_candidate(world):
+    cand = find(world)
+    assert cand["date"] == str(world[1]["DEMO02"].index[-1].date())
+    it = next(i for i in cand["items"] if i["ticker"] == "DEMO02")
+    first = it["setups"][0]
+    assert first["key"] == "lt_any50" and first["what"] == "100-Tage-Schnitt" and first["dist"] <= -50
+    assert 0 <= it["days_ago"] < cand["window"] and it["since"] is not None
+    assert cand["n_active"] == len(cand["items"]) and cand["n_new"] == sum(1 for i in cand["items"] if i["new"])
+    assert {s["key"] for s in cand["setups"]} == {"lt_any50", "lt_200w40"}
+    assert cand["market"]["dd_avg"] <= 0 and isinstance(cand["market"]["panic"], bool)
+
+
+def test_new_means_not_in_the_previous_list(world):
+    first = find(world)
+    it = next(i for i in first["items"] if i["ticker"] == "DEMO02")
+    assert it["new"] == (it["days_ago"] == 0)                         # ohne Vorgänger gilt nur der Auslöser von heute als neu
+    again = find(world, prev=first)
+    assert again["n_new"] == 0                                         # derselbe Stand noch einmal: nichts ist neu
+    older = {"date": "2000-01-01", "items": []}
+    assert next(i for i in find(world, prev=older)["items"] if i["ticker"] == "DEMO02")["new"] is True
+
+
+def test_near_list_is_sorted_and_excludes_candidates(world):
+    cfg = config.load_config(None)
+    cfg["candidates"]["near_points"] = 200.0
+    cand = find(world, cfg)
+    gaps = [n["gap"] for n in cand["near"]]
+    assert gaps and gaps == sorted(gaps) and all(g > 0 for g in gaps)
+    assert not {n["ticker"] for n in cand["near"]} & {i["ticker"] for i in cand["items"]}
+    assert all(n["dist"] - n["trigger"] == pytest.approx(n["gap"]) for n in cand["near"])
+
+
+def test_without_report_there_are_no_candidates(world):
+    cand = find(world, report=None)
+    assert cand["items"] == [] and "Backtest" in cand["note"]
+    none_pass = {"strategies": [setup("lt_any50", feeds=False, code="kein_vorteil")]}
+    assert "bestanden" in find(world, report=none_pass)["note"]
+
+
+# ── E-Mail ──
+
+def test_mail_text_and_links(world, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "Jemand/spx-screener")
+    cfg = config.load_config(None)
+    cand = run.clean(find(world, prev={"date": "2000-01-01", "items": []}))
+    subject, text, body = notify.compose(cand, {"n_new_signals": 7, "n_rows": 8}, cfg)
+    assert "DEMO02" in subject and "neu" in subject
+    assert "https://jemand.github.io/spx-screener/#aktie=DEMO02" in text
+    assert "#ansicht=kandidaten" in body and "#ansicht=backtest" in body
+    assert "Firma &lt;DEMO02&gt;" in body and "<DEMO02>" not in body          # Namen aus fremden Daten werden maskiert
+    assert "Keine Anlageberatung" in text and "Totalverlust" in text
+    assert "\u00a0" not in text
+
+
+def test_subject_variants():
+    assert notify.subject({"date": "2026-11-27", "items": [], "n_active": 0}) == "Screener 27.11. – keine Kandidaten"
+    assert "3 weiter aktiv" in notify.subject({"date": "2026-11-27", "items": [{"ticker": "A", "new": False}], "n_active": 3})
+    many = {"date": "2026-11-27", "items": [{"ticker": f"T{i}", "new": True} for i in range(6)], "n_active": 6}
+    assert notify.subject(many) == "Screener 27.11. – 6 neue Kandidaten"
+
+
+def test_number_format():
+    assert notify.de(5123.456, 2) == "5.123,46" and notify.pct(-52.3) == "52\u00a0%" and notify.pct(13.9, 0, True) == "+14\u00a0%"
+    assert notify.pct(-4.25, 1, True) == "−4,2\u00a0%" or notify.pct(-4.25, 1, True) == "−4,3\u00a0%"
+
+
+class FakeServer:
+    sent: list = []
+    fail: Exception | None = None
+
+    def __init__(self, host, port, **kw):
+        self.host, self.port = host, port
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def starttls(self, **kw):
+        self.tls = True
+
+    def login(self, user, password):
+        if FakeServer.fail:
+            raise FakeServer.fail
+        self.user, self.password = user, password
+
+    def send_message(self, msg, from_addr=None, to_addrs=None):
+        FakeServer.sent.append((self, msg, from_addr, to_addrs))
+
+
+@pytest.fixture()
+def smtp(monkeypatch):
+    FakeServer.sent, FakeServer.fail = [], None
+    monkeypatch.setattr(smtplib, "SMTP_SSL", FakeServer)
+    monkeypatch.setattr(smtplib, "SMTP", FakeServer)
+    for k in ("SMTP_USER", "SMTP_PASSWORD", "SMTP_HOST", "SMTP_PORT", "MAIL_TO"):
+        monkeypatch.delenv(k, raising=False)
+    return FakeServer
+
+
+def test_no_secrets_means_no_mail(smtp):
+    ok, status = notify.send("Betreff", "Text", "<p>Text</p>")
+    assert ok is None and "nicht eingerichtet" in status and smtp.sent == []
+
+
+def test_send_uses_gmail_defaults_and_strips_spaces(smtp, monkeypatch):
+    monkeypatch.setenv("SMTP_USER", "ich@example.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "abcd efgh ijkl mnop")
+    ok, status = notify.send("Betreff", "Text", "<p>Text</p>")
+    server, msg, sender, to = smtp.sent[0]
+    assert ok is True and status == "gesendet"
+    assert (server.host, server.port, server.password) == ("smtp.gmail.com", 465, "abcdefghijklmnop")
+    assert to == ["ich@example.com"] and sender == "ich@example.com" and msg["Subject"] == "Betreff"
+    assert msg.get_body(("html",)) is not None and msg.get_body(("plain",)) is not None
+
+
+def test_other_server_and_recipients(smtp, monkeypatch):
+    monkeypatch.setenv("SMTP_USER", "ich@example.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "ein passwort")
+    monkeypatch.setenv("SMTP_HOST", "mail.example.org")
+    monkeypatch.setenv("SMTP_PORT", "587")
+    monkeypatch.setenv("MAIL_TO", "a@example.com; b@example.com")
+    ok, _ = notify.send("B", "T", "<p>T</p>")
+    server, _msg, _sender, to = smtp.sent[0]
+    assert ok and server.port == 587 and server.tls and server.password == "ein passwort" and to == ["a@example.com", "b@example.com"]
+
+
+def test_failure_status_never_contains_an_address(smtp, monkeypatch, caplog):
+    monkeypatch.setenv("SMTP_USER", "geheim@example.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "x")
+    smtp.fail = smtplib.SMTPAuthenticationError(535, b"geheim@example.com rejected")
+    ok, status = notify.send("B", "T", "<p>T</p>")
+    assert ok is False and "abgelehnt" in status and "@" not in status
+    smtp.fail = OSError("connect to geheim@example.com failed")
+    ok, status = notify.send("B", "T", "<p>T</p>")
+    assert ok is False and "@" not in status
+    with caplog.at_level("INFO"):
+        notify.daily({"items": [], "setups": [], "near": [], "n_new": 0, "n_active": 0, "date": "2026-11-27"}, {}, config.load_config(None))
+    assert "geheim" not in caplog.text
+
+
+def test_when_a_mail_is_due(smtp, monkeypatch):
+    monkeypatch.setenv("SMTP_USER", "ich@example.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "x")
+    cfg = config.load_config(None)
+    empty = {"items": [], "setups": [], "near": [], "n_new": 0, "n_active": 0, "date": "2026-11-27"}
+    assert "Test" in notify.daily(empty, {"partial": True}, cfg) and "Beispiel" in notify.daily(empty, {"demo": True}, cfg)
+    assert smtp.sent == []
+    assert notify.daily(empty, {}, cfg) == "gesendet" and len(smtp.sent) == 1      # Standard: nach jedem vollen Lauf
+    cfg["notify"]["send"] = "new"
+    assert "keine neuen" in notify.daily(empty, {}, cfg) and len(smtp.sent) == 1
+    assert notify.daily({**empty, "n_new": 1}, {}, cfg) == "gesendet"
+    cfg["notify"]["send"] = "never"
+    assert "abgeschaltet" in notify.daily({**empty, "n_new": 1}, {}, cfg) and len(smtp.sent) == 2
+
+
+# ── Zusammenspiel im Lauf ──
+
+def test_demo_run_writes_candidates_and_summary(tmp_path, monkeypatch, smtp):
+    report = tmp_path / "backtest.json"
+    report.write_text(json.dumps(REPORT), encoding="utf-8")
+    cfg_file = tmp_path / "config.yaml"
+    cfg_file.write_text(f"candidates:\n  backtest: {report}\n  near_points: 200\n", encoding="utf-8")
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    monkeypatch.setenv("SMTP_USER", "ich@example.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "x")
+    out = tmp_path / "out"
+    assert run.main(["--demo", "--config", str(cfg_file), "--out", str(out)]) == 0
+    cand = json.loads((out / "candidates.json").read_text(encoding="utf-8"))
+    assert cand["v"] == 1 and cand["generated_at"] and len(cand["setups"]) == 2 and cand["near"]
+    text = summary.read_text(encoding="utf-8")
+    assert "### Kandidaten" in text and "E-Mail: nicht gesendet" in text and "@" not in text
+    assert smtp.sent == []                                             # Beispieldaten lösen nie eine Mail aus
+
+
+def test_candidate_failure_does_not_break_the_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(candidates, "find", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("kaputt")))
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    out = tmp_path / "out"
+    assert run.main(["--demo", "--config", str(tmp_path / "fehlt.yaml"), "--out", str(out)]) == 0
+    assert os.path.exists(out / "latest.json") and "Fehler bei den Kandidaten" in summary.read_text(encoding="utf-8")

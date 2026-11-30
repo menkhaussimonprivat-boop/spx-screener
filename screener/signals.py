@@ -208,3 +208,68 @@ def analyse(df: pd.DataFrame, float_shares: float | None, cfg: dict) -> dict[str
     out["bars_w"] = len(wc)
     out["_series"] = {"w": _chart_series(w, rw, div_w, cap_w, 530), "d": _chart_series(df, rd, div_d, cap_d, 380)}
     return out
+
+
+def history(df: pd.DataFrame, float_shares: float | None, cfg: dict, with_vh: bool = True) -> dict[str, np.ndarray]:
+    """Alle Signale und Zustände als Reihen über die ganze Kurshistorie, für Backtests.
+
+    Jeder Wert nutzt nur Daten bis zu seinem Tag. Wochensignale stehen am letzten Handelstag der
+    abgeschlossenen Woche, Wochen-Zustände (RSI, Abstand zu den Durchschnitten, Band) gelten ab dann
+    bis zum nächsten Wochenschluss.
+    """
+    sc, vc = cfg["signals"], cfg["vh"]
+    w = to_weekly(df)
+    o, h, l, c, v = _arr(df)
+    wo, wh, wl, wc, wv = _arr(w)
+    n, nw = len(c), len(wc)
+    rsi_d, rsi_w = ind.rsi(c, sc["rsi_len"]), ind.rsi(wc, sc["rsi_len"])
+    dv, cp = sc["divergence"], sc["capitulation"]
+    div_d = ind.bullish_divergence(l, rsi_d, dv["pivot_d"], dv["max_gap_d"], dv["min_gap"], dv["rsi_max_first"])
+    div_w = ind.bullish_divergence(wl, rsi_w, dv["pivot_w"], dv["max_gap_w"], dv["min_gap"], dv["rsi_max_first"])
+    cap_d = ind.capitulation(l, c, v, cp["low_lookback_d"], cp["vol_avg_d"], cp["vol_mult_d"])
+    cap_w = ind.capitulation(wl, wc, wv, cp["low_lookback_w"], cp["vol_avg_w"], cp["vol_mult_w"])
+    if with_vh:
+        rd = vh.compute(o, h, l, c, v, float_shares, vc)
+        rw = vh.compute(wo, wh, wl, wc, wv, float_shares, vc)
+    else:                                       # nur die schnellen Größen: VH-Felder bleiben leer
+        keys = ("ev_s1", "ev_s2", "ev_s3", "ev_s4", "ev_up", "sweep_lo", "ev_inv", "flip_dn", "rib_red")
+        rd, rw = {k: np.zeros(n, dtype=bool) for k in keys}, {k: np.zeros(nw, dtype=bool) for k in keys}
+
+    # letzter Handelstag jeder Woche; die laufende Woche zählt erst, wenn ihr Freitag in den Daten liegt
+    pos = np.searchsorted(df.index.values, w.index.values, side="right") - 1
+    done = np.ones(nw, dtype=bool)
+    if nw and w.index[-1] > df.index[-1]:
+        done[-1] = False
+
+    def at_week_end(mask: np.ndarray) -> np.ndarray:
+        out = np.zeros(n, dtype=bool)
+        out[pos[np.asarray(mask, dtype=bool) & done]] = True
+        return out
+
+    def held(values: np.ndarray) -> np.ndarray:
+        out = np.full(n, np.nan)
+        out[pos[done]] = np.asarray(values, dtype=float)[done]
+        last = np.nan
+        for i in range(n):                      # bis zum nächsten Wochenschluss gilt der letzte Stand
+            if np.isnan(out[i]):
+                out[i] = last
+            else:
+                last = out[i]
+        return out
+
+    def dist(x: np.ndarray, length: int) -> np.ndarray:
+        with np.errstate(invalid="ignore", divide="ignore"):
+            return (x / ind.sma(x, length) - 1.0) * 100.0
+
+    return {
+        "vh_s1_d": rd["ev_s1"], "vh_s2_d": rd["ev_s2"], "vh_s3_d": rd["ev_s3"], "vh_s4_d": rd["ev_s4"],
+        "vh_step_d": rd["ev_s2"] | rd["ev_s3"] | rd["ev_s4"], "vh_up_d": rd["ev_up"], "sweep_d": rd["sweep_lo"],
+        "stop_d": rd["ev_inv"], "flipdn_d": rd["flip_dn"], "rsi_div_d": div_d, "capit_d": cap_d,
+        "vh_s1_w": at_week_end(rw["ev_s1"]), "vh_s2_w": at_week_end(rw["ev_s2"]), "vh_s3_w": at_week_end(rw["ev_s3"]),
+        "vh_s4_w": at_week_end(rw["ev_s4"]), "vh_step_w": at_week_end(rw["ev_s2"] | rw["ev_s3"] | rw["ev_s4"]),
+        "vh_up_w": at_week_end(rw["ev_up"]), "sweep_w": at_week_end(rw["sweep_lo"]), "stop_w": at_week_end(rw["ev_inv"]),
+        "flipdn_w": at_week_end(rw["flip_dn"]), "rsi_div_w": at_week_end(div_w), "capit_w": at_week_end(cap_w),
+        "rsi_d": rsi_d, "rsi_w": held(rsi_w), "sma100d_dist": dist(c, 100),
+        "sma50w_dist": held(dist(wc, 50)), "sma200w_dist": held(dist(wc, 200)),
+        "band_red_d": rd["rib_red"].astype(float), "band_red_w": held(rw["rib_red"].astype(float)),
+    }

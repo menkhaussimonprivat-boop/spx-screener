@@ -1,0 +1,165 @@
+"""Kandidaten des Tages.
+
+Dieselben Regeln wie im Backtest (strategies.py), angewandt auf den aktuellen Stand. Kandidaten liefern nur
+Regeln, die der Backtest stützt (backtest.json). Nach dem Auslöser bleibt eine Aktie einige Handelstage auf der
+Liste; im Backtest hat ein um Tage verspäteter Kauf das Ergebnis nicht verschlechtert.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import logging
+import math
+import os
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from . import backtest as bt
+from . import export_prices, strategies
+
+log = logging.getLogger("screener.candidates")
+KIND_LABEL = {"swing": "Swing", "lang": "Langfristig"}
+
+
+def feeding(report: dict | None, cfg: dict) -> list[dict]:
+    """Die Regeln, die Kandidaten liefern: laut Einstellung oder alle, die der Backtest stützt."""
+    all_strategies = (report or {}).get("strategies") or []
+    want = cfg["candidates"]["setups"]
+    if isinstance(want, (list, tuple)):
+        return [s for s in all_strategies if s["key"] in set(want) and s.get("kind") != "kontrolle"]
+    return [s for s in all_strategies if (s.get("verdict") or {}).get("feeds") and s.get("kind") != "kontrolle"]
+
+
+def _num(x: Any) -> float | None:
+    try:
+        f = float(x)
+    except (TypeError, ValueError):
+        return None
+    return f if math.isfinite(f) else None
+
+
+def _setup_meta(s: dict) -> dict[str, Any]:
+    tr = s.get("trades") or {}
+    return {"key": s["key"], "name": s["name"], "kind": s["kind"], "kind_label": KIND_LABEL.get(s["kind"], s["kind"]), "hold": s.get("hold", ""),
+            "rule": s.get("rule", ""), "verdict": (s.get("verdict") or {}).get("code"), "verdict_label": (s.get("verdict") or {}).get("label"),
+            "from": (s.get("start") or "")[:4], "to": (s.get("end") or "")[:4], "n_trades": s.get("n_trades"), "avg": tr.get("avg"),
+            "excess": tr.get("excess"), "win": tr.get("win"), "p10": tr.get("p10"), "t": tr.get("t"),
+            "alpha": tr.get("alpha"), "alpha_t": tr.get("alpha_t"), "beta": tr.get("beta"),
+            "breakeven": (s.get("stress") or {}).get("breakeven_loss_share")}
+
+
+def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, yh_cache: dict, rows: list[dict],
+         report: dict | None, prev: dict | None = None) -> dict[str, Any]:
+    cc = cfg["candidates"]
+    window = int(cc["window_days"])
+    setups = feeding(report, cfg)
+    out: dict[str, Any] = {"v": 1, "date": None, "window": window, "market": None, "setups": [_setup_meta(s) for s in setups],
+                           "items": [], "near": [], "n_new": 0, "n_active": 0}
+    if not report:
+        out["note"] = "Der Backtest-Bericht fehlt. Ohne ihn werden keine Kandidaten ausgewählt."
+        return out
+    if not setups:
+        out["note"] = "Keine Regel hat den Backtest bestanden. Es gibt deshalb keine Kandidaten."
+        return out
+    symbol_of = {r.ticker: r.symbol for r in uni.itertuples()}
+    sector_of = {r.ticker: (r.sector if isinstance(r.sector, str) else "") for r in uni.itertuples()}
+    frames = {t: df for t, df in px.items() if t in symbol_of and df is not None and len(df)}
+    if not frames:
+        return out
+    D = bt.from_arrays(export_prices.to_arrays(frames, "1900-01-01"), sector_of)
+    F = bt.build_features(D, sec_cache, yh_cache, cfg, with_vh=any(s.get("vh") for s in setups))
+    L, X = strategies.build(D, F, cfg, control=False)
+    by_key = {s.key: s for s in L}
+    T = len(D.dates)
+    if T == 0:
+        return out
+    last, first = T - 1, max(0, T - window)
+    row_of = {r["ticker"]: r for r in rows}
+    prev_keys = None
+    if prev and prev.get("date"):
+        prev_keys = {(it["ticker"], s["key"], s["date"]) for it in prev.get("items", []) for s in it.get("setups", [])}
+
+    def base(j: int) -> dict[str, Any] | None:
+        sym = symbol_of[D.tickers[j]]
+        r = row_of.get(sym)
+        if r is None:
+            return None
+        up = _num(r.get("upside"))
+        return {"ticker": sym, "name": r.get("name") or sym, "sector": r.get("sector") or "", "price": _num(r.get("price")) or _num(D.Cff[last, j]),
+                "dist200": _num(F["sma200w_dist"][last, j]), "dist50": _num(F["sma50w_dist"][last, j]), "dist100": _num(F["sma100d_dist"][last, j]),
+                "qh": _num(F["qh"][last, j]), "qh_n": _num(F["qh_n"][last, j]), "quality": r.get("quality"), "q_n": r.get("q_n"),
+                "fpe1": _num(r.get("fpe1")), "n_sig": r.get("n_sig"),
+                # Fair Value nur zeigen, wenn er auf mindestens zwei Methoden ruht und nicht aus dem Rahmen fällt
+                "upside": up if up is not None and (r.get("fv_n") or 0) >= 2 and -80 <= up <= 150 else None}
+
+    def deepest(st: bt.Strategy, j: int) -> tuple[float | None, str]:
+        """Der größte Abstand unter den Durchschnitten, auf die sich die Regel bezieht."""
+        vals = [(v, name) for name, m in st.info.get("dists") or [] if (v := _num(m[last, j])) is not None]
+        return min(vals) if vals else (None, "")
+
+    items: dict[str, dict] = {}
+    for meta in setups:
+        st = by_key.get(meta["key"])
+        if st is None:
+            continue
+        tt, jj = np.nonzero(st.entry[first:] & D.member[first:])
+        latest: dict[int, int] = {}
+        for t_rel, j in zip(tt, jj):
+            latest[int(j)] = first + int(t_rel)
+        for j, t in latest.items():
+            it = items.get(symbol_of[D.tickers[j]]) or base(j)
+            if it is None:
+                continue
+            items[it["ticker"]] = it
+            c0, c1 = _num(D.C[t, j]), _num(D.Cff[last, j])
+            d, what = deepest(st, j)
+            it.setdefault("setups", []).append({"key": meta["key"], "date": str(D.dates[t]), "days_ago": last - t, "px": c0,
+                                                "since": (c1 / c0 - 1.0) * 100.0 if c0 and c1 else None, "dist": d, "what": what})
+    for it in items.values():
+        it["setups"].sort(key=lambda s: s["days_ago"])
+        it["days_ago"], it["date"], it["since"] = it["setups"][0]["days_ago"], it["setups"][0]["date"], it["setups"][0]["since"]
+        if prev_keys is None:
+            it["new"] = it["days_ago"] == 0
+        else:
+            it["new"] = any((it["ticker"], s["key"], s["date"]) not in prev_keys for s in it["setups"])
+    order = {s["key"]: i for i, s in enumerate(setups)}
+    out["items"] = sorted(items.values(), key=lambda it: (not it["new"], it["days_ago"], min(order[s["key"]] for s in it["setups"]), it["dist200"] or 0.0))
+
+    near: dict[str, dict] = {}
+    for meta in setups:
+        st = by_key.get(meta["key"])
+        if st is None or not st.info.get("dists"):
+            continue
+        need = st.info.get("need")
+        for j in np.flatnonzero(D.member[last]):
+            sym = symbol_of[D.tickers[int(j)]]
+            d, what = deepest(st, int(j))
+            if d is None or sym in items or (need is not None and not need[last, j]):
+                continue
+            gap = d - float(st.info["trigger"])
+            if not 0 < gap <= float(cc["near_points"]) or (sym in near and near[sym]["gap"] <= gap):
+                continue
+            b = base(int(j))
+            if b is not None:
+                near[sym] = {"ticker": sym, "name": b["name"], "sector": b["sector"], "price": b["price"], "key": meta["key"], "gap": gap,
+                             "dist": d, "what": what, "trigger": float(st.info["trigger"]), "quality": b["quality"], "q_n": b["q_n"], "qh": b["qh"]}
+    out["near"] = sorted(near.values(), key=lambda n: n["gap"])[: int(cc["near_max"])]
+    dd = _num(X["dd_avg"][last])
+    out.update({"date": str(D.dates[last]), "market": {"dd_avg": dd, "panic": bool(X["panic"][last]), "panic_dd": strategies.PANIC_DD},
+                "n_new": sum(1 for it in out["items"] if it["new"]), "n_active": len(out["items"]),
+                "backtest": {"from": (report.get("meta") or {}).get("from"), "to": (report.get("meta") or {}).get("to")}})
+    return out
+
+
+def run(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, yh_cache: dict, rows: list[dict]) -> dict[str, Any]:
+    """Kandidaten bestimmen und als candidates.json neben latest.json schreiben."""
+    from .run import _load_json, _save_json, clean
+
+    path = os.path.join(cfg["output"]["dir"], "candidates.json")
+    report = _load_json(cfg["candidates"]["backtest"], None)
+    cand = find(cfg, uni, px, sec_cache, yh_cache, rows, report, _load_json(path, None))
+    cand["generated_at"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    _save_json(path, clean(cand))
+    log.info("Kandidaten: %d neu, %d aktiv, %d nah am Auslöser", cand["n_new"], cand["n_active"], len(cand["near"]))
+    return cand

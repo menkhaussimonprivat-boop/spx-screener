@@ -1,0 +1,72 @@
+name: Backtest
+
+# Prüft die Strategien neu: Kurshistorie seit 2005 laden, alle Regeln rechnen und den Bericht
+# docs/data/backtest.json speichern. Der tägliche Lauf liest den Bericht und wählt danach die Kandidaten aus.
+# Start: von Hand über "Run workflow" oder durch eine Änderung an der Datei .github/backtest.request.
+# Dauer: etwa 20 bis 30 Minuten. Das Dashboard zeigt den neuen Bericht nach dem nächsten Screener-Lauf.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_data:
+        description: "Kurshistorie zusätzlich in den Zweig backtest-data schreiben (nur für eigene Auswertungen nötig)"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - ".github/backtest.request"
+
+concurrency:
+  group: backtest
+  cancel-in-progress: true
+
+jobs:
+  backtest:
+    name: Strategien prüfen
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Pakete installieren
+        run: pip install -r requirements.txt
+
+      - name: Kurse und Jahresabschlüsse holen
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: python -m screener.export_prices --out "$RUNNER_TEMP/export" --start 2005-01-01 --sec-years 20
+
+      - name: Strategien rechnen
+        run: python -m screener.backtest --data "$RUNNER_TEMP/export" --cross-check --out docs/data/backtest.json
+
+      - name: Bericht im Repository speichern
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- docs/data/backtest.json
+          if git diff --cached --quiet; then
+            echo "Keine Änderungen"
+            exit 0
+          fi
+          git commit -m "Backtest vom $(date -u +%F)"
+          git push || { git pull --rebase origin "$GITHUB_REF_NAME" && git push; }
+
+      - name: Kurshistorie in den Zweig backtest-data schreiben
+        if: inputs.publish_data == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/export"
+          git init -q -b backtest-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -q -m "Kurshistorie vom $(date -u +%F)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" backtest-data

@@ -41,6 +41,11 @@ jobs:
         id: screener
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
           TICKERS: ${{ inputs.tickers }}
           LIMIT: ${{ inputs.limit }}
         run: |

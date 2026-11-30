@@ -270,7 +270,7 @@ def write_outputs(rows: list[dict], meta: dict, cfg: dict, details: dict[str, di
         pd.DataFrame(clean(new_events)).to_csv(hist, mode="a", index=False, header=not os.path.exists(hist))
 
 
-def summary_markdown(meta: dict, rows: list[dict]) -> str:
+def summary_markdown(meta: dict, rows: list[dict], cand: dict | None = None, mail: str | None = None) -> str:
     counts: dict[str, int] = {}
     for r in rows:
         for s in r.get("signals") or []:
@@ -287,6 +287,16 @@ def summary_markdown(meta: dict, rows: list[dict]) -> str:
         lines.append(f"| {labels[code]} | {counts.get(code, 0)} |")
     if meta.get("partial"):
         lines.insert(2, "- **Testlauf** mit ausgewählten Aktien")
+    if cand is not None or mail:
+        lines += ["", "### Kandidaten", ""]
+        if cand is not None:
+            new = [it["ticker"] for it in cand.get("items", []) if it.get("new")]
+            lines.append(f"- Neu: **{len(new)}**" + (f" ({', '.join(new[:15])})" if new else "") + f", aktiv: {cand.get('n_active', 0)}, "
+                         f"nah am Auslöser: {len(cand.get('near', []))}")
+            if cand.get("note"):
+                lines.append(f"- {cand['note']}")
+        if mail:
+            lines.append(f"- E-Mail: {mail}")
     if 0 < len(rows) <= 30:                      # kleine Läufe: Werte je Aktie zum Gegenprüfen
         def num(v: Any, nd: int = 1, suffix: str = "") -> str:
             return "–" if v is None or (isinstance(v, float) and not math.isfinite(v)) else f"{v:.{nd}f}{suffix}"
@@ -386,7 +396,17 @@ def main(argv: list[str] | None = None) -> int:
     partial = bool(args.tickers or args.limit) and not args.demo
     meta, rows, details = run(cfg, uni, px, sec_cache, yh_cache, demo=args.demo, refresh_stats=refresh_stats, partial=partial)
     write_outputs(rows, meta, cfg, details)
-    md = summary_markdown(meta, rows)
+    cand, mail = None, None
+    if not partial:                              # Kandidaten brauchen den ganzen Index, ein Testlauf hat ihn nicht
+        try:
+            from . import candidates, notify
+
+            cand = candidates.run(cfg, uni, px, sec_cache, yh_cache, rows)
+            mail = notify.daily(cand, meta, cfg)
+        except Exception:                        # die Daten des Laufs sind geschrieben und bleiben gültig
+            log.exception("Kandidaten oder E-Mail fehlgeschlagen")
+            mail = mail or "Fehler bei den Kandidaten, es wurde keine Mail gesendet (Einzelheiten im Protokoll)"
+    md = summary_markdown(meta, rows, cand, mail)
     log.info("Fertig: %d Aktien, %d ohne Kurse, %d Rechenfehler, %.0f s Rechenzeit",
              meta["n_rows"], len(meta["missing"]), len(meta["errors"]), meta["seconds"])
     step = os.environ.get("GITHUB_STEP_SUMMARY")

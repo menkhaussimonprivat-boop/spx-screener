@@ -64,6 +64,18 @@ DEFAULTS: dict[str, Any] = {
         "yahoo_pause": 1.0,
         "max_refresh_per_run": 600,
     },
+    "candidates": {
+        "setups": "auto",        # "auto" = alle Regeln, die der Backtest stützt; sonst eine Liste von Kürzeln, z. B. [lt_any50]
+        "backtest": "docs/data/backtest.json",
+        "window_days": 10,       # so viele Handelstage bleibt eine Aktie nach dem Auslöser auf der Liste
+        "near_points": 5.0,      # »Nah am Auslöser«: höchstens so viele Prozentpunkte fehlen
+        "near_max": 8,
+    },
+    "notify": {
+        "send": "always",        # always = nach jedem vollen Lauf, new = nur bei neuen Kandidaten, never = nie
+        "dashboard_url": "",     # leer = aus dem Namen des Repositorys abgeleitet
+        "max_items": 12,         # so viele Kandidaten zeigt die Mail höchstens ausführlich
+    },
     "output": {"dir": "docs/data", "cache_dir": "data/cache"},
 }
 
