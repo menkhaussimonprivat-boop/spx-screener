@@ -342,6 +342,7 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 |---|---|
 | `.github/workflows/screener.yml` | Zeitplan und Ablauf auf GitHub |
 | `.github/workflows/backtest.yml` | Backtest neu rechnen (von Hand zu starten) |
+| `.github/screener.request`, `.github/backtest.request` | eine Änderung an der Datei startet den jeweiligen Lauf außer der Reihe |
 | `config.yaml` | deine Einstellungen |
 | `screener/run.py` | Hauptlauf: Daten holen, rechnen, Ergebnis schreiben |
 | `screener/signals.py`, `indicators.py`, `vh.py` | technische Signale und VH-System |
