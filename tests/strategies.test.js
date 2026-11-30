@@ -56,6 +56,7 @@ test('Kandidatenseite: Gruppen, maskierte Namen, Hinweis bei altem Stand', () =>
   assert.ok(!h.includes('Die Kandidaten stammen vom'));
   assert.ok(X.candidatesHtml(cand, '2026-11-30').includes('Die Kandidaten stammen vom 27.11.2026'));
   assert.ok(X.candidatesHtml(null).includes('noch keine Kandidaten'));
+  assert.ok(X.candidatesHtml(Object.assign({}, cand, { mail: 'gesendet' })).includes('E-Mail zu diesem Lauf: gesendet.'));
   const none = X.candidatesHtml({ date: '2026-11-27', window: 10, setups: [setup], items: [], near: [] });
   assert.ok(none.includes('Heute erfüllt keine Aktie'));
 });

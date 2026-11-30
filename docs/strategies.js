@@ -112,7 +112,8 @@
       });
       h += '<p><button class="btn" type="button" data-view="backtest">Backtest ansehen</button></p>';
     }
-    return h + '<p class="note">Automatische Auswertung öffentlicher Daten. Der Backtest kennt nur Firmen, die heute im Index sind, der gemessene Vorteil ist deshalb zu hoch. Keine Anlageberatung.</p></div>';
+    return h + '<p class="note">' + (c.mail ? 'E-Mail zu diesem Lauf: ' + esc(c.mail) + '. ' : '') +
+      'Automatische Auswertung öffentlicher Daten. Der Backtest kennt nur Firmen, die heute im Index sind, der gemessene Vorteil ist deshalb zu hoch. Keine Anlageberatung.</p></div>';
   }
 
   /* ── Backtest ── */

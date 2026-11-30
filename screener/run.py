@@ -403,6 +403,7 @@ def main(argv: list[str] | None = None) -> int:
 
             cand = candidates.run(cfg, uni, px, sec_cache, yh_cache, rows)
             mail = notify.daily(cand, meta, cfg)
+            candidates.note_mail(cfg, cand, mail)
         except Exception:                        # die Daten des Laufs sind geschrieben und bleiben gültig
             log.exception("Kandidaten oder E-Mail fehlgeschlagen")
             mail = mail or "Fehler bei den Kandidaten, es wurde keine Mail gesendet (Einzelheiten im Protokoll)"

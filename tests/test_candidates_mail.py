@@ -217,6 +217,7 @@ def test_demo_run_writes_candidates_and_summary(tmp_path, monkeypatch, smtp):
     assert run.main(["--demo", "--config", str(cfg_file), "--out", str(out)]) == 0
     cand = json.loads((out / "candidates.json").read_text(encoding="utf-8"))
     assert cand["v"] == 1 and cand["generated_at"] and len(cand["setups"]) == 2 and cand["near"]
+    assert cand["mail"].startswith("nicht gesendet") and "@" not in cand["mail"]      # der Stand der Mail steht auch im Dashboard
     text = summary.read_text(encoding="utf-8")
     assert "### Kandidaten" in text and "E-Mail: nicht gesendet" in text and "@" not in text
     assert smtp.sent == []                                             # Beispieldaten lösen nie eine Mail aus

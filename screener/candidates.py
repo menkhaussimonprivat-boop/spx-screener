@@ -163,3 +163,11 @@ def run(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: di
     _save_json(path, clean(cand))
     log.info("Kandidaten: %d neu, %d aktiv, %d nah am Auslöser", cand["n_new"], cand["n_active"], len(cand["near"]))
     return cand
+
+
+def note_mail(cfg: dict, cand: dict[str, Any], status: str) -> None:
+    """Hält in candidates.json fest, was aus der Mail zu diesem Lauf wurde. So zeigt es auch das Dashboard."""
+    from .run import _save_json, clean
+
+    cand["mail"] = status
+    _save_json(os.path.join(cfg["output"]["dir"], "candidates.json"), clean(cand))
