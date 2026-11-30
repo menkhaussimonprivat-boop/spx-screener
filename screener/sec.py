@@ -129,14 +129,19 @@ def _first_available(facts: dict, tags: list[str], end: str, instant: bool, pick
     return None
 
 
-def extract_annual(facts: dict, max_years: int = 12) -> dict[str, Any]:
-    """Verdichtet die Rohdaten eines Unternehmens zu einer Jahresreihe der Kennzahlen, die der Screener braucht."""
-    cache: dict = {}
+def extract_annual(facts: dict, max_years: int = 12, pick: str = "latest") -> dict[str, Any]:
+    """Verdichtet die Rohdaten eines Unternehmens zu einer Jahresreihe der Kennzahlen, die der Screener braucht.
 
-    def dur(tags: list[str], end: str, pick: str = "latest"):
+    pick="latest" nimmt die zuletzt gemeldeten (ggf. korrigierten) Zahlen, pick="first" die Erstmeldung.
+    Die Erstmeldung ist der Stand, den ein Anleger damals kannte: Grundlage für Backtests.
+    """
+    cache: dict = {}
+    default_pick = pick
+
+    def dur(tags: list[str], end: str, pick: str = default_pick):
         return _first_available(facts, tags, end, False, pick, cache)
 
-    def inst(tags: list[str], end: str, pick: str = "latest"):
+    def inst(tags: list[str], end: str, pick: str = default_pick):
         return _first_available(facts, tags, end, True, pick, cache)
 
     def val(hit):
@@ -156,7 +161,7 @@ def extract_annual(facts: dict, max_years: int = 12) -> dict[str, Any]:
             merged.append(e)
     fy_ends = merged[-max_years:]
 
-    rev_series = [annual_duration(facts, t) for t in REVENUE_TAGS]
+    rev_series = [annual_duration(facts, t, pick) for t in REVENUE_TAGS]
     years: list[dict[str, Any]] = []
     for end in fy_ends:
         # Umsatz: größter Wert über alle Umsatz-Tags (Teilgrößen sind nie größer als die Summe)
@@ -213,9 +218,11 @@ def extract_annual(facts: dict, max_years: int = 12) -> dict[str, Any]:
                       or inst(SHARES_OUT_TAGS, end, "first"))
 
         ni_hit = dur(NET_INCOME_TAGS, end)
+        first_dates = [h[1] for h in (dur(NET_INCOME_TAGS, end, "first"), dur(REVENUE_TAGS, end, "first"), dur(OCF_TAGS, end, "first")) if h and h[1]]
         years.append({
             "end": end,
             "filed": (ni_hit[1] if ni_hit else None),
+            "first_filed": (min(first_dates) if first_dates else None),       # Tag, an dem das Geschäftsjahr erstmals gemeldet wurde
             "revenue": revenue,
             "ebit": ebit,
             "ebit_est": ebit_est,

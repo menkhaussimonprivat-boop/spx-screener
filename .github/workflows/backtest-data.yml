@@ -32,8 +32,10 @@ jobs:
       - name: Pakete installieren
         run: pip install -r requirements.txt
 
-      - name: Kurse holen
-        run: python -m screener.export_prices --out "$RUNNER_TEMP/export" --start 2005-01-01
+      - name: Kurse und Jahresabschlüsse holen
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: python -m screener.export_prices --out "$RUNNER_TEMP/export" --start 2005-01-01 --sec-years 20
 
       - name: In den Zweig backtest-data schreiben
         env:

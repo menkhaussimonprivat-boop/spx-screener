@@ -17,7 +17,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-from . import prices, universe
+from . import prices, sec, universe
 from .config import load_config
 
 log = logging.getLogger("screener.export")
@@ -47,6 +47,31 @@ def to_arrays(px: dict[str, pd.DataFrame], start: str) -> dict[str, np.ndarray]:
     return out
 
 
+def export_filings(uni: pd.DataFrame, max_years: int, path: str) -> dict[str, int]:
+    """Jahresabschlüsse aller Unternehmen als Erstmeldung: der Stand, der am jeweiligen Meldetag bekannt war."""
+    import time
+
+    import requests
+
+    from .run import sec_user_agent
+
+    ua, sess, out, stats = sec_user_agent(), requests.Session(), {}, {"ok": 0, "fehler": 0}
+    for r in uni.itertuples():
+        if pd.isna(r.cik):
+            continue
+        facts = sec.fetch_companyfacts(int(r.cik), ua, sess)
+        if facts:
+            out[r.ticker] = sec.extract_annual(facts, max_years=max_years, pick="first")
+            stats["ok"] += 1
+        else:
+            stats["fehler"] += 1
+        time.sleep(0.15)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
+    log.info("SEC-Erstmeldungen: %d ok, %d Fehler", stats["ok"], stats["fehler"])
+    return stats
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Kurshistorie für Backtests exportieren")
     ap.add_argument("--config", default="config.yaml")
@@ -54,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--start", default="2005-01-01")
     ap.add_argument("--extra", default="SPY", help="zusätzliche Symbole, durch Komma getrennt")
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--sec-years", type=int, default=0, help="zusätzlich die Jahresabschlüsse als Erstmeldung exportieren (0 = nein)")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
 
@@ -83,6 +109,10 @@ def main(argv: list[str] | None = None) -> int:
     }
     with open(os.path.join(args.out, "meta.json"), "w", encoding="utf-8") as fh:
         json.dump(meta, fh, ensure_ascii=False, indent=1)
+    if args.sec_years:
+        meta["sec"] = export_filings(uni if not args.limit else uni.head(args.limit), args.sec_years, os.path.join(args.out, "sec_pit.json"))
+        with open(os.path.join(args.out, "meta.json"), "w", encoding="utf-8") as fh:
+            json.dump(meta, fh, ensure_ascii=False, indent=1)
     size = os.path.getsize(os.path.join(args.out, "prices.npz")) / 1e6
     log.info("Geschrieben: %d Tage × %d Symbole, %.1f MB, %s bis %s", meta["n_days"], meta["n_tickers"], size, meta["start"], meta["end"])
     return 0
