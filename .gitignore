@@ -1,0 +1,6 @@
+__pycache__/
+.pytest_cache/
+*.tmp
+.venv/
+# Zeitreihen je Aktie: bei jedem Lauf neu erzeugt und veröffentlicht, aber nicht im Repository gespeichert
+docs/data/detail/
