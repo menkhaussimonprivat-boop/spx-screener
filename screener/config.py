@@ -66,6 +66,7 @@ DEFAULTS: dict[str, Any] = {
     },
     "candidates": {
         "setups": "auto",        # "auto" = alle Regeln, die der Backtest stützt; sonst eine Liste von Kürzeln, z. B. [lt_any50]
+        "extra": [],             # eigene Regeln, die zusätzlich Kandidaten liefern, unabhängig vom Urteil des Backtests
         "backtest": "docs/data/backtest.json",
         "window_days": 10,       # so viele Handelstage bleibt eine Aktie nach dem Auslöser auf der Liste
         "near_points": 5.0,      # »Nah am Auslöser«: höchstens so viele Prozentpunkte fehlen

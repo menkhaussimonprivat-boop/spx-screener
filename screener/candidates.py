@@ -23,12 +23,21 @@ KIND_LABEL = {"swing": "Swing", "lang": "Langfristig"}
 
 
 def feeding(report: dict | None, cfg: dict) -> list[dict]:
-    """Die Regeln, die Kandidaten liefern: laut Einstellung oder alle, die der Backtest stützt."""
-    all_strategies = (report or {}).get("strategies") or []
+    """Die Regeln, die Kandidaten liefern.
+
+    Zuerst die Regeln, die der Backtest stützt (oder die Liste aus `setups`). Dazu kommen die Regeln aus `extra`:
+    Sie liefern Kandidaten, weil der Nutzer es so will, unabhängig vom Urteil. Sie tragen das Merkmal `chosen`,
+    damit Mail und Dashboard das Urteil des Backtests trotzdem ehrlich dazuschreiben.
+    """
+    all_strategies = [s for s in (report or {}).get("strategies") or [] if s.get("kind") != "kontrolle"]
     want = cfg["candidates"]["setups"]
     if isinstance(want, (list, tuple)):
-        return [s for s in all_strategies if s["key"] in set(want) and s.get("kind") != "kontrolle"]
-    return [s for s in all_strategies if (s.get("verdict") or {}).get("feeds") and s.get("kind") != "kontrolle"]
+        base = [s for s in all_strategies if s["key"] in set(want)]
+    else:
+        base = [s for s in all_strategies if (s.get("verdict") or {}).get("feeds")]
+    have = {s["key"] for s in base}
+    extra = set(cfg["candidates"].get("extra") or []) - have
+    return base + [{**s, "chosen": True} for s in all_strategies if s["key"] in extra]
 
 
 def _num(x: Any) -> float | None:
@@ -42,6 +51,7 @@ def _num(x: Any) -> float | None:
 def _setup_meta(s: dict) -> dict[str, Any]:
     tr = s.get("trades") or {}
     return {"key": s["key"], "name": s["name"], "kind": s["kind"], "kind_label": KIND_LABEL.get(s["kind"], s["kind"]), "hold": s.get("hold", ""),
+            "chosen": bool(s.get("chosen")),
             "rule": s.get("rule", ""), "verdict": (s.get("verdict") or {}).get("code"), "verdict_label": (s.get("verdict") or {}).get("label"),
             "from": (s.get("start") or "")[:4], "to": (s.get("end") or "")[:4], "n_trades": s.get("n_trades"), "avg": tr.get("avg"),
             "excess": tr.get("excess"), "win": tr.get("win"), "p10": tr.get("p10"), "t": tr.get("t"),
@@ -89,7 +99,7 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
         return {"ticker": sym, "name": r.get("name") or sym, "sector": r.get("sector") or "", "price": _num(r.get("price")) or _num(D.Cff[last, j]),
                 "dist200": _num(F["sma200w_dist"][last, j]), "dist50": _num(F["sma50w_dist"][last, j]), "dist100": _num(F["sma100d_dist"][last, j]),
                 "qh": _num(F["qh"][last, j]), "qh_n": _num(F["qh_n"][last, j]), "quality": r.get("quality"), "q_n": r.get("q_n"),
-                "fpe1": _num(r.get("fpe1")), "n_sig": r.get("n_sig"),
+                "fpe1": _num(r.get("fpe1")), "n_sig": r.get("n_sig"), "rsi_w": _num(F["rsi_w"][last, j]),
                 # Fair Value nur zeigen, wenn er auf mindestens zwei Methoden ruht und nicht aus dem Rahmen fällt
                 "upside": up if up is not None and (r.get("fv_n") or 0) >= 2 and -80 <= up <= 150 else None}
 

@@ -3,6 +3,7 @@ import json
 import os
 import smtplib
 
+import numpy as np
 import pytest
 
 from screener import candidates, config, demo, notify, run
@@ -43,6 +44,88 @@ def test_only_rules_the_backtest_supports_feed_the_list():
     cfg["candidates"]["setups"] = ["sw_s1_d", "ctl_random"]          # von Hand gewählt; die Kontrolle bleibt draußen
     assert [s["key"] for s in candidates.feeding(REPORT, cfg)] == ["sw_s1_d"]
     assert candidates.feeding(None, cfg) == []
+
+
+def test_own_rules_feed_in_addition_whatever_the_verdict():
+    cfg = config.load_config(None)
+    cfg["candidates"]["extra"] = ["sw_s1_d", "lt_any50", "ctl_random", "gibt_es_nicht"]
+    got = candidates.feeding(REPORT, cfg)
+    assert [(s["key"], bool(s.get("chosen"))) for s in got] == [("lt_any50", False), ("lt_200w40", False), ("sw_s1_d", True)]
+    assert "chosen" not in REPORT["strategies"][2]                     # der Bericht selbst bleibt unverändert
+
+
+# ── Eigene Regel: RSI-Divergenz auf Wochenbasis ──
+
+def with_divergence(df):
+    """Kursreihe, deren letzte volle Woche eine bullische Wochen-Divergenz bestätigt: scharfer Einbruch (RSI sehr tief),
+    Erholung, langsamer Rückgang auf ein tieferes Tief (RSI bleibt höher), drei Wochen Anstieg."""
+    weeks = np.concatenate([np.linspace(100, 160, 150), np.linspace(152, 110, 6), np.linspace(114, 135, 8), np.linspace(132, 106, 10),
+                            [109.0, 112.0, 116.0]])
+    closes = np.repeat(weeks, 5) * (1 + np.tile([0.004, 0.002, 0.0, -0.002, 0.0], len(weeks)))
+    friday = max(i for i, d in enumerate(df.index) if d.weekday() == 4)
+    vals = np.full(len(df), closes[0])
+    vals[friday - len(closes) + 1:friday + 1] = closes
+    vals[friday + 1:] = closes[-1]
+    out = df.copy()
+    for col, f in (("Open", 1.0), ("High", 1.004), ("Low", 0.996), ("Close", 1.0)):
+        out[col] = vals * f
+    return out
+
+
+DIV_REPORT = {**REPORT, "strategies": REPORT["strategies"] + [
+    {**setup("lt_div_w", feeds=False, code="kein_vorteil"), "name": "RSI-Divergenz (Woche)", "hold": "6 Monate",
+     "trades": {"avg": 7.6, "excess": 0.3, "win": 62.0, "p10": -22.0, "t": 0.4, "alpha": 0.3, "alpha_t": 0.3, "beta": 1.0}, "stress": None}]}
+DIV_REPORT["strategies"][-1]["verdict"]["label"] = "Kein Vorteil"
+
+
+@pytest.fixture(scope="module")
+def world_div(world):
+    uni, px, sec_cache, yh, rows = world
+    return uni, {**px, "DEMO05": with_divergence(px["DEMO05"])}, sec_cache, yh, rows
+
+
+def test_fixture_really_contains_a_weekly_divergence(world_div):
+    from screener import signals
+
+    h = signals.history(world_div[1]["DEMO05"], None, config.load_config(None), with_vh=False)
+    assert h["rsi_div_w"][-5:].any() and not h["rsi_div_w"][:-5].any()
+
+
+def test_weekly_divergence_is_a_candidate_only_when_chosen(world_div):
+    cfg = config.load_config(None)
+    assert "DEMO05" not in {i["ticker"] for i in find(world_div, cfg, DIV_REPORT)["items"]}      # der Backtest stützt die Regel nicht
+    cfg["candidates"]["extra"] = ["lt_div_w"]
+    cand = find(world_div, cfg, DIV_REPORT)
+    it = next(i for i in cand["items"] if i["ticker"] == "DEMO05")
+    assert [s["key"] for s in it["setups"]] == ["lt_div_w"] and it["setups"][0]["dist"] is None and it["days_ago"] <= 4
+    assert 0 < it["rsi_w"] < 100
+    meta = {s["key"]: s for s in cand["setups"]}
+    assert meta["lt_div_w"]["chosen"] is True and meta["lt_div_w"]["verdict"] == "kein_vorteil" and meta["lt_any50"]["chosen"] is False
+    assert next(i for i in cand["items"] if i["ticker"] == "DEMO02")["setups"][0]["key"] == "lt_any50"   # die anderen Regeln laufen unabhängig weiter
+    assert "DEMO05" not in {n["ticker"] for n in cand["near"]}
+
+
+def test_mail_states_the_verdict_of_an_own_rule(world_div, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "jemand/spx-screener")
+    cfg = config.load_config(None)
+    cfg["candidates"]["extra"] = ["lt_div_w"]
+    cand = run.clean(find(world_div, cfg, DIV_REPORT, prev={"date": "2000-01-01", "items": []}))
+    _subject, text, body = notify.compose(cand, {}, cfg)
+    block = text[text.index("DEMO05"):]
+    block = block[:block.index("\n\n")]
+    assert "Auslöser: RSI-Divergenz (Woche)" in block and "Wochen-RSI" in block
+    assert "Langfristig, im Test 6 Monate gehalten, im Backtest ohne Vorteil. Eigene Regel." in block
+    assert "etwa so viel wie die Durchschnittsaktie" in text and "Eigene Regel: Sie liefert Kandidaten, weil du es so eingestellt hast" in text
+    assert "Eigene Regel" in body
+
+
+def test_rule_text_says_more_less_or_the_same():
+    base = {"n_trades": 100, "from": "2006", "to": "2026", "hold": "6 Monate", "avg": 7.6, "win": 62.0, "p10": -22.0}
+    assert "18 Prozentpunkte mehr als" in notify.rule_text({**base, "excess": 17.9})
+    assert "2 Prozentpunkte weniger als" in notify.rule_text({**base, "excess": -2.3})
+    assert "1,2 Prozentpunkte weniger als" in notify.rule_text({**base, "excess": -1.2})
+    same = notify.rule_text({**base, "excess": 0.3, "alpha": 0.3, "beta": 1.0})
+    assert "etwa so viel wie die Durchschnittsaktie" in same and "Marktrisiko" not in same and "Eigene Regel" not in same
 
 
 def test_crash_makes_a_candidate(world):

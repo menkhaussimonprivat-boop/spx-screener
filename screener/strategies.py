@@ -106,6 +106,10 @@ def build(D: bt.Data, F: dict[str, np.ndarray], cfg: dict, control: bool = True)
               F["vh_s1_w"] & q5, exit=F["stop_w"], max_hold=378, start=FUND_START, rank=X["rank_q"], info={**vh, "hold": "bis zu 18 Monate"}),
             S("lt_rsi_w", "Wochen-RSI unter 30", "lang", "Kauf, sobald der Wochen-RSI unter 30 fällt, Verkauf nach 12 Monaten.",
               bt.starts(F["rsi_w"] < float(cfg["signals"]["rsi_w_oversold"]), 20), max_hold=252, info={"hold": "12 Monate", "group": "RSI"}),
+            S("lt_div_w", "RSI-Divergenz (Woche)", "lang",
+              "Kauf bei bullischer RSI-Divergenz auf Wochenbasis: Der Kurs fällt auf ein tieferes Tief als beim vorigen Tief, der Wochen-RSI "
+              "bleibt darüber. Das Signal steht drei Wochen nach dem zweiten Tief fest. Verkauf nach 6 Monaten.",
+              F["rsi_div_w"], max_hold=126, rank=-np.nan_to_num(F["rsi_w"], nan=100.0), info={"hold": "6 Monate", "group": "RSI"}),
             S("lt_crash100", "30 % unter dem 100-Tage-Schnitt", "lang",
               "Kauf, sobald der Kurs mindestens 30 % unter seinem 100-Tage-Durchschnitt schließt, Verkauf nach 6 Monaten.",
               bt.starts(d100 <= -30, 60), max_hold=126, rank=-np.nan_to_num(d100, nan=0.0),

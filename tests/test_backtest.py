@@ -236,7 +236,7 @@ def test_fixed_strategy_list_runs_on_demo_data():
     F = bt.build_features(D, sec_cache, yh, cfg)
     report = strategies.run_all(D, F, cfg)
     keys = [s["key"] for s in report["strategies"]]
-    assert len(keys) == len(set(keys)) and "ctl_random" in keys and "lt_any50" in keys
+    assert len(keys) == len(set(keys)) and {"ctl_random", "lt_any50", "lt_div_w"} <= set(keys)
     assert len(report["signals"]) == 16 and len(report["levels"]) == 12
     for s in report["strategies"]:
         assert s["verdict"]["code"] in strategies.VERDICTS

@@ -46,9 +46,11 @@
   /* Ein Satz je Regel: Was hat der Backtest ergeben? */
   function ruleSentence(s) {
     if (!s || !s.n_trades || !isNum(s.avg)) return '';
-    var t = s.n_trades + ' Käufe von ' + s.from + ' bis ' + s.to + ', gehalten ' + s.hold + ': im Schnitt ' + pct(s.avg, 0, true) + ', das sind ' +
-      de(s.excess, 0) + ' Prozentpunkte mehr als die Durchschnittsaktie im selben Zeitraum.';
-    if (isNum(s.alpha) && isNum(s.beta)) {
+    var x = isNum(s.excess) ? s.excess : 0;
+    var versus = Math.abs(x) < 0.5 ? 'etwa so viel wie die Durchschnittsaktie im selben Zeitraum'
+      : 'das sind ' + de(Math.abs(x), Math.abs(x) >= 2 ? 0 : 1) + ' Prozentpunkte ' + (x > 0 ? 'mehr' : 'weniger') + ' als die Durchschnittsaktie im selben Zeitraum';
+    var t = s.n_trades + ' Käufe von ' + s.from + ' bis ' + s.to + ', gehalten ' + s.hold + ': im Schnitt ' + pct(s.avg, 0, true) + ', ' + versus + '.';
+    if (x >= 0.5 && isNum(s.alpha) && isNum(s.beta)) {
       t += ' Ein Teil davon ist höheres Marktrisiko: Diese Aktien schwingen etwa ' + de(s.beta, 1) + '-mal so stark wie der Markt. Rechnet man das heraus, bleiben ' + de(s.alpha, 0) +
         ' Punkte, ' + (isNum(s.alpha_t) && s.alpha_t >= 2 ? 'auch das ist statistisch auffällig.' : 'statistisch nicht gesichert.');
     }
@@ -71,11 +73,13 @@
     function kvp(k, v) { if (v) h += '<span><span>' + k + '</span>' + v + '</span>'; }
     kvp('Kurs', isNum(it.price) ? de(it.price, 2) + '\u00a0$' : '');
     kvp(esc(first.what || '200-Wochen-Schnitt'), isNum(first.dist) ? pct(first.dist, 0, true) : isNum(it.dist200) ? pct(it.dist200, 0, true) : '');
+    /* Regeln ohne Abstand zu einem Durchschnitt (etwa die RSI-Divergenz): den Wochen-RSI dazuschreiben */
+    if ((it.setups || []).some(function (s) { return !isNum(s.dist); })) kvp('Wochen-RSI', isNum(it.rsi_w) ? de(it.rsi_w, 0) : '');
     kvp('Qualität', it.quality !== null && it.quality !== undefined && it.q_n ? it.quality + '/' + it.q_n : '');
     kvp('KGV +1', isNum(it.fpe1) && it.fpe1 > 0 ? de(it.fpe1, 1) : '');
     kvp('zum Fair Value', isNum(it.upside) ? pct(it.upside, 0, true) : '');
     h += '</span>';
-    if (best) h += '<span class="kind">' + esc(best.kind_label) + ' · im Test ' + esc(best.hold) + ' gehalten · ' + tag(best.verdict, best.verdict_label) + '</span>';
+    if (best) h += '<span class="kind">' + esc(best.kind_label) + ' · im Test ' + esc(best.hold) + ' gehalten · ' + tag(best.verdict, best.verdict_label) + (best.chosen ? ' · eigene Regel' : '') + '</span>';
     return h + '</button>';
   }
 
@@ -85,7 +89,8 @@
     (c.setups || []).forEach(function (s) { setups[s.key] = s; });
     var items = c.items || [], neu = items.filter(function (i) { return i['new']; }), act = items.filter(function (i) { return !i['new']; }), near = c.near || [];
     var h = '<div class="page"><h2>Kandidaten vom ' + esc(deDate(c.date)) + '</h2>';
-    h += '<p class="lead">Aktien, die eine Regel erfüllen, die im Backtest standgehalten hat. Nach dem Auslöser bleibt eine Aktie ' + esc(c.window) +
+    var own = (c.setups || []).some(function (s) { return s.chosen; });
+    h += '<p class="lead">Aktien, die eine Regel erfüllen, die im Backtest standgehalten hat' + (own ? ' oder die du selbst gewählt hast' : '') + '. Nach dem Auslöser bleibt eine Aktie ' + esc(c.window) +
       ' Handelstage auf der Liste. Jeden Abend nach dem Lauf geht dieselbe Liste per E-Mail raus.</p>';
     h += '<dl class="kpis"><div><dt>Neu</dt><dd>' + neu.length + '</dd></div><div><dt>Weiter aktiv</dt><dd>' + act.length + '</dd></div><div><dt>Nah am Auslöser</dt><dd>' + near.length +
       '</dd></div><div><dt>Marktlage</dt><dd>' + esc(marketWord(c.market)) + '</dd>' + (c.market && isNum(c.market.dd_avg) ? '<small>Durchschnittsaktie ' + pct(c.market.dd_avg) + ' unter 1-Jahres-Hoch</small>' : '') + '</div></dl>';
@@ -108,7 +113,7 @@
       h += '<h3>Die Regeln dahinter</h3>';
       c.setups.forEach(function (s) {
         h += '<div class="rule"><p class="rule-name"><b>' + esc(s.name) + '</b> ' + tag(s.verdict, s.verdict_label) + '</p><p>' + esc(s.rule) + '</p><p class="dim">' +
-          esc(ruleSentence(s)) + ' ' + esc(survivorSentence(s.breakeven)) + '</p></div>';
+          esc(ruleSentence(s)) + ' ' + esc(survivorSentence(s.breakeven)) + (s.chosen ? ' Eigene Regel: Sie liefert Kandidaten, weil du es so eingestellt hast, unabhängig vom Urteil des Backtests.' : '') + '</p></div>';
       });
       h += '<p><button class="btn" type="button" data-view="backtest">Backtest ansehen</button></p>';
     }
@@ -123,11 +128,12 @@
     return out;
   }
 
-  function strategyHtml(s, bench) {
+  function strategyHtml(s, bench, chosen) {
     var t = s.trades || {}, st = s.stats || {}, b = bench || {}, ew = b.ew_stats || {};
     var h = '<details class="st" data-key="' + esc(s.key) + '"><summary><span class="st-name">' + esc(s.name) + '</span>' + tag(s.verdict.code, s.verdict.label) +
       '<span class="st-num"><b class="num">' + signed(t.excess, 1) + '</b><small>Punkte je Kauf</small></span></summary><div class="st-body">';
     h += '<p>' + esc(s.rule) + '</p><p class="dim">' + esc(VERDICT_TEXT[s.verdict.code] || '') + (s.verdict.feeds ? ' Diese Regel liefert Kandidaten.' : '') +
+      (chosen && !s.verdict.feeds ? ' Sie liefert trotzdem Kandidaten: als eigene Regel, unabhängig vom Urteil.' : '') +
       (s.note ? ' ' + esc(s.note) : '') + '</p>';
     h += '<dl class="kpis">' +
       '<div><dt>Vorteil je Kauf</dt><dd>' + signed(t.excess, 1) + ' Punkte</dd><small>t-Wert ' + de(t.t, 1) + ', besser als der Durchschnitt in ' + pct(t.beat) + ' der Fälle</small></div>' +
@@ -161,7 +167,7 @@
     return '<td class="num' + (strong ? ' strong' : '') + '" title="t-Wert ' + de(x.t, 1) + ', ' + de(x.win, 0) + ' % im Plus">' + signed(x.excess, 1) + '</td>';
   }
 
-  function backtestHtml(r) {
+  function backtestHtml(r, chosenKeys) {
     if (!r) return '<div class="empty"><p>Der Backtest-Bericht fehlt.</p><p>Er entsteht im Repository unter „Actions“ mit dem Workflow „Backtest“.</p></div>';
     var m = r.meta || {}, S = r.strategies || [], g = verdictGroups(S), H = m.horizons || [];
     var y0 = String(m.start || m.from || '').slice(0, 4), y1 = String(m.to || '').slice(0, 4);
@@ -173,7 +179,9 @@
     VERDICT_ORDER.forEach(function (v) {
       if (g[v[0]].length) h += '<li>' + tag(v[0], v[1]) + ' ' + esc(list(g[v[0]])) + '.</li>';
     });
-    h += '</ul><p>' + (feeds.length ? 'Kandidaten liefern: ' + esc(list(feeds.map(function (s) { return s.name; }))) + '.' : 'Keine Regel hat bestanden. Es gibt deshalb keine Kandidaten.') + '</p>';
+    var ownKeys = chosenKeys || [], own = S.filter(function (s) { return ownKeys.indexOf(s.key) >= 0 && !s.verdict.feeds; });
+    h += '</ul><p>' + (feeds.length ? 'Kandidaten liefern: ' + esc(list(feeds.map(function (s) { return s.name; }))) + '.' : 'Keine Regel hat bestanden.') +
+      (own.length ? ' Dazu als eigene Regel, unabhängig vom Urteil: ' + esc(list(own.map(function (s) { return s.name; }))) + '.' : '') + '</p>';
     if (feeds.some(function (s) { return s.group === 'Durchschnitte'; })) {
       h += '<p class="callout">Regeln, die tief gefallene Aktien kaufen, sind genau die, bei denen der Test am stärksten schönt: Er kennt nur Firmen, die bis heute im Index sind. ' +
         'Wer nach einem Absturz pleiteging, fehlt. Der wahre Vorteil ist kleiner als der gemessene.</p>';
@@ -185,7 +193,7 @@
     ['lang', 'swing', 'kontrolle'].forEach(function (kind) {
       var part = S.filter(function (s) { return s.kind === kind; });
       if (!part.length) return;
-      h += '<h4>' + KIND_HEAD[kind] + '</h4><div class="stlist">' + part.map(function (s) { return strategyHtml(s, (r.bench || {})[s.start]); }).join('') + '</div>';
+      h += '<h4>' + KIND_HEAD[kind] + '</h4><div class="stlist">' + part.map(function (s) { return strategyHtml(s, (r.bench || {})[s.start], ownKeys.indexOf(s.key) >= 0); }).join('') + '</div>';
     });
 
     if ((r.levels || []).length && H.length) {

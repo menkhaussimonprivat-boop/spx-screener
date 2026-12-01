@@ -20,6 +20,8 @@ fundamentals:
 
 candidates:
   setups: auto            # auto = alle Regeln, die der Backtest stützt. Oder eine eigene Liste, z. B. [lt_any50]
+  extra: [lt_div_w]       # eigene Regeln, die zusätzlich Kandidaten liefern, unabhängig vom Urteil des Backtests
+                          # lt_div_w = bullische RSI-Divergenz auf Wochenbasis. Alle Kürzel stehen in screener/strategies.py
   window_days: 10         # so viele Handelstage bleibt eine Aktie nach dem Auslöser auf der Liste
   near_points: 5          # "Nah am Auslöser": höchstens so viele Prozentpunkte fehlen
 

@@ -26,7 +26,8 @@ from urllib.parse import quote
 
 log = logging.getLogger("screener.notify")
 NBSP = "\u00a0"
-EVIDENCE = {"gestuetzt": "im Backtest gestützt", "hinweis": "im Backtest ein Hinweis, kein Beweis"}
+EVIDENCE = {"gestuetzt": "im Backtest gestützt", "hinweis": "im Backtest ein Hinweis, kein Beweis", "marktrisiko": "im Backtest nur Marktrisiko",
+            "kein_vorteil": "im Backtest ohne Vorteil", "schadet": "im Backtest schlechter als der Durchschnitt", "zu_wenig": "im Backtest zu wenige Fälle"}
 
 
 # ─────────────────────────── Text ───────────────────────────
@@ -81,6 +82,9 @@ def facts(it: dict) -> list[str]:
         out.append(f"KGV nächstes Jahr {de(it['fpe1'])}")
     if isinstance(it.get("upside"), (int, float)):
         out.append(f"zum Fair Value {pct(it['upside'], 0, True)}")
+    # Regeln ohne Abstand zu einem Durchschnitt (etwa die RSI-Divergenz): den Wochen-RSI dazuschreiben
+    if isinstance(it.get("rsi_w"), (int, float)) and any(not isinstance(s.get("dist"), (int, float)) for s in it.get("setups") or []):
+        out.insert(1, f"Wochen-RSI {de(it['rsi_w'], 0)}")
     return [x for x in out if x]
 
 
@@ -100,9 +104,13 @@ def rule_text(s: dict) -> str:
     if not s.get("n_trades") or not isinstance(s.get("avg"), (int, float)):
         return ""
     lost = 100 - s["win"] if isinstance(s.get("win"), (int, float)) else None
-    txt = (f"{s['n_trades']} Käufe von {s['from']} bis {s['to']}, gehalten {s['hold']}: im Schnitt {pct(s['avg'], 0, True)}, "
-           f"das sind {de(s['excess'], 0)} Prozentpunkte mehr als die Durchschnittsaktie im selben Zeitraum.")
-    if isinstance(s.get("alpha"), (int, float)) and isinstance(s.get("beta"), (int, float)):
+    x = s.get("excess") if isinstance(s.get("excess"), (int, float)) else 0.0
+    if abs(x) < 0.5:
+        versus = "etwa so viel wie die Durchschnittsaktie im selben Zeitraum"
+    else:
+        versus = f"das sind {de(abs(x), 0 if abs(x) >= 2 else 1)} Prozentpunkte {'mehr' if x > 0 else 'weniger'} als die Durchschnittsaktie im selben Zeitraum"
+    txt = f"{s['n_trades']} Käufe von {s['from']} bis {s['to']}, gehalten {s['hold']}: im Schnitt {pct(s['avg'], 0, True)}, {versus}."
+    if x >= 0.5 and isinstance(s.get("alpha"), (int, float)) and isinstance(s.get("beta"), (int, float)):
         sure = isinstance(s.get("alpha_t"), (int, float)) and s["alpha_t"] >= 2
         txt += (f" Ein Teil davon ist höheres Marktrisiko: Diese Aktien schwingen etwa {de(s['beta'], 1)}-mal so stark wie der Markt. "
                 f"Rechnet man das heraus, bleiben {de(s['alpha'], 0)} Punkte, {'auch das ist statistisch auffällig' if sure else 'statistisch nicht gesichert'}.")
@@ -111,6 +119,8 @@ def rule_text(s: dict) -> str:
     if isinstance(s.get("breakeven"), (int, float)):
         txt += (f" Der Vorteil wäre aufgebraucht, wenn {pct(s['breakeven'])} aller Fälle ein Totalverlust gewesen wären, "
                 "den der Test nicht sehen kann.")
+    if s.get("chosen"):
+        txt += " Eigene Regel: Sie liefert Kandidaten, weil du es so eingestellt hast, unabhängig vom Urteil des Backtests."
     return txt
 
 
@@ -146,7 +156,8 @@ def compose(cand: dict, meta: dict, cfg: dict) -> tuple[str, str, str]:
         if not ss:
             return ""
         s = ss[0]
-        return f"{s['kind_label']}, im Test {s['hold']} gehalten, {EVIDENCE.get(s['verdict'], 'im Backtest ohne Beleg')}."
+        return (f"{s['kind_label']}, im Test {s['hold']} gehalten, {EVIDENCE.get(s['verdict'], 'im Backtest ohne Beleg')}."
+                + (" Eigene Regel." if s.get("chosen") else ""))
 
     head = "Keine neuen Kandidaten" if not new else "1 neuer Kandidat" if len(new) == 1 else f"{len(new)} neue Kandidaten"
     stand = f"S&P 500 Screener · Kurse vom {de_date(cand.get('date') or meta.get('data_date'))}"

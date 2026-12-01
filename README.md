@@ -12,7 +12,7 @@ filterbares Dashboard im Browser:
 - **Aktienseite** je Titel mit Kurschart, Bewertung im Zeitverlauf, Wachstum, Rentabilität, Bilanz,
   Ausschüttung und Kurszielen
 - **Kandidaten per E-Mail**: jeden Abend die Aktien, die eine im Backtest geprüfte Regel erfüllen
-- **Backtest**: 16 Regeln aus diesen Signalen, geprüft an 20 Jahren Kursdaten, mit Urteil je Regel
+- **Backtest**: 17 Regeln aus diesen Signalen, geprüft an 20 Jahren Kursdaten, mit Urteil je Regel
 
 Das Skript läuft kostenlos auf GitHub (GitHub Actions), das Dashboard liegt auf GitHub Pages.
 Dein Computer muss dafür nicht eingeschaltet sein.
@@ -186,6 +186,13 @@ Welche Regeln Kandidaten liefern, entscheidet der Backtest-Bericht (`docs/data/b
 „Gestützt“ oder „Hinweis“, deren Vorteil auch nach Abzug des Marktrisikos mindestens 2 Prozentpunkte je Kauf beträgt.
 Wochen-Regeln lösen am letzten Handelstag einer Woche aus, weil sie mit Wochenschlusskursen rechnen.
 
+**Eigene Regeln**: In `config.yaml` unter `candidates.extra` stehen Regeln, die zusätzlich Kandidaten liefern,
+unabhängig vom Urteil des Backtests. Eingestellt ist `lt_div_w`, die bullische RSI-Divergenz auf Wochenbasis:
+Der Kurs fällt auf ein tieferes Tief als beim vorigen Tief, der Wochen-RSI bleibt darüber. Das Signal steht drei
+Wochen nach dem zweiten Tief fest, weil ein Tief erst dann als Tief gilt. Mail und Dashboard kennzeichnen solche
+Kandidaten als „eigene Regel“ und nennen das Urteil des Backtests dazu. Jede Regel aus dem Bericht lässt sich so
+dazunehmen, die Kürzel stehen in `screener/strategies.py`. Eine leere Liste (`extra: []`) schaltet das ab.
+
 ### E-Mail einrichten (Gmail)
 
 1. Im Google-Konto die **Bestätigung in zwei Schritten** einschalten (Sicherheit → So melden Sie sich bei Google an).
@@ -215,7 +222,7 @@ In `config.yaml` unter `notify` steht, wann eine Mail kommt: `send: always` (nac
 
 ## Backtest
 
-Der Reiter **Backtest** zeigt, was die Regeln in der Vergangenheit gebracht hätten: 16 Regeln aus den Signalen
+Der Reiter **Backtest** zeigt, was die Regeln in der Vergangenheit gebracht hätten: 17 Regeln aus den Signalen
 dieses Screeners, gerechnet auf den Aktien des heutigen S&P 500 mit Kursen seit 2005 und Bilanzen seit 2013.
 
 So wird gerechnet:

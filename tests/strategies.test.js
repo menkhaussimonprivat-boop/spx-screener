@@ -42,6 +42,10 @@ test('Satz zur Regel nennt Vorteil, Marktrisiko und Verluste', () => {
   assert.match(s, /31\u00a0% der Käufe endeten im Minus/);
   assert.match(X.ruleSentence(Object.assign({}, setup, { alpha_t: 2.6 })), /auch das ist statistisch auffällig/);
   assert.strictEqual(X.ruleSentence({}), '');
+  const flat = X.ruleSentence(Object.assign({}, setup, { excess: 0.3, alpha: 0.3, beta: 1.0 }));
+  assert.match(flat, /etwa so viel wie die Durchschnittsaktie/);
+  assert.doesNotMatch(flat, /Marktrisiko/);
+  assert.match(X.ruleSentence(Object.assign({}, setup, { excess: -2.3 })), /2 Prozentpunkte weniger als/);
   assert.match(X.survivorSentence(13), /13\u00a0% aller Fälle ein Totalverlust/);
   assert.strictEqual(X.survivorSentence(null), '');
 });
@@ -57,6 +61,7 @@ test('Kandidatenseite: Gruppen, maskierte Namen, Hinweis bei altem Stand', () =>
   assert.ok(X.candidatesHtml(cand, '2026-11-30').includes('Die Kandidaten stammen vom 27.11.2026'));
   assert.ok(X.candidatesHtml(null).includes('noch keine Kandidaten'));
   assert.ok(X.candidatesHtml(Object.assign({}, cand, { mail: 'gesendet' })).includes('E-Mail zu diesem Lauf: gesendet.'));
+  assert.ok(!h.includes('selbst gewählt') && !h.includes('eigene Regel'));
   const none = X.candidatesHtml({ date: '2026-11-27', window: 10, setups: [setup], items: [], near: [] });
   assert.ok(none.includes('Heute erfüllt keine Aktie'));
 });
@@ -69,6 +74,23 @@ const report = { meta: { n_strategies: 2, n_tickers: 499, start: '2006-01-03', t
   strategies: [strat('a', 'hinweis', { stress: { delay: [{ days: 5, excess: 24.1 }], breakeven_loss_share: 13 } }), strat('b', 'schadet'), strat('c', 'kein_vorteil', { kind: 'kontrolle' })],
   signals: [{ code: 'vh_s1_d', label: 'S1 <Tag>', n: 20390, h: { '1 Monat': { excess: 0.04, t: 0.6, win: 58 }, '12 Monate': { excess: -3.2, t: -2.5, win: 68 } } }],
   levels: [{ avg: '200-Wochen-Schnitt', pct: 50, n: 288, h: { '12 Monate': { excess: 26.6, t: 2.6, n: 280 } } }] };
+
+test('Eigene Regel: Kandidaten trotz Urteil, ehrlich beschriftet', () => {
+  const div = Object.assign({}, setup, { key: 'lt_div_w', name: 'RSI-Divergenz (Woche)', hold: '6 Monate', verdict: 'kein_vorteil', verdict_label: 'Kein Vorteil',
+    chosen: true, excess: 0.3, alpha: 0.3, beta: 1.0, avg: 7.6, breakeven: null });
+  const it = { ticker: 'DIV', name: 'Divergenz AG', price: 50, dist200: 12.4, rsi_w: 41.6, quality: 7, q_n: 10, days_ago: 0, date: '2026-11-27', since: 0, new: true,
+    setups: [{ key: 'lt_div_w', date: '2026-11-27', days_ago: 0, dist: null, what: '' }] };
+  const h = X.candidatesHtml({ date: '2026-11-27', window: 10, market: null, setups: [setup, div], items: [it, item], near: [] }, '2026-11-27');
+  assert.ok(h.includes('die im Backtest standgehalten hat oder die du selbst gewählt hast'));
+  assert.ok(h.includes('<span>Wochen-RSI</span>42') && h.includes('<span>200-Wochen-Schnitt</span>+12'));
+  assert.ok(h.includes('<span class="tag v-kein_vorteil">Kein Vorteil</span> · eigene Regel'));
+  assert.ok(h.includes('Eigene Regel: Sie liefert Kandidaten, weil du es so eingestellt hast'));
+  assert.strictEqual(h.split('<span>Wochen-RSI</span>').length, 2);          // nur bei der Regel ohne Abstand zu einem Durchschnitt
+  const b = X.backtestHtml(report, ['b', 'a']);
+  assert.ok(b.includes('Kandidaten liefern: Regel a. Dazu als eigene Regel, unabhängig vom Urteil: Regel b.'));
+  assert.ok(b.includes('Sie liefert trotzdem Kandidaten: als eigene Regel, unabhängig vom Urteil.'));
+  assert.ok(!X.backtestHtml(report).includes('eigene Regel'));
+});
 
 test('Backtestseite: Urteile, Erklärungen, Tabellen', () => {
   assert.deepStrictEqual(X.verdictGroups(report.strategies), { gestuetzt: [], hinweis: ['Regel a'], marktrisiko: [], kein_vorteil: [], schadet: ['Regel b'], zu_wenig: [] });

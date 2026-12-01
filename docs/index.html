@@ -576,19 +576,26 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
   /* Kandidaten und Backtest sind eigene Seiten: ohne Filter, mit eigenen Daten, die erst beim Öffnen geladen werden. */
   var PAGES = { kandidaten: { label: 'Kandidaten', file: 'data/candidates.json' }, backtest: { label: 'Backtest', file: 'data/backtest.json' } };
   var PAGE_DATA = {};
+  function loadPage(name) {
+    if (!(name in PAGE_DATA)) {
+      var pre = window.__PAGES__ && window.__PAGES__[name];
+      PAGE_DATA[name] = pre ? Promise.resolve(pre) : fetch(PAGES[name].file, { cache: 'no-store' })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .catch(function () { return null; });
+    }
+    return PAGE_DATA[name];
+  }
   function renderPage(name) {
     var out = $('out'), X = window.ScreenerStrategies;
-    function show(data) {
-      if (STATE.view !== name) return;
-      out.innerHTML = name === 'kandidaten' ? X.candidatesHtml(data, META.demo ? null : META.data_date) : X.backtestHtml(data);
-      if (name === 'backtest') X.mountBacktest(out, data, window.ScreenerCharts);
-    }
-    if (name in PAGE_DATA) { show(PAGE_DATA[name]); return; }
-    if (window.__PAGES__ && window.__PAGES__[name]) { PAGE_DATA[name] = window.__PAGES__[name]; show(PAGE_DATA[name]); return; }
     out.innerHTML = '<div class="empty"><p>Wird geladen</p></div>';
-    fetch(PAGES[name].file, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (d) { PAGE_DATA[name] = d; show(d); })
-      .catch(function () { PAGE_DATA[name] = null; show(null); });
+    /* Die Backtest-Seite braucht auch die Kandidaten: Dort steht, welche Regeln als eigene Regel dazugenommen sind. */
+    Promise.all([loadPage('kandidaten'), name === 'backtest' ? loadPage('backtest') : null]).then(function (d) {
+      if (STATE.view !== name) return;
+      if (name === 'kandidaten') { out.innerHTML = X.candidatesHtml(d[0], META.demo ? null : META.data_date); return; }
+      var own = ((d[0] || {}).setups || []).filter(function (s) { return s.chosen; }).map(function (s) { return s.key; });
+      out.innerHTML = X.backtestHtml(d[1], own);
+      X.mountBacktest(out, d[1], window.ScreenerCharts);
+    });
   }
 
   function render() {
