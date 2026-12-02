@@ -38,6 +38,10 @@ jobs:
       publish: ${{ steps.screener.outputs.publish }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Den aktuellen Stand des Zweigs holen, nicht den Commit, der den Lauf ausgelöst hat. Ein Lauf, der in der
+          # Warteschlange stand, rechnet sonst auf dem Stand vor dem Lauf davor: ohne dessen aufgefrischte Daten.
+          ref: ${{ github.ref }}
 
       - uses: actions/setup-python@v7
         with:
@@ -90,7 +94,24 @@ jobs:
             exit 0
           fi
           git commit -m "Daten vom $(date -u +%F)"
-          git push || { git pull --rebase origin "$GITHUB_REF_NAME" && git push; }
+          if git push; then
+            exit 0
+          fi
+          # Der Zweig ist inzwischen weiter. Neuer Code verträgt sich mit den Daten, ein Daten-Commit des Laufs davor
+          # nicht: Beide ändern dieselben Dateien, und ein Rebase bricht mit Konflikten ab (so am 02.12.2026).
+          # Deshalb nicht mischen: den aktuellen Zweig holen und die Datenordner dieses Laufs darüberlegen, sie sind
+          # die neueren. Was .gitignore ausnimmt (latest.json, detail), bleibt dabei für die Veröffentlichung liegen.
+          mine=$(git rev-parse HEAD)
+          git fetch origin "$GITHUB_REF_NAME"
+          git reset -q --hard FETCH_HEAD
+          git rm -r -q --ignore-unmatch -- data docs/data
+          git checkout "$mine" -- data docs/data
+          if git diff --cached --quiet; then
+            echo "Keine Änderungen gegenüber dem Zweig"
+            exit 0
+          fi
+          git commit -m "Daten vom $(date -u +%F)"
+          git push
 
       - name: Dashboard-Dateien übergeben
         if: steps.screener.outputs.publish == 'true'

@@ -102,6 +102,90 @@ def test_commit_step_without_changes_is_not_an_error(repo):
     assert git(work, "rev-parse", "HEAD", env=env) == before
 
 
+def _as_in_production(work, env, commit_step) -> None:
+    """Ausgangslage wie im echten Repository: .gitignore liegt vor, latest.json ist nicht mehr gespeichert."""
+    shutil.copy(os.path.join(ROOT, ".gitignore"), work / ".gitignore")
+    git(work, "add", ".gitignore", env=env)
+    git(work, "commit", "-q", "-m", "gitignore", env=env)
+    git(work, "push", "-q", env=env)
+    assert commit_step().returncode == 0
+
+
+def test_commit_step_survives_a_data_commit_from_the_run_before(repo, tmp_path):
+    """Am 02.12.2026 standen zwei Läufe hintereinander in der Warteschlange. Der zweite rechnete auf dem Stand vor dem
+    ersten, beide änderten dieselben Datendateien, und der Rebase im Speicherschritt brach mit Konflikten ab: Die Daten
+    des zweiten Laufs gingen weder ins Repository noch ins Dashboard. Jetzt gelten in diesem Fall die Dateien des
+    späteren Laufs, und neuer Code auf dem Zweig bleibt erhalten."""
+    work, env, after_run, commit_step, stored = repo
+    _as_in_production(work, env, commit_step)
+    for rel, text in (("docs/data/status.json", '{"n_rows": 0}'), ("docs/data/candidates.json", '{"v": 0}'), ("data/state/signals.json", '{"signals": {"alt": 1}}')):
+        (work / rel).parent.mkdir(parents=True, exist_ok=True)
+        (work / rel).write_text(text, encoding="utf-8")
+    git(work, "add", "-A", env=env)
+    git(work, "commit", "-q", "-m", "Daten von gestern", env=env)
+    git(work, "push", "-q", env=env)
+
+    other = tmp_path / "other"                                         # der Lauf davor: eigene Daten, dazu ein Commit mit neuem Code
+    git(tmp_path, "clone", "-q", str(tmp_path / "origin.git"), str(other), env=env)
+    for rel, text in (("docs/data/status.json", '{"n_rows": 7}'), ("docs/data/candidates.json", '{"v": 7}'), ("data/state/signals.json", '{"signals": {"lauf_davor": 1}}'),
+                      ("data/cache/sec/NUR_DAVOR.json", '{"x": 7}')):
+        (other / rel).parent.mkdir(parents=True, exist_ok=True)
+        (other / rel).write_text(text, encoding="utf-8")
+    git(other, "add", "-A", env=env)
+    git(other, "commit", "-q", "-m", "Daten vom Lauf davor", env=env)
+    (other / "docs/index.html").write_text("<html>neu", encoding="utf-8")
+    git(other, "add", "-A", env=env)
+    git(other, "commit", "-q", "-m", "neuer Code", env=env)
+    git(other, "push", "-q", env=env)
+
+    after_run()                                                        # dieser Lauf hat auf dem alten Stand gerechnet
+    res = commit_step()
+    assert res.returncode == 0, res.stdout + res.stderr
+
+    def at_origin(rel: str) -> str:
+        return git(tmp_path / "origin.git", "show", f"main:{rel}", env=env)
+
+    assert at_origin("docs/data/status.json") == '{"n_rows": 1}' and at_origin("docs/data/candidates.json") == '{"v": 1}'    # die Daten dieses Laufs gelten
+    assert at_origin("data/state/signals.json") == '{"signals": {}}'
+    assert at_origin("docs/index.html") == "<html>neu"                                                                    # der neue Code bleibt
+    files = stored()
+    assert "data/cache/sec.json" not in files and "data/cache/sec/AAPL.json" in files                                     # auch Gelöschtes bleibt gelöscht
+    assert "data/cache/sec/NUR_DAVOR.json" not in files                # Datenordner sind der Stand dieses Laufs, nichts wird gemischt
+    assert not any(f.startswith("docs/data/detail") or f in ("docs/data/latest.json", "docs/data/latest.csv") for f in files)
+    for rel in ("docs/data/detail/AAPL.json", "docs/data/latest.json", "docs/data/latest.csv"):
+        assert (work / rel).exists(), rel                              # bleibt für die Veröffentlichung liegen
+    assert (work / "docs/index.html").read_text(encoding="utf-8") == "<html>neu"                                          # veröffentlicht wird mit dem neuen Code
+    assert git(work, "status", "--porcelain", "--untracked-files=no", env=env) == ""
+    assert git(work, "rev-parse", "HEAD", env=env) == git(tmp_path / "origin.git", "rev-parse", "main", env=env)
+
+
+def test_commit_step_keeps_code_pushed_during_the_run(repo, tmp_path):
+    """Der häufige Fall: Während des Laufs kommt nur neuer Code dazu. Die Daten gehen darüber, nichts geht verloren."""
+    work, env, after_run, commit_step, stored = repo
+    _as_in_production(work, env, commit_step)
+    other = tmp_path / "other"
+    git(tmp_path, "clone", "-q", str(tmp_path / "origin.git"), str(other), env=env)
+    (other / "docs/stock.js").write_text("// neu", encoding="utf-8")
+    git(other, "add", "-A", env=env)
+    git(other, "commit", "-q", "-m", "neuer Code", env=env)
+    git(other, "push", "-q", env=env)
+    after_run()
+    res = commit_step()
+    assert res.returncode == 0, res.stdout + res.stderr
+    files = stored()
+    assert {"docs/stock.js", "docs/data/candidates.json", "data/state/signals.json"} <= files and "docs/data/latest.json" not in files
+    assert (work / "docs/stock.js").exists() and (work / "docs/data/detail/AAPL.json").exists()
+
+
+def test_run_starts_from_the_head_of_the_branch():
+    """Ein Lauf, der in der Warteschlange stand, soll auf dem Stand nach dem Lauf davor rechnen, nicht auf dem Commit,
+    der ihn ausgelöst hat."""
+    with open(WORKFLOW, encoding="utf-8") as fh:
+        wf = yaml.safe_load(fh)
+    checkout = next(s for s in wf["jobs"]["run"]["steps"] if str(s.get("uses", "")).startswith("actions/checkout@"))
+    assert (checkout.get("with") or {}).get("ref") == "${{ github.ref }}"
+
+
 def test_repository_ignores_what_the_run_must_not_store():
     """Die Regel in .gitignore und der Speicherschritt müssen dasselbe meinen."""
     with open(os.path.join(ROOT, ".gitignore"), encoding="utf-8") as fh:
