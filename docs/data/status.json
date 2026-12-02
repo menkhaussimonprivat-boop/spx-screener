@@ -1,6 +1,6 @@
 {
  "version": "2.0",
- "generated_at": "2026-12-02 10:22 UTC",
+ "generated_at": "2026-12-02 12:04 UTC",
  "data_date": "2026-12-01",
  "demo": false,
  "partial": false,
@@ -18,15 +18,37 @@
   "VEDPOWER.NS",
   "VOGL.NS",
   "641A.T",
-  "646A.T",
   "3308.HK",
-  "DLAS.TA",
+  "646A.T",
   "0220WL.KS",
+  "DLAS.TA",
   "0220W0.KS"
  ],
+ "missing_why": {
+  "zu kurze Kurshistorie (unter 120 Handelstagen)": [
+   "HONA",
+   "VYLR",
+   "SPCX",
+   "MBGL",
+   "VAML.NS",
+   "8303.T",
+   "1COV.DE",
+   "VEDPOWER.NS",
+   "VOGL.NS",
+   "641A.T",
+   "3308.HK",
+   "646A.T",
+   "0220WL.KS",
+   "DLAS.TA",
+   "0220W0.KS"
+  ],
+  "kein Kurs seit über 10 Tagen": [
+   "SNDK"
+  ]
+ },
  "errors": [],
- "n_with_fundamentals": 1063,
- "n_with_estimates": 1016,
+ "n_with_fundamentals": 3568,
+ "n_with_estimates": 3239,
  "universe": {
   "sp500": 503,
   "etf": 3520,
@@ -49,24 +71,24 @@
    "fehler": 0
   },
   "yahoo": {
-   "fällig": 2947,
-   "ok": 400,
-   "fehler": 0,
-   "abschlüsse": 335,
+   "fällig": 2547,
+   "ok": 2542,
+   "fehler": 5,
+   "abschlüsse": 2514,
    "wiederholt": 10,
    "gründe": {
-    "ohne Kennzahlen": 10
+    "ohne Kennzahlen": 15
    }
   }
  },
  "statements": {
-  "direkt": 513,
+  "direkt": 3027,
   "tabellen": 0,
-  "leer": 0
+  "leer": 5
  },
- "seconds": 438.5,
+ "seconds": 248.8,
  "n_detail": 3577,
- "n_new_signals": 258,
+ "n_new_signals": 17,
  "sample_cols": [
   "ticker",
   "ctry",
@@ -93,7 +115,7 @@
    2280.0,
    59903766953984.0,
    23.392,
-   20.61,
+   20.609,
    15.205,
    1376.28,
    -39.637,
@@ -183,16 +205,16 @@
    3738.0,
    213289467904.0,
    8.693,
-   7.3142,
-   8.1831,
-   2378.1,
-   -36.38,
+   7.322,
+   8.1918,
+   2378.67,
+   -36.365,
    4,
    6,
    4,
    "yahoo",
    0,
-   3.1024
+   3.1025
   ],
   [
    "0700.HK",
@@ -201,8 +223,8 @@
    350.0,
    3106589638656.0,
    11.937,
-   10.47,
-   10.459,
+   10.468,
+   10.458,
    557.58,
    59.31,
    4,
@@ -219,8 +241,8 @@
    127.32,
    241706057728.0,
    30.099,
-   16.433,
-   14.916,
+   16.445,
+   14.927,
    103.97,
    -18.342,
    5,
@@ -237,8 +259,8 @@
    1279.4,
    219908620288.0,
    11.223,
-   9.7712,
-   8.9086,
+   9.7814,
+   8.9181,
    952.14,
    -25.579,
    3,
@@ -246,7 +268,7 @@
    4,
    "yahoo",
    0,
-   4.3649
+   4.365
   ],
   [
    "AZN.L",
@@ -255,8 +277,8 @@
    14106.0,
    218927628288.0,
    26.465,
-   17.899,
-   16.17,
+   17.917,
+   16.188,
    13928.45,
    -1.2587,
    6,
@@ -327,10 +349,10 @@
    87.35,
    1725499834368.0,
    13.275,
-   13.961,
-   9.7136,
-   84.289,
-   -3.5048,
+   13.959,
+   9.712,
+   84.29,
+   -3.503,
    4,
    6,
    4,
@@ -381,8 +403,8 @@
    55.65,
    286017814528.0,
    19.526,
-   14.502,
-   14.316,
+   14.515,
+   14.33,
    44.682,
    -19.709,
    3,
@@ -453,8 +475,8 @@
    201.29,
    258963996672.0,
    86.763,
-   74.075,
-   57.422,
+   74.152,
+   57.482,
    88.345,
    -56.111,
    4,
@@ -471,8 +493,8 @@
    80.47,
    179079446528.0,
    9.3353,
-   6.7176,
-   7.4119,
+   6.7212,
+   7.4158,
    43.909,
    -45.434,
    4,
@@ -660,7 +682,7 @@
    4,
    "yahoo",
    1,
-   2.4006
+   2.4
   ],
   [
    "6501.T",
@@ -705,10 +727,10 @@
    4975.5,
    107409948672.0,
    13.484,
-   18.316,
-   17.055,
-   4807.31,
-   -3.3803,
+   18.326,
+   17.064,
+   4807.84,
+   -3.3696,
    5,
    6,
    4,
@@ -759,8 +781,8 @@
    570.2,
    88935112704.0,
    21.931,
-   5.0388,
-   7.6291,
+   5.0442,
+   7.6372,
    476.84,
    -16.373,
    4,
@@ -768,7 +790,7 @@
    4,
    "yahoo",
    1,
-   4.4664
+   4.4666
   ],
   [
    "ABBN.SW",
@@ -777,8 +799,8 @@
    69.22,
    127678005248.0,
    31.464,
-   25.165,
-   21.999,
+   25.184,
+   22.016,
    55.8,
    -19.388,
    6,
@@ -903,8 +925,8 @@
    10.33,
    2704948068352.0,
    6.7516,
-   6.4804,
-   6.1913,
+   6.4795,
+   6.1903,
    7.65,
    -25.944,
    2,
@@ -1083,8 +1105,8 @@
    179.1,
    105976233984.0,
    26.612,
-   25.191,
-   22.211,
+   25.196,
+   22.216,
    140.32,
    -21.651,
    5,
@@ -1227,8 +1249,8 @@
    74.25,
    760886853632.0,
    12.5,
-   12.154,
-   10.871,
+   12.155,
+   10.872,
    128.9,
    73.6,
    4,
@@ -1530,290 +1552,290 @@
  "countries": {
   "US": [
    559,
-   554,
-   513,
+   557,
+   537,
    301
   ],
   "JP": [
    443,
-   90,
-   88,
+   443,
+   435,
    202
   ],
   "CN": [
    417,
-   0,
-   0,
-   255
+   417,
+   337,
+   258
   ],
   "HK": [
    328,
-   34,
-   34,
+   327,
+   296,
    194
   ],
   "IN": [
    270,
-   20,
-   20,
-   110
+   270,
+   261,
+   109
   ],
   "KR": [
    142,
-   19,
-   19,
-   80
+   141,
+   113,
+   79
   ],
   "TW": [
    136,
-   32,
-   32,
+   136,
+   123,
    75
   ],
   "AU": [
    103,
-   21,
-   21,
+   103,
+   100,
    44
   ],
   "GB": [
    88,
-   39,
-   39,
+   88,
+   85,
    29
   ],
   "CA": [
    86,
-   49,
-   49,
+   85,
+   85,
    35
   ],
   "TR": [
    81,
-   0,
-   0,
+   81,
+   39,
    52
   ],
   "SA": [
    64,
-   5,
-   5,
+   64,
+   58,
    34
   ],
   "BR": [
    62,
-   5,
-   5,
-   44
+   61,
+   54,
+   45
   ],
   "DE": [
    61,
-   26,
-   26,
+   61,
+   60,
    27
   ],
   "FR": [
    56,
-   27,
-   27,
+   56,
+   54,
    25
   ],
   "SE": [
    54,
-   16,
-   16,
-   29
+   54,
+   46,
+   30
   ],
   "CH": [
    50,
-   27,
-   27,
+   50,
+   49,
    23
   ],
   "IL": [
    49,
-   5,
-   3,
+   49,
+   18,
    33
   ],
   "TH": [
    45,
-   2,
-   2,
-   16
+   44,
+   39,
+   15
   ],
   "ZA": [
    41,
-   8,
-   8,
+   41,
+   40,
    21
   ],
   "SG": [
    39,
-   4,
-   4,
+   39,
+   39,
    21
   ],
   "MY": [
    37,
-   3,
-   3,
+   37,
+   37,
    25
   ],
   "ID": [
    35,
-   0,
-   0,
+   35,
+   33,
    17
   ],
   "MX": [
    35,
-   5,
-   5,
+   35,
+   35,
    12
   ],
   "IT": [
    34,
-   13,
-   12,
+   34,
+   32,
    15
   ],
   "NL": [
    28,
-   15,
-   15,
+   28,
+   28,
    12
   ],
   "ES": [
    25,
-   13,
-   12,
+   24,
+   23,
    13
   ],
   "CL": [
    21,
-   0,
-   0,
+   21,
+   19,
    13
   ],
   "BE": [
    18,
-   4,
-   4,
+   18,
+   16,
    11
   ],
   "DK": [
    17,
-   6,
-   6,
+   17,
+   15,
    12
   ],
   "NO": [
    16,
-   2,
-   2,
+   16,
+   16,
    11
   ],
   "FI": [
    16,
-   4,
-   4,
+   16,
+   15,
    10
   ],
   "QA": [
    16,
-   1,
-   1,
+   16,
+   12,
    4
   ],
   "AE": [
    13,
-   2,
-   2,
-   9
+   13,
+   13,
+   10
   ],
   "AT": [
    11,
-   1,
-   1,
+   11,
+   11,
    2
   ],
   "GR": [
    10,
-   0,
-   0,
+   10,
+   8,
    7
   ],
   "PL": [
    10,
-   2,
-   2,
+   10,
+   10,
    2
   ],
   "NZ": [
    10,
-   1,
-   1,
+   10,
+   10,
    4
   ],
   "KW": [
    8,
-   2,
-   2,
+   8,
+   8,
    4
   ],
   "CO": [
    8,
-   0,
-   0,
+   8,
+   6,
    4
   ],
   "IS": [
    6,
-   0,
-   0,
+   6,
+   2,
    2
   ],
   "HU": [
    5,
-   1,
-   1,
+   5,
+   2,
    4
   ],
   "IE": [
    5,
-   4,
-   4,
+   5,
+   5,
    3
   ],
   "RO": [
    5,
-   0,
-   0,
+   4,
+   4,
    1
   ],
   "PT": [
    5,
-   1,
-   1,
+   5,
+   5,
    0
   ],
   "CZ": [
    4,
-   0,
-   0,
+   4,
+   4,
    1
   ],
   "EG": [
    3,
-   0,
+   3,
    0,
    1
   ],
   "VN": [
    2,
-   0,
-   0,
+   2,
+   2,
    2
   ]
  },
@@ -1824,35 +1846,35 @@
   "mit Signal"
  ],
  "fundamentals_source": {
-  "None": 2509,
-  "sec": 556,
-  "yahoo": 512
+  "yahoo": 3017,
+  "sec": 553,
+  "None": 7
  },
  "notes": {
-  "keine Gewinnschätzungen von Yahoo": 2541,
-  "keine Bilanzdaten": 2514,
+  "Bilanzdaten von Yahoo (höchstens vier Jahre): Kriterien über": 3017,
   "Finanzwert: nur Gewinn-Methode, EBIT- und Cashflow-Kennzahle": 610,
-  "Bilanzdaten von Yahoo (höchstens vier Jahre): Kriterien über": 512,
+  "Investitionsausgaben lückenhaft: Free-Cashflow-Historie unvo": 381,
+  "Free Cashflow aktuell von Yahoo (Investitionen fehlen in den": 322,
+  "Abschluss in CNY, Kurs in HKD: zum Wechselkurs umgerechnet": 246,
+  "keine Gewinnschätzungen von Yahoo": 230,
+  "EBIT teils aus Vorsteuergewinn plus Zinsaufwand geschätzt": 230,
   "Immobilienwert: nur Methode über den operativen Cashflow": 197,
-  "EBIT teils aus Vorsteuergewinn plus Zinsaufwand geschätzt": 161,
-  "Investitionsausgaben lückenhaft: Free-Cashflow-Historie unvo": 77,
-  "Free Cashflow aktuell von Yahoo (Investitionen fehlen in den": 72,
-  "Börsenwert aus Bilanz-Aktienzahl geschätzt": 33,
-  "negatives Eigenkapital: Eigenkapitalrendite nicht berechenba": 31,
-  "Abschluss in CNY, Kurs in HKD: zum Wechselkurs umgerechnet": 23,
-  "Abschluss in USD, Kurs in CAD: zum Wechselkurs umgerechnet": 21,
-  "Aktienzahl der Historie auf heutige Basis skaliert": 18,
+  "Aktienzahl der Historie auf heutige Basis skaliert": 58,
+  "Börsenwert aus Bilanz-Aktienzahl geschätzt": 48,
+  "negatives Eigenkapital: Eigenkapitalrendite nicht berechenba": 39,
+  "Abschluss in USD, Kurs in CAD: zum Wechselkurs umgerechnet": 36,
+  "Abschluss in USD, Kurs in HKD: zum Wechselkurs umgerechnet": 35,
+  "Abschluss in USD, Kurs in GBP: zum Wechselkurs umgerechnet": 20,
+  "Abschluss in USD, Kurs in AUD: zum Wechselkurs umgerechnet": 18,
+  "Abschluss in USD, Kurs in ILS: zum Wechselkurs umgerechnet": 13,
   "nur 7 Jahre Historie: Wachstum über den verfügbaren Zeitraum": 12,
+  "Abschluss in USD, Kurs in CHF: zum Wechselkurs umgerechnet": 12,
   "nur 9 Jahre Historie: Wachstum über den verfügbaren Zeitraum": 11,
-  "Abschluss in USD, Kurs in GBP: zum Wechselkurs umgerechnet": 11,
+  "Währung der Analystenschätzungen von Yahoo unklar: Schätzung": 10,
   "nur 6 Jahre Historie: Wachstum über den verfügbaren Zeitraum": 10,
   "nur 8 Jahre Historie: Wachstum über den verfügbaren Zeitraum": 10,
-  "Abschluss in USD, Kurs in CHF: zum Wechselkurs umgerechnet": 9,
-  "nur 3 Jahre Historie: Wachstum über den verfügbaren Zeitraum": 8,
-  "Abschluss in USD, Kurs in AUD: zum Wechselkurs umgerechnet": 8,
-  "nur 4 Jahre Historie: Wachstum über den verfügbaren Zeitraum": 7,
-  "nur 2 Jahre Historie: Wachstum über den verfügbaren Zeitraum": 6,
-  "Abschluss in USD, Kurs in EUR: zum Wechselkurs umgerechnet": 6,
-  "Abschluss in USD, Kurs in HKD: zum Wechselkurs umgerechnet": 5
+  "Gewinn je Aktie von Yahoo nicht sicher in die Einheit des Ku": 10,
+  "keine Bilanzdaten": 9,
+  "Abschluss in USD, Kurs in IDR: zum Wechselkurs umgerechnet": 8
  }
 }
