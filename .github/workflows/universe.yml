@@ -1,0 +1,50 @@
+name: Aktienliste
+
+# Holt die Bestände des Vanguard FTSE All-World UCITS ETF und ordnet jedem Titel sein Yahoo-Kürzel zu.
+# Start: jeden Samstag, von Hand über "Run workflow" oder durch eine Änderung an der Datei .github/universe.request.
+
+on:
+  schedule:
+    - cron: "11 5 * * 6"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/universe.request"
+
+concurrency:
+  group: universe
+  cancel-in-progress: false
+
+jobs:
+  universe:
+    name: Bestände holen und zuordnen
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Pakete installieren
+        run: pip install -r requirements.txt
+
+      - name: Bestände holen
+        run: python -m screener.holdings --out data/universe --probe "isin,cusip,currency,localCurrency,exchange,exchangeCode,countryCode,securityId,marketValueLocalCurrency,issueTypeName"
+
+      - name: Liste im Repository speichern
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- data/universe
+          if git diff --cached --quiet; then
+            echo "Keine Änderungen"
+            exit 0
+          fi
+          git commit -m "Aktienliste vom $(date -u +%F)"
+          git push || { git pull --rebase origin "$GITHUB_REF_NAME" && git push; }
