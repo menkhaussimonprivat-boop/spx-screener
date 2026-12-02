@@ -45,7 +45,7 @@
     rev_fc: ['Umsatzwachstum erwartet', 'Wachstum pro Jahr vom Umsatz des letzten Geschäftsjahres bis zur Schätzung der Analysten für Jahr +2, ersatzweise für Jahr +1.'],
     ebit_cagr: ['EBIT-Wachstum bisher', 'Durchschnittliches Wachstum des Betriebsgewinns (EBIT) pro Jahr über bis zu zehn Jahre. Nur berechenbar, wenn Anfangs- und Endwert positiv sind. Stand am Anfang ein Verlust und am Ende ein Gewinn, gilt das Kriterium im Qualitätsscore als erfüllt („aus Verlust“); steht am Ende ein Verlust, gilt es als verfehlt.'],
     eps_fc: ['Gewinnwachstum erwartet', 'Wachstum pro Jahr vom Gewinn je Aktie des letzten Geschäftsjahres, wie ihn die Analysten führen, bis zur Schätzung für Jahr +2. Ersatzweise das Wachstum von +1 auf +2 oder die langfristige Schätzung.'],
-    nd_ebit: ['Nettoschulden zu EBIT', 'Finanzschulden minus liquide Mittel, geteilt durch das EBIT des letzten Geschäftsjahres. Unter 0 heißt: mehr Liquidität als Schulden.'],
+    nd_ebit: ['Nettoschulden zu EBIT', 'Finanzschulden minus liquide Mittel, geteilt durch das EBIT des letzten Geschäftsjahres. Unter 0 heißt: mehr Liquidität als Schulden. Die Kennzahl rechnet mit den Schulden von heute laut Yahoo (dort zählen Leasingverbindlichkeiten mit), das Diagramm mit den Jahresbilanzen: Beide können deshalb abweichen. Die blassen Balken teilen die Nettoschulden der letzten Bilanz durch das hochgerechnete EBIT, als blieben die Schulden, wie sie sind.'],
     ebit_pos: ['Jahre mit Betriebsgewinn', 'Zahl der Geschäftsjahre mit positivem EBIT, von allen verfügbaren. Das Kriterium braucht mindestens fünf Jahre.'],
     ebit_maxdd: ['Größter EBIT-Rückgang', 'Der größte Rückgang des EBIT von einem früheren Höchstwert, über alle verfügbaren Jahre.'],
     exp_ret: ['Renditeerwartung', 'Cashflow-Rendite plus erwartetes Gewinnwachstum pro Jahr, das Wachstum begrenzt auf −10 bis +20 %. Eine Faustformel, keine Prognose.'],
@@ -83,6 +83,7 @@
     roe: ['Eigenkapitalrendite', 'Gewinn des letzten Geschäftsjahres geteilt durch das Eigenkapital (Mittel aus Jahresende und Vorjahr).'],
     roce: ['ROCE', 'Return on Capital Employed: EBIT geteilt durch das eingesetzte Kapital, also Bilanzsumme minus kurzfristige Verbindlichkeiten minus Firmenwert.'],
     roic: ['ROIC', 'Return on Invested Capital: EBIT nach pauschal 25 % Steuern, geteilt durch das investierte Kapital, also Eigenkapital plus Finanzschulden (Mittel aus Jahresende und Vorjahr). Für Banken und Versicherer nicht berechnet.'],
+    ret_fc: ['Kapitalrenditen im Zeitverlauf', 'Jede Rendite je Geschäftsjahr, nach der Formel der Kennzahl oben. Die blassen Balken sind eine Hochrechnung des Screeners, keine Schätzung von Analysten: Gewinn und EBIT wie in den Grafiken unter Wachstum. Eigenkapital und Bilanzsumme wachsen um den Gewinn, der im Unternehmen bleibt. Abgezogen werden Dividenden (sie wachsen wie der erwartete Gewinn je Aktie) und Rückkäufe (Anteil am Gewinn der letzten drei Jahre), zusammen höchstens der ganze Gewinn. Schulden bleiben wie in der letzten Bilanz.'],
     roa: ['Gesamtkapitalrendite', 'Gewinn des letzten Geschäftsjahres geteilt durch die Bilanzsumme (Mittel aus Jahresende und Vorjahr).'],
     m_ebit: ['EBIT-Marge', 'EBIT geteilt durch Umsatz im letzten Geschäftsjahr.'],
     m_ni: ['Nettomarge', 'Gewinn nach Steuern geteilt durch Umsatz im letzten Geschäftsjahr.'],
@@ -104,7 +105,7 @@
     bb_yield: ['Rückkaufrendite', 'Aktienrückkäufe des letzten Geschäftsjahres geteilt durch den Börsenwert.'],
     pay_yield: ['Ausschüttungsrendite', 'Dividendenrendite plus Rückkaufrendite: was in einem Jahr an die Aktionäre geflossen ist, bezogen auf den Börsenwert.'],
     dps: ['Dividende je Aktie', 'Summe der Dividenden, die im Geschäftsjahr gezahlt wurden, aus den Kursdaten von Yahoo und um Splits bereinigt. Die blassen Balken sind eine Hochrechnung bei gleicher Ausschüttungsquote: Die Dividende wächst wie der geschätzte Gewinn je Aktie.'],
-    payout_fcf: ['Ausschüttungen und Free Cashflow', 'Gezahlte Dividenden und Aktienrückkäufe laut Kapitalflussrechnung. Die Linie ist der Free Cashflow, aus dem sie bezahlt werden.'],
+    payout_fcf: ['Ausschüttungen und Free Cashflow', 'Gezahlte Dividenden und Aktienrückkäufe laut Kapitalflussrechnung. Die Linie ist der Free Cashflow, aus dem sie bezahlt werden. Blass und gepunktet: Hochrechnung. Die Dividendensumme wächst wie die Dividende je Aktie, Rückkäufe behalten ihren Anteil am Gewinn aus den letzten drei Jahren (beides zusammen höchstens der ganze Gewinn), der Free Cashflow folgt der Grafik unter Wachstum. Angekündigt hat das Unternehmen diese Beträge nicht.'],
     shares: ['Aktien im Umlauf', 'Aktienzahl laut Jahresabschluss (verwässert, im Jahresmittel), um spätere Splits bereinigt. Steigt sie, verteilt sich der Gewinn auf mehr Aktien.'],
 
     /* Vergleich */

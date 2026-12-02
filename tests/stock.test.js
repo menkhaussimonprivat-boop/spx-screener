@@ -59,6 +59,12 @@ test('Vergleich mit der Branche: Mediane neben den eigenen Werten, Karten der gr
   assert.ok(/1 Jahr.*?-43,0\u00a0%.*?Branche -43,0\u00a0%/s.test(html.replace(/−/g, '-')));          // Kurs über ein Jahr gegen die Branche
 });
 
+test('Kapitalrenditen: Überschrift mit Erklärung der Hochrechnung, Platz für den Hinweis zur Ausschüttung', () => {
+  const html = S.page(row, f, ctxFor([row].concat(peers)));
+  assert.ok(html.includes('data-info="ret_fc"') && html.includes('<span data-retnote></span>'));
+  assert.ok(/blass|Blass/.test(global.ScreenerInfo.TEXT.ret_fc[1]) && /Hochrechnung/.test(global.ScreenerInfo.TEXT.payout_fcf[1]) && /blassen Balken/.test(global.ScreenerInfo.TEXT.nd_ebit[1]));
+});
+
 test('Qualität: EBIT-Wachstum ohne Rate nennt den Grund statt eines Strichs', () => {
   const html = (r) => S.page(r, f, ctxFor([r].concat(peers)));
   assert.ok(html(row).includes('<span class="num">aus Verlust</span>'));                              // erfüllt, weil vom Verlust in den Gewinn gedreht

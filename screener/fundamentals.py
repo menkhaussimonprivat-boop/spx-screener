@@ -91,14 +91,14 @@ def _last(series: list[float]) -> float:
 
 def projections(eps_path: list[float], rev_path: list[float], eps_base: float, ni: list[float], ebit: list[float],
                 ocf: list[float], fcf: list[float], rev: list[float], dps: list[float], shares_now: float,
-                is_fin: bool = False) -> dict[str, Any]:
+                is_fin: bool = False, div_paid: list[float] | None = None) -> dict[str, Any]:
     """Fünf Jahre nach vorn für die Balkengrafiken der Aktienseite.
 
     Von Analysten kommen nur Umsatz und Gewinn je Aktie für zwei Jahre (`n_eps`, `n_rev` nennen, wie viele Werte
     das sind). Alles andere ist eine Hochrechnung daraus:
-    - Gewinn, EBIT und Dividende wachsen wie der geschätzte Gewinn je Aktie, gemessen am letzten Jahreswert auf
-      derselben Basis (dem Vorjahreswert, den die Analysten selbst nennen). Fehlt die Basis oder ist der Sprung
-      unplausibel, bleibt nur der Gewinn: Gewinn je Aktie mal heutige Aktienzahl.
+    - Gewinn, EBIT und Dividende (je Aktie und als gezahlte Summe `div`) wachsen wie der geschätzte Gewinn je Aktie,
+      gemessen am letzten Jahreswert auf derselben Basis (dem Vorjahreswert, den die Analysten selbst nennen). Fehlt
+      die Basis oder ist der Sprung unplausibel, bleibt nur der Gewinn: Gewinn je Aktie mal heutige Aktienzahl.
     - Operativer und Free Cashflow: Umsatzschätzung mal durchschnittliche Marge der letzten drei Jahre.
     """
     k_years = len(eps_path)
@@ -128,8 +128,79 @@ def projections(eps_path: list[float], rev_path: list[float], eps_base: float, n
         "eps": eps_path, "rev": rev_path,
         "n_eps": sum(1 for e in eps_path[:2] if _ok(e)), "n_rev": sum(1 for r in rev_path[:2] if _ok(r)),
         "ni": ni_est, "ebit": [NAN] * k_years if is_fin else scaled(ebit_last), "dps": scaled(dps_last),
+        "div": scaled(_last((div_paid or [])[-1:])),
         "ocf": from_revenue(ocf), "fcf": from_revenue(fcf),
     }
+
+
+def payout_shares(ni: list[float], div_paid: list[float], buybacks: list[float]) -> tuple[float, float]:
+    """Anteile des Gewinns, die in den letzten drei Geschäftsjahren als Dividende und über Rückkäufe ausgeschüttet wurden.
+
+    Eine fehlende Angabe zu Dividenden oder Rückkäufen gilt als null. Die Anteile können zusammen über 1 liegen, wenn
+    das Unternehmen mehr auszahlte, als es verdiente. NaN, wenn sich kein Anteil bilden lässt: kein Jahr mit
+    Gewinnangabe, oder Ausschüttungen, obwohl die drei Jahre zusammen keinen Gewinn brachten."""
+    win = [(g, _nz(d), _nz(b)) for g, d, b in zip(ni[-3:], div_paid[-3:], buybacks[-3:]) if _ok(g)]
+    if not win:
+        return NAN, NAN
+    earned, div, bb = sum(w[0] for w in win), sum(w[1] for w in win), sum(w[2] for w in win)
+    if earned > 0:
+        return div / earned, bb / earned
+    return (0.0, 0.0) if div + bb == 0 else (NAN, NAN)
+
+
+def capital_projections(ni_est: list[float], ebit_est: list[float], div_est: list[float], share_div: float, share_bb: float,
+                        equity0: float, assets0: float, liab_c0: float, goodwill0: float, debt0: float,
+                        tax: float, is_fin: bool = False) -> dict[str, list[float]]:
+    """Kapitalrenditen und Ausschüttungen fünf Jahre nach vorn, für die Balken der Aktienseite.
+
+    Für Bilanzposten gibt es keine Schätzungen. Die Fortschreibung unterstellt deshalb, dass das Unternehmen ausschüttet
+    wie bisher, und lässt den Rest des Gewinns im Unternehmen:
+    - Dividenden: `div_est`, die letzte Dividendensumme mit dem geschätzten Gewinnwachstum fortgeschrieben (wie die
+      Dividende je Aktie). Fehlt sie, der Anteil am Gewinn aus den letzten drei Jahren (`share_div`).
+    - Rückkäufe: ihr Anteil am Gewinn aus den letzten drei Jahren (`share_bb`), denn einzelne Jahre schwanken stark.
+    - Zusammen höchstens der ganze Gewinn: Reicht er nicht, werden zuerst die Rückkäufe gekürzt. Das Eigenkapital
+      schrumpft in der Rechnung also nur durch Verluste.
+    - Eigenkapital und Bilanzsumme wachsen um den einbehaltenen Gewinn. Schulden, kurzfristige Verbindlichkeiten und
+      Goodwill bleiben, wie sie in der letzten Bilanz stehen.
+    - Die Renditen folgen denselben Formeln wie in der Historie, mit dem hochgerechneten Gewinn und EBIT.
+    Rückgabe in Prozent (`roe`, `roa`, `roce`, `roic`) und als Beträge (`div`, `bb`), je ein Wert pro Jahr.
+    """
+    k = len(ni_est)
+    out: dict[str, list[float]] = {key: [NAN] * k for key in ("roe", "roa", "roce", "roic", "div", "bb")}
+    if not (_ok(share_div) and _ok(share_bb)):
+        return out
+    eq, assets = equity0, assets0
+    roe_ok = _ok(equity0) and equity0 > 0
+    for t in range(k):
+        g = ni_est[t]
+        if not _ok(g):
+            break                                                  # ohne Gewinnschätzung kein weiterer Schritt
+        kept = g
+        if g > 0:
+            div = div_est[t] if t < len(div_est) and _ok(div_est[t]) else share_div * g
+            bb = max(0.0, min(share_bb * g, g - div))
+            out["div"][t], out["bb"][t] = div, bb
+            kept = max(0.0, g - div - bb)
+        eq_new = eq + kept if _ok(eq) else NAN
+        assets_new = assets + kept if _ok(assets) else NAN
+        eq_avg = (eq + eq_new) / 2.0 if _ok(eq_new) else NAN
+        # Eigenkapitalrendite nur, solange das Eigenkapital durchgehend positiv ist: Dreht es in der Rechnung gerade
+        # erst ins Plus (oder ins Minus), stünde ein winziger Nenner unter dem Gewinn.
+        roe_ok = roe_ok and _ok(eq_new) and eq_new > 0
+        if roe_ok:
+            out["roe"][t] = g / eq_avg * 100.0
+        if _ok(assets_new) and assets + assets_new > 0:
+            out["roa"][t] = g / ((assets + assets_new) / 2.0) * 100.0
+        e = ebit_est[t] if t < len(ebit_est) else NAN
+        if _ok(e) and not is_fin:
+            if _ok(assets_new) and _ok(liab_c0):
+                employed = assets_new - liab_c0 - _nz(goodwill0)
+                if employed > 0:
+                    out["roce"][t] = e / employed * 100.0
+            if _ok(eq_avg) and eq_avg + _nz(debt0) > 0:
+                out["roic"][t] = e * (1.0 - tax) / (eq_avg + _nz(debt0)) * 100.0
+        eq, assets = eq_new, assets_new
+    return out
 
 
 def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: float,
@@ -511,9 +582,16 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
         "m_ebit": [v * 100.0 if _ok(v) else NAN for v in ratio(ebit, rev)],
         "m_ni": [v * 100.0 if _ok(v) else NAN for v in ratio(ni, rev)],
         "m_fcf": [v * 100.0 if _ok(v) else NAN for v in ratio(fcf, rev)],
-        "est": projections(eps_path, rev_path, _f(yh.get("eps_year_ago")), ni, ebit, ocf, fcf, rev, dps_y, shares_now, is_fin),
+        "est": projections(eps_path, rev_path, _f(yh.get("eps_year_ago")), ni, ebit, ocf, fcf, rev, dps_y, shares_now, is_fin, div_paid),
         "med": {"pe": pe_med, "ev_ebit": ev_ebit_med, "p_ocf": p_ocf_med, "p_fcf": p_fcf_med},
     }
+    est = out["_hist"]["est"]
+    share_div, share_bb = payout_shares(ni, div_paid, buybacks)
+    # Anteil des Gewinns, der in den letzten drei Jahren ausgeschüttet wurde, in Prozent (für den Hinweis an den Grafiken)
+    est["payout"] = min(1.0, share_div + share_bb) * 100.0 if _ok(share_div) else NAN
+    est.update(capital_projections(
+        est["ni"], est["ebit"], est["div"], share_div, share_bb,
+        *((equity[last], assets[last], liab_c[last], goodwill[last], debt[last]) if n else (NAN,) * 5), tax, is_fin))
 
     if n == 0:
         notes.append("keine Bilanzdaten")

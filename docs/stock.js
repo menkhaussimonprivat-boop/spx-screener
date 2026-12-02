@@ -187,9 +187,9 @@
       ['Eigenkapitalrendite', pct(r.roe, 0), '', 'roe'], ['ROCE', pct(r.roce, 0), '', 'roce'], ['ROIC', pct(r.roic, 0), '', 'roic'],
       ['EBIT-Marge', pct(r.m_ebit, 0), '', 'm_ebit'], ['Cashflow-Rendite', pct(r.fcf_yield), '', 'fcf_yield'], ['Renditeerwartung', pct(r.exp_ret), 'Cashflow-Rendite plus Wachstum', 'exp_ret']
     ]) + '<h4>Heute, vor drei Jahren und im Vergleich</h4><div data-tracks="rent"></div>' +
-      '<h4>Kapitalrenditen im Zeitverlauf</h4><div class="cgrid four">' + fig('r_roe', 'Eigenkapitalrendite', '', '', 'roe') + fig('r_roce', 'ROCE', '', '', 'roce') +
+      '<h4>' + lab('Kapitalrenditen im Zeitverlauf', 'ret_fc') + '</h4><div class="cgrid four">' + fig('r_roe', 'Eigenkapitalrendite', '', '', 'roe') + fig('r_roce', 'ROCE', '', '', 'roce') +
       fig('r_roic', 'ROIC', '', '', 'roic') + fig('r_roa', 'Gesamtkapitalrendite', '', '', 'roa') + '</div>' +
-      '<p class="note" data-needs>Grau: jedes Geschäftsjahr. Kräftig: das letzte. Gestrichelt: Median der Vergleichsgruppe heute' + (G.basis ? ' (' + esc(G.basis) + ' ' + esc(G.name) + ')' : '') +
+      '<p class="note" data-needs>Grau: jedes Geschäftsjahr. Kräftig: das letzte. <span data-retnote></span>Gestrichelt: Median der Vergleichsgruppe heute' + (G.basis ? ' (' + esc(G.basis) + ' ' + esc(G.name) + ')' : '') +
       '. Balken mit Kerbe reichen über das Bild hinaus.</p>' +
       '<div class="figwide">' + fig('margins', 'Margen im Zeitverlauf', 'in Prozent vom Umsatz', '', 'm_ebit') + '</div></section>';
 
@@ -374,6 +374,8 @@
 
   function yearsAxis(fy, extra) { return fy.end.map(year).concat(extra || []); }
   function plus(k) { return '+' + (k + 1); }
+  /* Kopfzeile im Tooltip: Schätzjahre heißen dort „Jahr +3“, auf der Achse steht aus Platzgründen nur „+3“. */
+  function yearHead(x) { return function (i) { var v = String(x[i]); return v.charAt(0) === '+' ? 'Jahr ' + v : v; }; }
   /* Stufe je Schätzwert: 1 = Konsens der Analysten (die ersten `analyst` Werte), 2 = Hochrechnung. */
   function levels(values, analyst) { return (values || []).map(function (_, k) { return k < analyst ? 1 : 2; }); }
   function estLegend(lv) {
@@ -404,7 +406,7 @@
     if (isNum(rawMed)) parts.push('Median ' + L.fmt(rawMed));
     setSub(rootEl, 'm_' + key, parts.join(', '));
     C.xy(slot(rootEl, 'm_' + key), {
-      title: 'Bewertungskennzahl im Zeitverlauf', h: 170, band: true, x: x, minPoints: 2, xanchor: n0,
+      title: 'Bewertungskennzahl im Zeitverlauf', h: 170, band: true, x: x, minPoints: 2, xanchor: n0, tipHead: yearHead(x),
       series: [{ name: 'Wert', type: 'bar', quiet: true, y: y.map(function (v, i) { return clip[i] ? cap : v; }), clip: clip, color: S1,
         colors: y.map(function (_, i) { return i < n0 ? CTX2 : null; }), est: y.map(function (_, i) { return i > n0 ? lv[i - n0 - 1] : 0; }) }],
       refs: isNum(med) ? [{ y: med, label: (limited ? 'angesetzt ' : 'Median ') + L.fmt(med), right: 1 }] : [],
@@ -413,25 +415,30 @@
   }
 
   /* Eine Rendite je Geschäftsjahr als Balken, dazu der Median der Vergleichsgruppe als Linie: eigene Vergangenheit und
-     Branche in einem Bild. Ausreißer (Jahre mit kaum Kapital oder hohem Verlust) werden gekappt, sonst verschwindet der Rest. */
-  function returnChart(rootEl, id, fy, key, ctx) {
+     Branche in einem Bild. Dahinter die Hochrechnung (est, Jahr +1 bis +5) als blasse Balken. Ausreißer (Jahre mit kaum
+     Kapital oder hohem Verlust) werden gekappt, sonst verschwindet der Rest. Rückgabe: Zahl der hochgerechneten Jahre. */
+  function returnChart(rootEl, id, fy, key, est, ctx) {
     var L = ctx.L, cmp = ctx.cmp, el = slot(rootEl, id), hist = (fy[key] || []).map(function (v) { return isNum(v) ? v : null; });
-    if (!el) return;
+    if (!el) return 0;
     var j = C.lastIndex(hist), now = j >= 0 ? hist[j] : null, past = j >= 3 ? hist[j - 3] : null, peer = cmp.PM[key];
-    if (C.countValid(hist) < 2) { el.innerHTML = '<p class="note">Nicht berechenbar' + (key === 'roic' || key === 'roce' ? ': für Banken und Versicherer nicht aussagekräftig oder es fehlen Angaben.' : '.') + '</p>'; return; }
+    if (C.countValid(hist) < 2) { el.innerHTML = '<p class="note">Nicht berechenbar' + (key === 'roic' || key === 'roce' ? ': für Banken und Versicherer nicht aussagekräftig oder es fehlen Angaben.' : '.') + '</p>'; return 0; }
+    est = trimEst(est);
+    var all = hist.concat(est), n0 = hist.length;
     var abs = hist.filter(isNum).map(Math.abs).sort(function (a, b) { return a - b; }), mid = abs[Math.floor(abs.length / 2)];
     var cap = Math.max(10, 2.5 * Math.max(Math.abs(now || 0), Math.abs(isNum(peer) ? peer : 0), mid));
-    var clip = hist.map(function (v) { return isNum(v) && Math.abs(v) > cap; });
+    var clip = all.map(function (v) { return isNum(v) && Math.abs(v) > cap; });
     var parts = ['heute ' + L.fmtPct(now, 1)];
     if (isNum(past)) parts.push('vor 3 Jahren ' + L.fmtPct(past, 1));
     setSub(rootEl, id, parts.join(', '));
+    var x = yearsAxis(fy, est.map(function (_, k) { return plus(k); }));
     C.xy(el, {
-      title: 'Rendite je Geschäftsjahr', h: 170, band: true, x: yearsAxis(fy), minPoints: 2, zero: true,
-      series: [{ name: 'Wert', type: 'bar', quiet: true, y: hist.map(function (v, i) { return clip[i] ? (v < 0 ? -cap : cap) : v; }), clip: clip, color: S1,
-        colors: hist.map(function (_, i) { return i === j ? null : CTX2; }) }],
+      title: 'Rendite je Geschäftsjahr', h: 170, band: true, x: x, minPoints: 2, zero: true, xanchor: n0 - 1, tipHead: yearHead(x),
+      series: [{ name: 'Geschäftsjahr', estName: true, tableName: 'Rendite', type: 'bar', quiet: true, y: all.map(function (v, i) { return clip[i] ? (v < 0 ? -cap : cap) : v; }), clip: clip, color: S1,
+        colors: all.map(function (_, i) { return i === j || i >= n0 ? null : CTX2; }), est: all.map(function (_, i) { return i >= n0 ? 2 : 0; }) }],
       refs: isNum(peer) ? [{ y: peer, label: (cmp.G.basis || 'Branche') + ' ' + L.fmtPct(peer, 0), right: 1 }] : [],
-      vfmt: function (v, s, i) { return L.fmtPct(isNum(i) ? hist[i] : v, 1); }
+      vfmt: function (v, s, i) { return L.fmtPct(isNum(i) ? all[i] : v, 1); }
     });
+    return est.length;
   }
 
   /* Jahreswerte als Balken, dahinter die Schätzungen. analyst = wie viele Schätzwerte direkt von Analysten stammen. */
@@ -446,8 +453,8 @@
     if (isNum(g3)) parts.push(L.fmtPct(g3, 1, true) + ' über 3 Jahre');
     setSub(rootEl, id, parts.join(', '));
     C.xy(slot(rootEl, id), {
-      title: 'Jahreswerte', h: 190, band: true, x: x, div: u.div, minPoints: 2, xanchor: n0 - 1, legendExtra: estLegend(lv),
-      series: [{ name: 'Gemeldet', type: 'bar', y: y, color: S1, est: y.map(function (_, i) { return i >= n0 ? lv[i - n0] : 0; }) }],
+      title: 'Jahreswerte', h: 190, band: true, x: x, div: u.div, minPoints: 2, xanchor: n0 - 1, legendExtra: estLegend(lv), tipHead: yearHead(x),
+      series: [{ name: 'Gemeldet', estName: true, tableName: 'Wert', type: 'bar', y: y, color: S1, est: y.map(function (_, i) { return i >= n0 ? lv[i - n0] : 0; }) }],
       vfmt: function (v) { return perShare ? L.fmt(v, 2) + ' ' + ctx.PS : C.de(v / u.div, 1) + ' ' + u.name + ' ' + ctx.BG; }
     });
   }
@@ -582,30 +589,49 @@
     C.xy(slot(rootEl, 'margins'), { title: 'Margen', h: 220, band: true, x: yrs, minPoints: 2, vfmt: pctFmt, zero: true, series: [
       { name: 'EBIT-Marge', type: 'line', y: fy.m_ebit, color: S1, end: true }, { name: 'Nettomarge', type: 'line', y: fy.m_ni, color: S2, end: true },
       { name: 'Free-Cashflow-Marge', type: 'line', y: fy.m_fcf, color: S3, end: true }] });
-    ['roe', 'roce', 'roic', 'roa'].forEach(function (k) { returnChart(rootEl, 'r_' + k, fy, k, ctx); });
+    var fwd = 0;
+    ['roe', 'roce', 'roic', 'roa'].forEach(function (k) { fwd += returnChart(rootEl, 'r_' + k, fy, k, E[k], ctx); });
+    var rn = rootEl.querySelector('[data-retnote]');
+    if (rn) rn.textContent = fwd ? 'Blass: Hochrechnung für Jahr +1 bis +5. Das Kapital wächst um den Gewinn, der nach Dividenden und Rückkäufen im Unternehmen bleibt' +
+      (isNum(E.payout) ? ' (in den letzten drei Jahren gingen ' + (E.payout >= 99.95 ? 'der ganze Gewinn oder mehr' : L.fmtPct(E.payout, 0) + ' des Gewinns') + ' an die Aktionäre)' : '') + '. ' : '';
 
     var ub = C.unit(C.maxAbs([fy.eq, fy.debt, fy.cash])), bfmt = function (v) { return C.de(v / ub.div, 1) + ' ' + ub.name + ' ' + ctx.BG; };
     setSub(rootEl, 'balance', 'in ' + ub.name + ' ' + ctx.BG + ', jeweils zum Ende des Geschäftsjahres');
     C.xy(slot(rootEl, 'balance'), { title: 'Bilanz', h: 220, band: true, x: yrs, div: ub.div, minPoints: 2, vfmt: bfmt, zero: true, series: [
       { name: 'Eigenkapital', type: 'line', y: fy.eq, color: S1, end: true }, { name: 'Finanzschulden', type: 'line', y: fy.debt, color: S2, end: true },
       { name: 'Liquide Mittel', type: 'line', y: fy.cash, color: S3, end: true }] });
-    C.xy(slot(rootEl, 'ndebit'), { title: 'Nettoschulden im Verhältnis zum EBIT', h: 220, band: true, x: yrs, minPoints: 2, vfmt: function (v) { return L.fmt(v) + '-fach'; },
-      refs: [{ y: 4, label: 'Grenze im Qualitätsscore: 4', right: 1 }], series: [{ name: 'Nettoschulden / EBIT', type: 'bar', y: fy.nd_ebit, color: S1 }],
+    /* Nach vorn: die Nettoschulden der letzten Bilanz, gemessen am hochgerechneten EBIT. Dieselbe Quelle wie die Balken davor;
+       die Nettoschulden von heute in der Kachel stammen von Yahoo und sind anders abgegrenzt. */
+    var jn = fy.end.length - 1, ndLast = isNum(fy.debt[jn]) || isNum(fy.cash[jn]) ? (fy.debt[jn] || 0) - (fy.cash[jn] || 0) : null;
+    var ndF = trimEst((E.ebit || []).map(function (v) { return isNum(ndLast) && isNum(v) && v > 0 ? ndLast / v : null; }));
+    var ndY = fy.nd_ebit.concat(ndF), ndN = fy.nd_ebit.length;
+    var ndX = yearsAxis(fy, ndF.map(function (_, k) { return plus(k); }));
+    C.xy(slot(rootEl, 'ndebit'), { title: 'Nettoschulden im Verhältnis zum EBIT', h: 220, band: true, x: ndX, minPoints: 2, xanchor: ndN - 1, tipHead: yearHead(ndX),
+      vfmt: function (v) { return L.fmt(v) + '-fach'; }, legendExtra: estLegend(levels(ndF, 0)),
+      refs: [{ y: 4, label: 'Grenze im Qualitätsscore: 4', right: 1 }],
+      series: [{ name: 'Je Geschäftsjahr', estName: true, tableName: 'Nettoschulden / EBIT', type: 'bar', y: ndY, color: S1, est: ndY.map(function (_, i) { return i >= ndN ? 2 : 0; }) }],
       empty: 'Nicht berechenbar: kein positives EBIT oder keine Angaben zu Schulden.' });
 
     var paid = C.countValid(fy.dps.filter(function (v) { return v > 0; }));
     if (paid) {
-      var de = trimEst(E.dps), dlv = levels(de, 0), dy = fy.dps.concat(de), dn = fy.dps.length;
-      C.xy(slot(rootEl, 'dps'), { title: 'Dividende je Aktie', h: 190, band: true, x: yearsAxis(fy, de.map(function (_, k) { return plus(k); })), minPoints: 1, xanchor: dn - 1,
+      var de = trimEst(E.dps), dlv = levels(de, 0), dy = fy.dps.concat(de), dn = fy.dps.length, dX = yearsAxis(fy, de.map(function (_, k) { return plus(k); }));
+      C.xy(slot(rootEl, 'dps'), { title: 'Dividende je Aktie', h: 190, band: true, x: dX, minPoints: 1, xanchor: dn - 1, tipHead: yearHead(dX),
         legendExtra: estLegend(dlv), vfmt: function (v) { return L.fmt(v, 2) + ' ' + ctx.PS; },
-        series: [{ name: 'Gezahlt', type: 'bar', y: dy, color: S1, est: dy.map(function (_, i) { return i >= dn ? dlv[i - dn] : 0; }) }] });
+        series: [{ name: 'Gezahlt', estName: true, tableName: 'Dividende je Aktie', type: 'bar', y: dy, color: S1, est: dy.map(function (_, i) { return i >= dn ? dlv[i - dn] : 0; }) }] });
     } else slot(rootEl, 'dps').innerHTML = '<p class="note">Keine Dividende in den letzten Jahren.</p>';
-    var up = C.unit(C.maxAbs([fy.div, fy.bb, fy.fcf]));
+    /* Nach vorn: die Dividendensumme wie die Dividende je Aktie, Rückkäufe mit ihrem Anteil am Gewinn der letzten drei Jahre,
+       der Free Cashflow wie unter Wachstum (alles aus screener/fundamentals.py) */
+    var dF = trimEst(E.div), bF = trimEst(E.bb), pn = Math.max(dF.length, bF.length), fF = trimEst(E.fcf).slice(0, pn), yn = fy.end.length;
+    function ahead(hist, est) { var a = hist.slice(); for (var k = 0; k < pn; k++) a.push(isNum(est[k]) ? est[k] : null); return a; }
+    function pale(a) { return a.map(function (_, i) { return i >= yn ? 2 : 0; }); }
+    var payX = yrs.slice(); for (var pk = 0; pk < pn; pk++) payX.push(plus(pk));
+    var up = C.unit(C.maxAbs([fy.div, fy.bb, fy.fcf, dF, bF, fF]));
     setSub(rootEl, 'payout', 'in ' + up.name + ' ' + ctx.BG + '. Liegt die Linie über den Balken, ist die Ausschüttung aus dem Cashflow gedeckt.');
-    C.xy(slot(rootEl, 'payout'), { title: 'Ausschüttungen und Free Cashflow', h: 210, band: true, x: yrs, div: up.div, minPoints: 2,
+    C.xy(slot(rootEl, 'payout'), { title: 'Ausschüttungen und Free Cashflow', h: 210, band: true, x: payX, div: up.div, minPoints: 2, xanchor: yn - 1, legendExtra: pn ? estLegend([2]) : [], tipHead: yearHead(payX),
       vfmt: function (v) { return C.de(v / up.div, 1) + ' ' + up.name + ' ' + ctx.BG; }, series: [
-        { name: 'Dividenden', type: 'bar', stack: 'a', y: fy.div, color: S1 }, { name: 'Aktienrückkäufe', type: 'bar', stack: 'a', y: fy.bb, color: S2 },
-        { name: 'Free Cashflow', type: 'line', y: fy.fcf, color: S3 }] });
+        { name: 'Dividenden', type: 'bar', stack: 'a', y: ahead(fy.div, dF), color: S1, est: pale(ahead(fy.div, dF)) },
+        { name: 'Aktienrückkäufe', type: 'bar', stack: 'a', y: ahead(fy.bb, bF), color: S2, est: pale(ahead(fy.bb, bF)) },
+        { name: 'Free Cashflow', type: 'line', y: ahead(fy.fcf, fF), color: S3, estFrom: yn, estWord: ' (Hochrechnung)' }] });
     var us = C.unit(C.maxAbs([fy.sh])), sh0 = fy.sh[fy.sh.length - 6], sh1 = fy.sh[fy.sh.length - 1];
     setSub(rootEl, 'shares', 'in ' + us.name + ' Stück' + (isNum(sh0) && isNum(sh1) && sh0 > 0 ? ', ' + L.fmtPct((sh1 / sh0 - 1) * 100, 1, true) + ' in 5 Jahren' : ''));
     C.xy(slot(rootEl, 'shares'), { title: 'Aktien im Umlauf', h: 190, band: true, x: yrs, div: us.div, minPoints: 2, zero: true,

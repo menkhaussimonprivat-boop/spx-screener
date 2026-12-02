@@ -123,19 +123,81 @@ def test_returns_on_capital_and_projections_from_real_filings():
     m_fcf = np.mean([h["fcf"][i] / h["rev"][i] for i in (i25 - 2, i25 - 1, i25)])
     assert est["fcf"] == pytest.approx([r * m_fcf for r in est["rev"]])                                    # Cashflow: Umsatzschätzung mal mittlere Marge aus drei Jahren
 
+    # Kapitalrenditen und Ausschüttungen nach vorn: Die Dividendensumme wächst wie die Dividende je Aktie, Rückkäufe behalten
+    # ihren Anteil am Gewinn aus drei Jahren. Apple zahlte mehr aus, als es verdiente: zusammen höchstens der ganze Gewinn.
+    sd, sb = fundamentals.payout_shares(h["ni"], h["div"], h["bb"])
+    assert sd == pytest.approx(sum(h["div"][-3:]) / sum(h["ni"][-3:])) and sd + sb > 1.0 and est["payout"] == 100.0
+    assert est["div"] == pytest.approx([h["div"][i25] * g for g in grow])
+    assert est["bb"] == pytest.approx([n - d for n, d in zip(est["ni"], est["div"])])                      # Rückkäufe auf den Rest des Gewinns gekürzt
+    eq, debt = h["eq"][i25], h["debt"][i25]
+    assert est["roe"] == pytest.approx([n / eq * 100 for n in est["ni"]])                                  # nichts bleibt im Unternehmen: Eigenkapital unverändert
+    assert est["roic"] == pytest.approx([e * 0.75 / (eq + debt) * 100 for e in est["ebit"]])
+    assert est["roa"] == pytest.approx([n / h["assets"][i25] * 100 for n in est["ni"]])
+    assert est["roce"][0] / h["roce"][i25] == pytest.approx(grow[0])                                       # eingesetztes Kapital unverändert: ROCE wächst wie das EBIT
+
     bank = fundamentals.analyse(rec, yh, _aapl_frame(), 200.0, "Financials", DEFAULTS)                     # Banken: kein EBIT, kein ROIC, keine Cashflow-Hochrechnung
-    assert bank["roic"] is None and not any(np.isfinite(v) for v in bank["_hist"]["est"]["ebit"] + bank["_hist"]["est"]["fcf"])
-    assert all(np.isfinite(v) for v in bank["_hist"]["est"]["ni"])
+    b_est = bank["_hist"]["est"]
+    assert bank["roic"] is None and not any(np.isfinite(v) for v in b_est["ebit"] + b_est["fcf"] + b_est["roic"] + b_est["roce"])
+    assert all(np.isfinite(v) for v in b_est["ni"] + b_est["roe"] + b_est["roa"])
+
+
+def test_payout_shares_look_at_three_years():
+    nan = float("nan")
+    # nur die letzten drei Jahre zählen; eine fehlende Angabe gilt als null
+    d, b = fundamentals.payout_shares([50.0, 100.0, 100.0, 100.0], [99.0, 30.0, 30.0, 30.0], [99.0, 20.0, 10.0, nan])
+    assert d == pytest.approx(0.30) and b == pytest.approx(0.10)
+    d, b = fundamentals.payout_shares([100.0, 100.0], [60.0, 60.0], [90.0, 90.0])                   # mehr ausgeschüttet als verdient: Anteile über 1 bleiben stehen
+    assert d == pytest.approx(0.6) and b == pytest.approx(0.9)
+    assert fundamentals.payout_shares([-10.0, -5.0], [nan, nan], [nan, nan]) == (0.0, 0.0)          # Verlust ohne Ausschüttung: alles bleibt im Unternehmen
+    assert all(np.isnan(v) for v in fundamentals.payout_shares([-10.0, 5.0], [3.0, 3.0], [nan, nan]))    # Dividende, obwohl die Jahre zusammen Verlust brachten
+    assert all(np.isnan(v) for v in fundamentals.payout_shares([nan], [1.0], [1.0]))
+    assert all(np.isnan(v) for v in fundamentals.payout_shares([], [], []))
+
+
+def test_capital_projections_roll_equity_forward_with_the_retained_profit():
+    nan = float("nan")
+    bal = dict(equity0=400.0, assets0=1000.0, liab_c0=200.0, goodwill0=100.0, debt0=300.0, tax=0.25)
+    # Gewinn 100 und 120, EBIT 150 und 180. Dividende 30 und 36, Rückkäufe 20 % vom Gewinn: Die Hälfte bleibt im Unternehmen.
+    p = fundamentals.capital_projections([100.0, 120.0, nan, 999.0, nan], [150.0, 180.0, nan, nan, nan], [30.0, 36.0, nan, nan, nan], 0.3, 0.2, **bal)
+    assert p["div"][:2] == [30.0, 36.0] and p["bb"][:2] == pytest.approx([20.0, 24.0])
+    assert p["roe"][0] == pytest.approx(100 / 425 * 100) and p["roa"][0] == pytest.approx(100 / 1025 * 100)        # Eigenkapital 400 → 450, Bilanzsumme 1000 → 1050
+    assert p["roce"][0] == pytest.approx(150 / (1050 - 200 - 100) * 100)
+    assert p["roic"][0] == pytest.approx(150 * 0.75 / (425 + 300) * 100)
+    assert p["roe"][1] == pytest.approx(120 / 480 * 100) and p["roic"][1] == pytest.approx(180 * 0.75 / (480 + 300) * 100)     # 450 → 510
+    assert all(np.isnan(p[k][t]) for k in p for t in (2, 3, 4))                                   # nach einer Lücke in der Gewinnschätzung ist Schluss
+
+    # ohne fortgeschriebene Dividendensumme gilt der Anteil am Gewinn aus drei Jahren
+    q = fundamentals.capital_projections([100.0], [150.0], [nan], 0.3, 0.2, **bal)
+    assert q["div"] == pytest.approx([30.0]) and q["roe"] == pytest.approx(p["roe"][:1])
+    # mehr Ausschüttung als Gewinn: zuerst die Rückkäufe kürzen, das Eigenkapital bleibt stehen
+    over = fundamentals.capital_projections([100.0, 100.0], [150.0, 150.0], [70.0, 130.0], 0.7, 0.6, **bal)
+    assert over["div"] == [70.0, 130.0] and over["bb"] == pytest.approx([30.0, 0.0])
+    assert over["roe"] == pytest.approx([25.0, 25.0]) and over["roce"] == pytest.approx([150 / 700 * 100] * 2)
+    # Verlust: geht voll vom Eigenkapital ab, keine Ausschüttung in der Rechnung
+    loss = fundamentals.capital_projections([-100.0, 50.0], [nan, nan], [nan, nan], 0.5, 0.0, 300.0, 900.0, nan, nan, nan, 0.25)
+    assert loss["roe"][0] == pytest.approx(-100 / 250 * 100) and np.isnan(loss["div"][0]) and np.isnan(loss["roce"][0])
+    assert loss["roe"][1] == pytest.approx(50 / ((200 + 225) / 2) * 100) and loss["div"][1] == pytest.approx(25.0)
+    # negatives Eigenkapital: keine Eigenkapitalrendite, auch wenn es in der Rechnung ins Plus dreht. ROIC bleibt, solange das Kapital positiv ist.
+    neg = fundamentals.capital_projections([100.0] * 3, [150.0] * 3, [nan] * 3, 0.0, 0.0, -150.0, 1000.0, 200.0, nan, 500.0, 0.25)
+    assert all(np.isnan(v) for v in neg["roe"]) and neg["roic"][0] == pytest.approx(150 * 0.75 / (-100 + 500) * 100)
+    # Banken: weder ROCE noch ROIC
+    fin = fundamentals.capital_projections([100.0], [150.0], [nan], 0.5, 0.0, is_fin=True, **bal)
+    assert np.isnan(fin["roce"][0]) and np.isnan(fin["roic"][0]) and fin["roe"][0] == pytest.approx(100 / 425 * 100)
+    # ohne Ausschüttungsanteil keine Fortschreibung
+    none = fundamentals.capital_projections([100.0], [150.0], [nan], nan, nan, **bal)
+    assert not any(np.isfinite(v) for a in none.values() for v in a)
 
 
 def test_projections_without_a_matching_base_fall_back_to_eps_times_shares():
     nan = float("nan")
     args = dict(ni=[90.0, 100.0], ebit=[120.0, 130.0], ocf=[110.0, nan], fcf=[80.0, 90.0], rev=[900.0, 1000.0], dps=[1.0, 1.1], shares_now=50.0)
     far = fundamentals.projections([40.0, 44.0, nan, nan, nan], [1100.0, nan, nan, nan, nan], 2.0, **args)    # Schätzung beim 20-Fachen der Basis: passt nicht
-    assert far["ni"][:2] == [2000.0, 2200.0] and not any(np.isfinite(v) for v in far["ebit"] + far["dps"])
+    assert far["ni"][:2] == [2000.0, 2200.0] and not any(np.isfinite(v) for v in far["ebit"] + far["dps"] + far["div"])
     assert far["n_eps"] == 2 and far["n_rev"] == 1 and far["fcf"][0] == pytest.approx(1100.0 * (80 / 900 + 90 / 1000) / 2) and np.isnan(far["fcf"][1])
     own = fundamentals.projections([2.2, 2.4, nan, nan, nan], [nan] * 5, nan, **args)                         # ohne Vorjahreswert der Analysten: eigener Gewinn je Aktie
     assert own["ni"][:2] == pytest.approx([110.0, 120.0]) and own["ebit"][0] == pytest.approx(143.0)
+    paid = fundamentals.projections([2.2, 2.4, nan, nan, nan], [nan] * 5, nan, div_paid=[40.0, 50.0], **args)     # Dividendensumme wächst wie die Dividende je Aktie
+    assert paid["div"][:2] == pytest.approx([55.0, 60.0]) and paid["dps"][:2] == pytest.approx([1.21, 1.32])
     none = fundamentals.projections([nan] * 5, [nan] * 5, nan, **args)
     assert not any(np.isfinite(v) for k in ("ni", "ebit", "ocf", "fcf", "dps") for v in none[k]) and none["n_eps"] == 0
 

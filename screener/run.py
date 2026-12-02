@@ -333,7 +333,7 @@ def add_ranks(rows: list[dict]) -> None:
 
 MONEY_ROW = ("mcap", "net_debt")                                                  # Beträge in der Zeile
 MONEY_HIST = ("rev", "ebit", "ni", "ocf", "fcf", "eq", "debt", "cash", "assets", "div", "bb")   # Beträge in den Jahresreihen
-MONEY_EST = ("rev", "ni", "ebit", "ocf", "fcf")                                   # Beträge in den Hochrechnungen
+MONEY_EST = ("rev", "ni", "ebit", "ocf", "fcf", "div", "bb")                      # Beträge in den Hochrechnungen
 
 
 def _col(r: Any, name: str, default: Any = None) -> Any:

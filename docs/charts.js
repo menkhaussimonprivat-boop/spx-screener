@@ -168,7 +168,7 @@
     return k;
   }
   /* Schätzungen in Balken: 1 = Konsens der Analysten, 2 = eigene Hochrechnung. Je weiter weg von gemeldeten Zahlen, desto blasser. */
-  var EST_OPACITY = { 1: 0.5, 2: 0.26 }, EST_WORD = { 1: ' (Schätzung)', 2: ' (Hochrechnung)' };
+  var EST_OPACITY = { 1: 0.5, 2: 0.26 }, EST_WORD = { 1: ' (Schätzung)', 2: ' (Hochrechnung)' }, EST_NAME = { 1: 'Schätzung der Analysten', 2: 'Hochrechnung' };
   function estLevel(s, i) { var e = s.est && s.est[i]; return e === 2 ? 2 : e ? 1 : 0; }
 
   function onResize() {
@@ -387,7 +387,10 @@
         var v = yAt(s, i);
         if (!isNum(v)) return;
         if (s.type !== 'bar') dots += '<circle class="dot" cx="' + cx.toFixed(1) + '" cy="' + G.Y(v).toFixed(1) + '" r="4" fill="' + s.color + '"/>';
-        rows.push({ s: s, text: vfmt(v, s, i) + (estLevel(s, i) ? EST_WORD[estLevel(s, i)] : isNum(s.estFrom) && !s.x && i >= s.estFrom ? ' (Schätzung)' : '') });
+        /* Schätzwerte: Heißt die Reihe nach dem gemeldeten Stand (estName), tritt die Art der Schätzung an die Stelle des Namens. */
+        var lv = estLevel(s, i), swap = lv && s.estName;
+        rows.push({ s: swap ? { type: 'bar', color: s.colors && s.colors[i] ? s.colors[i] : s.color, opacity: EST_OPACITY[lv] } : s, name: swap ? EST_NAME[lv] : s.name,
+          text: vfmt(v, s, i) + (lv ? (swap ? '' : EST_WORD[lv]) : isNum(s.estFrom) && !s.x && i >= s.estFrom ? (s.estWord || ' (Schätzung)') : '') });
       });
       h.querySelector('.hdots').innerHTML = dots;
       tip.textContent = '';
@@ -396,7 +399,7 @@
         var line = node('div', 'tr');
         line.appendChild(key(r.s));
         line.appendChild(node('strong', '', r.text));
-        line.appendChild(node('span', '', r.s.name));
+        line.appendChild(node('span', '', r.name));
         tip.appendChild(line);
       });
       (cfg.tipExtra ? cfg.tipExtra(i) : []).forEach(function (t) { tip.appendChild(node('div', 'tx', t)); });
@@ -441,12 +444,12 @@
       if (!det.open || det.querySelector('table')) return;
       var wrap = node('div', 'scroll'), tb = node('table'), hr = node('tr'), cols = S.concat(cfg.tableExtra || []);
       hr.appendChild(node('th', '', cfg.xname || (band ? 'Jahr' : 'Datum')));
-      cols.forEach(function (s) { hr.appendChild(node('th', '', s.name)); });
+      cols.forEach(function (s) { hr.appendChild(node('th', '', s.tableName || s.name)); });
       tb.appendChild(hr);
       for (var i = n - 1; i >= 0; i--) {
         var tr = node('tr'), any = false;
         tr.appendChild(node('td', '', band ? String(cfg.xfmt ? cfg.xfmt(xs[i], i) : xs[i]) : dateLabel(xs[i])));
-        cols.forEach(function (s) { var v = yAt(s, i); if (isNum(v)) any = true; tr.appendChild(node('td', '', isNum(v) ? (s.fmt || vfmt)(v, s, i) + (estLevel(s, i) ? EST_WORD[estLevel(s, i)] : '') : '–')); });
+        cols.forEach(function (s) { var v = yAt(s, i); if (isNum(v)) any = true; tr.appendChild(node('td', '', isNum(v) ? (s.fmt || vfmt)(v, s, i) + (estLevel(s, i) ? EST_WORD[estLevel(s, i)] : isNum(s.estFrom) && !s.x && i >= s.estFrom ? (s.estWord || ' (Schätzung)') : '') : '–')); });
         if (any) tb.appendChild(tr);
       }
       wrap.appendChild(tb);

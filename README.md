@@ -109,9 +109,9 @@ Dasselbe gilt für die Spalten der Tabelle, die Kandidaten und den Backtest. Die
 | Kurs | 10 Jahre Wochenschluss mit den Durchschnitten über 50 und 200 Wochen, Fair Value als gestrichelte Linie, aktuelle Hole-Zone, Signal-Marken am unteren Rand und Bandfarbe als Streifen. Darunter Wochen-RSI und Wochenvolumen (Kapitulation rot). Daneben 12 Monate Tagesschluss mit dem 100-Tage-Durchschnitt. „Kursentwicklung im Vergleich“: Veränderung über einen Monat und ein Jahr sowie der Abstand zum 52-Wochen-Hoch gegen den Median der Branche und aller Aktien. |
 | Bewertung | Kurs gegen die Fair-Value-Methoden, jede mit ihrem Abstand zum Kurs. „Kurs und Gewinn-Fair-Value“: Gewinn je Aktie jedes Geschäftsjahres mal mittleres KGV, gepunktet mit den geschätzten Gewinnen fortgeführt. „Bewertung im Vergleich“: KGV, erwartetes KGV, EV/EBIT und Kurs/Free Cashflow gegen den eigenen Median der letzten Jahre, die Branche und alle Aktien. Erwartetes KGV der größten Aktien der Branche als Balken, daneben die Verteilung des erwarteten KGV in der ganzen Branche (zehn gleich breite Klassen bis zum Zweieinhalbfachen des Medians, darüber eine offene Klasse; die Klasse der Aktie ist hervorgehoben). Vier kleine Diagramme mit KGV, EV/EBIT, Kurs/operativer Cashflow und Kurs/Free Cashflow je Geschäftsjahr, heute und für Jahr +1 bis +5. Kursziele der Analysten mit dem Weg vom heutigen Kurs dorthin. |
 | Wachstum | Wachstum bisher und erwartet gegen Branche und alle Aktien. Umsatz, EBIT, Gewinn, Free Cashflow und Gewinn je Aktie je Geschäftsjahr, jeweils mit fünf Jahren nach vorn (siehe unten). |
-| Rentabilität | Eigenkapitalrendite, ROCE, ROIC, Gesamtkapitalrendite und die Margen: heute, vor drei Jahren, Median der Branche, Median aller Aktien. Dazu jede Rendite je Geschäftsjahr als Balken mit dem Median der Branche als Linie. |
-| Bilanz | Nettoschulden, Verschuldungsgrad und Eigenkapitalquote im selben Vergleich, Eigenkapital, Finanzschulden und liquide Mittel im Zeitverlauf. |
-| Ausschüttung | Dividende je Aktie mit Hochrechnung, Dividenden und Aktienrückkäufe im Vergleich zum Free Cashflow, Zahl der Aktien. |
+| Rentabilität | Eigenkapitalrendite, ROCE, ROIC, Gesamtkapitalrendite und die Margen: heute, vor drei Jahren, Median der Branche, Median aller Aktien. Dazu jede Rendite je Geschäftsjahr als Balken mit dem Median der Branche als Linie und fünf Jahren nach vorn. |
+| Bilanz | Nettoschulden, Verschuldungsgrad und Eigenkapitalquote im selben Vergleich, Eigenkapital, Finanzschulden und liquide Mittel im Zeitverlauf, Nettoschulden im Verhältnis zum EBIT je Geschäftsjahr und nach vorn. |
+| Ausschüttung | Dividende je Aktie mit Hochrechnung, Dividenden und Aktienrückkäufe im Vergleich zum Free Cashflow (alle drei mit fünf Jahren nach vorn), Zahl der Aktien. |
 | Vergleich | Die größten Aktien der Vergleichsgruppe als Karten mit kleinem Spinnennetz und sechs Kennzahlen. Antippen öffnet die Aktie. |
 | Qualität, VH-System | die zehn Kriterien mit ihren Werten, der Stand des VH-Systems auf Wochen- und Tagesbasis. |
 
@@ -133,9 +133,17 @@ Aktie für zwei Jahre (blass). Alles Weitere ist eine Hochrechnung des Screeners
 | Gewinn, EBIT, Dividende je Aktie | letzter Jahreswert mal dem Wachstum, das die Analysten beim Gewinn je Aktie erwarten |
 | Operativer und Free Cashflow | Umsatzschätzung mal durchschnittliche Marge der letzten drei Jahre |
 | EV/EBIT, Kurs/Cashflow nach vorn | heutiger Börsenwert (plus Nettoschulden) geteilt durch die hochgerechneten Werte |
+| Dividendensumme | letzte gezahlte Summe mal dem erwarteten Wachstum des Gewinns je Aktie, wie die Dividende je Aktie |
+| Aktienrückkäufe | hochgerechneter Gewinn mal dem Anteil, den Rückkäufe in den letzten drei Jahren am Gewinn hatten. Dividenden und Rückkäufe zusammen höchstens der ganze Gewinn, gekürzt werden zuerst die Rückkäufe |
+| Eigenkapitalrendite, ROCE, ROIC, Gesamtkapitalrendite | hochgerechneter Gewinn (oder EBIT) geteilt durch das fortgeschriebene Kapital: Eigenkapital und Bilanzsumme wachsen um den Gewinn, der nach Dividenden und Rückkäufen im Unternehmen bleibt. Schulden, kurzfristige Verbindlichkeiten und Firmenwert bleiben wie in der letzten Bilanz |
+| Nettoschulden / EBIT | Nettoschulden der letzten Bilanz geteilt durch das hochgerechnete EBIT |
 
-Die Hochrechnungen unterstellen gleichbleibende Margen, Aktienzahl und Ausschüttungsquote. Sie zeigen, was die
-Schätzungen der Analysten rechnerisch bedeuten würden, und sind keine eigene Prognose.
+Die Hochrechnungen unterstellen gleichbleibende Margen, Aktienzahl und Ausschüttungspolitik. Sie zeigen, was die
+Schätzungen der Analysten rechnerisch bedeuten würden, und sind keine eigene Prognose. Für Bilanzposten gibt es
+keine Schätzungen von Analysten: Die Renditen nach vorn hängen deshalb an der Annahme, dass das Unternehmen
+ausschüttet wie in den letzten drei Jahren. Ist das Eigenkapital in der letzten Bilanz negativ, entfällt die
+Eigenkapitalrendite auch nach vorn. Für Banken und Versicherer gibt es nach vorn nur Eigenkapital- und
+Gesamtkapitalrendite, weil das EBIT dort nichts aussagt.
 
 **ROIC**: EBIT nach pauschal 25 % Steuern, geteilt durch Eigenkapital plus Finanzschulden (Mittel aus Jahresende und
 Vorjahr). Der Steuersatz steht in `config.yaml` unter `fundamentals.tax_rate`. Für Banken und Versicherer wird kein
