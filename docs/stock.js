@@ -420,21 +420,23 @@
   function returnChart(rootEl, id, fy, key, est, ctx) {
     var L = ctx.L, cmp = ctx.cmp, el = slot(rootEl, id), hist = (fy[key] || []).map(function (v) { return isNum(v) ? v : null; });
     if (!el) return 0;
-    var j = C.lastIndex(hist), now = j >= 0 ? hist[j] : null, past = j >= 3 ? hist[j - 3] : null, peer = cmp.PM[key];
+    /* „heute“ ist nur das letzte Geschäftsjahr. Fehlt dort der Wert (etwa bei negativem Eigenkapital), gilt kein älterer als aktuell. */
+    var last = hist.length - 1, j = C.lastIndex(hist), now = j === last && j >= 0 ? hist[j] : null, past = isNum(now) && last >= 3 ? hist[last - 3] : null, peer = cmp.PM[key];
     if (C.countValid(hist) < 2) { el.innerHTML = '<p class="note">Nicht berechenbar' + (key === 'roic' || key === 'roce' ? ': für Banken und Versicherer nicht aussagekräftig oder es fehlen Angaben.' : '.') + '</p>'; return 0; }
     est = trimEst(est);
     var all = hist.concat(est), n0 = hist.length;
     var abs = hist.filter(isNum).map(Math.abs).sort(function (a, b) { return a - b; }), mid = abs[Math.floor(abs.length / 2)];
     var cap = Math.max(10, 2.5 * Math.max(Math.abs(now || 0), Math.abs(isNum(peer) ? peer : 0), mid));
     var clip = all.map(function (v) { return isNum(v) && Math.abs(v) > cap; });
-    var parts = ['heute ' + L.fmtPct(now, 1)];
+    var parts = isNum(now) ? ['heute ' + L.fmtPct(now, 1)] : ['im letzten Geschäftsjahr nicht berechenbar'];
     if (isNum(past)) parts.push('vor 3 Jahren ' + L.fmtPct(past, 1));
+    if (!isNum(now) && j >= 0) parts.push('zuletzt ' + year(fy.end[j]) + ': ' + L.fmtPct(hist[j], 1));
     setSub(rootEl, id, parts.join(', '));
     var x = yearsAxis(fy, est.map(function (_, k) { return plus(k); }));
     C.xy(el, {
       title: 'Rendite je Geschäftsjahr', h: 170, band: true, x: x, minPoints: 2, zero: true, xanchor: n0 - 1, tipHead: yearHead(x),
       series: [{ name: 'Geschäftsjahr', estName: true, tableName: 'Rendite', type: 'bar', quiet: true, y: all.map(function (v, i) { return clip[i] ? (v < 0 ? -cap : cap) : v; }), clip: clip, color: S1,
-        colors: all.map(function (_, i) { return i === j || i >= n0 ? null : CTX2; }), est: all.map(function (_, i) { return i >= n0 ? 2 : 0; }) }],
+        colors: all.map(function (_, i) { return (i === last && isNum(now)) || i >= n0 ? null : CTX2; }), est: all.map(function (_, i) { return i >= n0 ? 2 : 0; }) }],
       refs: isNum(peer) ? [{ y: peer, label: (cmp.G.basis || 'Branche') + ' ' + L.fmtPct(peer, 0), right: 1 }] : [],
       vfmt: function (v, s, i) { return L.fmtPct(isNum(i) ? all[i] : v, 1); }
     });
@@ -514,12 +516,10 @@
   /* Vergleichszeilen, die den Wert von vor drei Jahren aus den Jahresreihen brauchen. */
   function mountTracks(rootEl, r, fy, ctx) {
     var L = ctx.L, cmp = ctx.cmp, has = fy && fy.end && fy.end.length;
-    function past(key) {
-      if (!has || !fy[key]) return null;
-      var j = C.lastIndex(fy[key]);
-      return j >= 3 && isNum(fy[key][j - 3]) ? fy[key][j - 3] : null;
-    }
-    function now(key) { if (isNum(r[key])) return r[key]; var a = has && fy[key], j = a ? C.lastIndex(a) : -1; return j >= 0 ? a[j] : null; }
+    /* Gezählt wird vom letzten Geschäftsjahr aus, auch wenn dort ein Wert fehlt: Ein älterer Wert gilt nie als „heute“. */
+    function at(key, back) { if (!has || !fy[key]) return null; var i = fy.end.length - 1 - back; return i >= 0 && isNum(fy[key][i]) ? fy[key][i] : null; }
+    function past(key) { return at(key, 3); }
+    function now(key) { return isNum(r[key]) ? r[key] : at(key, 0); }
     function p0(v) { return L.fmtPct(v, 1); }
     var word = 'vor 3 J.', lab = trackLabels(cmp, 'Vor drei Jahren'), el = rootEl.querySelector('[data-tracks="rent"]');
     if (el) {
@@ -536,7 +536,7 @@
     var eb = rootEl.querySelector('[data-tracks="bilanz"]');
     if (eb) {
       var eqPast = null;
-      if (has && fy.eq && fy.assets) { var j = C.lastIndex(fy.assets); if (j >= 3 && isNum(fy.eq[j - 3]) && fy.assets[j - 3] > 0) eqPast = fy.eq[j - 3] / fy.assets[j - 3] * 100; }
+      if (has && fy.eq && fy.assets) { var j = fy.end.length - 1; if (j >= 3 && isNum(fy.eq[j - 3]) && fy.assets[j - 3] > 0) eqPast = fy.eq[j - 3] / fy.assets[j - 3] * 100; }
       eb.innerHTML = C.tracks([
         trow('Nettoschulden / EBIT', 'nd_ebit', r.nd_ebit, past('nd_ebit'), cmp, function (v) { return (Math.abs(v) < 0.05 ? '0,0' : L.fmt(v)) + '-fach'; }, word),
         trow('Verschuldungsgrad', 'debt_eq', isNum(r.debt_eq) ? r.debt_eq : now('de'), past('de'), cmp, function (v) { return L.fmtPct(v, 0); }, word, { med: 'debt_eq' }),
