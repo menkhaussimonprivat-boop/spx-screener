@@ -72,8 +72,8 @@ test('Zustand in der Adresszeile: hin und zurück', () => {
 test('Zahlenformat und Altersangaben', () => {
   assert.equal(L.fmt(1234.56, 1), '1.234,6'.replace('.', L.fmt(1000, 0).charAt(1)));   // Tausendertrenner je nach Umgebung
   assert.equal(L.fmt(null), '–');
-  assert.equal(L.fmtPct(12.34, 1, true), '+12,3 %');
-  assert.equal(L.fmtPct(-3, 0, true).replace('−', '-'), '-3 %');
+  assert.equal(L.fmtPct(12.34, 1, true), '+12,3\u00a0%');             // geschütztes Leerzeichen vor dem Prozentzeichen
+  assert.equal(L.fmtPct(-3, 0, true).replace('−', '-'), '-3\u00a0%');
   assert.equal(L.fmtPrice(12.5), '12,50');
   assert.match(L.fmtBig(3.2e12), /3,20 Bio\./);
   assert.equal(L.ageText(0, false), 'am letzten Handelstag');

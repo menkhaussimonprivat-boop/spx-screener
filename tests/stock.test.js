@@ -55,6 +55,16 @@ test('Vergleich mit der Branche: Mediane neben den eigenen Werten, Karten der gr
   assert.ok(html.includes('class="pcard self"') && html.includes('Peer &lt;0&gt;') && (html.match(/class="rmini"/g) || []).length === 9);
   assert.ok(html.includes('data-chart="radar"') && html.includes('data-tracks="rent"') && html.includes('data-chart="r_roic"') && html.includes('data-chart="r_roce"'));
   assert.ok(html.includes('data-chart="tgtline"') && html.includes('data-chart="g_fcf"') && html.includes('data-chart="peerpe"'));
+  assert.ok(html.includes('data-chart="pedist"') && html.includes('Kursentwicklung im Vergleich'));
+  assert.ok(/1 Jahr.*?-43,0\u00a0%.*?Branche -43,0\u00a0%/s.test(html.replace(/−/g, '-')));          // Kurs über ein Jahr gegen die Branche
+});
+
+test('Qualität: EBIT-Wachstum ohne Rate nennt den Grund statt eines Strichs', () => {
+  const html = (r) => S.page(r, f, ctxFor([r].concat(peers)));
+  assert.ok(html(row).includes('<span class="num">aus Verlust</span>'));                              // erfüllt, weil vom Verlust in den Gewinn gedreht
+  assert.ok(html(Object.assign({}, row, { q3: 0 })).includes('<span class="num">Verlust</span>'));     // verfehlt, weil zuletzt Verlust
+  assert.ok(!html(Object.assign({}, row, { q3: null })).includes('aus Verlust'));                     // nicht berechenbar: Strich bleibt
+  assert.ok(html(Object.assign({}, row, { ebit_cagr: 12.3 })).includes('<span class="num">12,3\u00a0%</span>'));
 });
 
 test('ohne Vergleichsgruppe und ohne Bilanzdaten bleibt die Seite lesbar', () => {
@@ -75,4 +85,15 @@ test('Banken: Eigenkapitalrendite statt ROCE auf den Karten der Vergleichsgruppe
   const card = html.slice(html.indexOf('class="pcard self"'), html.indexOf('</div>', html.indexOf('class="pcard self"')));
   assert.ok(card.includes('Eigenkapitalrendite') && !card.includes('ROIC'));
   assert.ok(/Rentabilität.*?Eigenkapitalrendite 12/s.test(html));    // auch die Rangliste nennt die passende Rendite
+});
+
+test('Klassen für die Verteilung: zehn gleich breite bis zum Zweieinhalbfachen des Medians, darüber eine offene', () => {
+  const b = S.bins([3, 8, 12, 19.9, 20, 49.9, 50, 400], 20);
+  assert.strictEqual(b.cap, 50);
+  assert.strictEqual(b.width, 5);
+  assert.deepStrictEqual(b.counts, [1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 2]);
+  assert.strictEqual(b.index(23), 4);
+  assert.strictEqual(b.index(50), 10);
+  assert.strictEqual(S.bins([1, 2], 2).cap, 10);                     // nie schmaler als eine Einheit je Klasse
+  assert.strictEqual(S.bins([30], 13).cap, 40);                      // Obergrenze auf Zehner gerundet
 });

@@ -222,7 +222,7 @@
     var v = num(x);
     if (v === null) return '–';
     var s = fmt(v, digits === undefined ? 1 : digits);
-    return (signed && v > 0 ? '+' : '') + s + ' %';
+    return (signed && v > 0 ? '+' : '') + s + '\u00a0%';        // geschütztes Leerzeichen: das Prozentzeichen rutscht nie allein in die nächste Zeile
   }
   function fmtPrice(x) {
     var v = num(x);
