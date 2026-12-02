@@ -18,7 +18,7 @@ from typing import Any, Callable
 # Land der Börse → Endungen bei Yahoo, bevorzugte zuerst. "" = US-Börsen ohne Endung.
 SUFFIX: dict[str, list[str]] = {
     "US": [""], "JP": [".T"], "CN": [".SS", ".SZ"], "HK": [".HK"], "IN": [".NS", ".BO"], "KR": [".KS", ".KQ"],
-    "TW": [".TW", ".TWO"], "AU": [".AX"], "GB": [".L"], "CA": [".TO", ".NE", ".V"], "TR": [".IS"], "FR": [".PA"],
+    "TW": [".TW", ".TWO"], "AU": [".AX"], "GB": [".L", ".IL"], "CA": [".TO", ".NE", ".V"], "TR": [".IS"], "FR": [".PA"],
     "BR": [".SA"], "SA": [".SR"], "DE": [".DE"], "SE": [".ST"], "CH": [".SW"], "IL": [".TA"], "TH": [".BK"],
     "ZA": [".JO"], "SG": [".SI"], "MY": [".KL"], "MX": [".MX"], "ID": [".JK"], "IT": [".MI"], "AE": [".AE", ".AD"],
     "NL": [".AS"], "ES": [".MC"], "CL": [".SN"], "PH": [".PS"], "BE": [".BR"], "DK": [".CO"], "FI": [".HE"],
@@ -26,8 +26,10 @@ SUFFIX: dict[str, list[str]] = {
     "CO": [".CL"], "HU": [".BD"], "IS": [".IC"], "IE": [".IR", ".L"], "PT": [".LS"], "RO": [".RO"], "CZ": [".PR"],
     "EG": [".CA"], "VN": [".VN"], "PK": [".KA"], "LU": [".LU"],
 }
-# Die ersten beiden Zeichen der ISIN nennen das Ausgabeland; hilft, wenn Vanguard kein Börsenland angibt.
+VERSION = 2                                       # Stand der Zuordnungsregeln; offene Fälle älterer Stände werden neu versucht
+DUAL = {"IN"}                                     # Länder, in denen dieselbe Aktie unter gleichem Kürzel an zwei Börsen notiert
 SKIP_KINDS = ("EQ.RIGHT", "EQ.WRT")
+_FOLD = str.maketrans({"ø": "o", "Ø": "O", "æ": "ae", "Æ": "AE", "å": "a", "Å": "A", "ß": "ss", "ł": "l", "Ł": "L", "đ": "d", "ı": "i"})
 _STOP = {"inc", "corp", "corporation", "co", "company", "ltd", "limited", "plc", "sa", "ag", "nv", "se", "spa", "ab", "asa",
          "oyj", "as", "bhd", "tbk", "pt", "pjsc", "pcl", "kk", "holdings", "holding", "group", "the", "of", "and", "de",
          "cv", "sab", "class", "a", "b", "c", "publ", "abp", "sgps", "nyrt", "hf", "kscp", "qpsc", "qsc", "psc", "saog",
@@ -51,7 +53,7 @@ def home_rank(symbol: str, country: str) -> int | None:
 
 
 def _tokens(name: str) -> set[str]:
-    s = unicodedata.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode("ascii").lower()
+    s = unicodedata.normalize("NFKD", str(name or "").translate(_FOLD)).encode("ascii", "ignore").decode("ascii").lower()
     s = s.replace("&", " and ")
     s = re.sub(r"[^a-z0-9]+", " ", s)
     out = set()
@@ -83,6 +85,8 @@ def guesses(vg_ticker: str, country: str) -> list[str]:
     bases = [t.replace("/", "-")]
     if country in ("SE", "DK", "FI", "NO") and re.fullmatch(r"[A-Z]{3,}[ABCR]", t):
         bases.insert(0, t[:-1] + "-" + t[-1])     # INVEB → INVE-B, NOVOB → NOVO-B
+    elif country in ("SE", "DK", "FI", "NO") and re.fullmatch(r"[A-Z]{3,}D", t):
+        bases.append(t[:-1] + "-" + t[-1])        # SAGAD → SAGA-D, aber SAND bleibt zuerst SAND
     if country == "HK" and t.isdigit():
         bases = [t.zfill(4)]
     if country == "CA":
@@ -103,12 +107,12 @@ def guesses(vg_ticker: str, country: str) -> list[str]:
     return out
 
 
-def pick(quotes: list[dict], country: str) -> dict | None:
+def pick(quotes: list[dict], country: str, avoid: frozenset = frozenset()) -> dict | None:
     """Wählt aus den Suchtreffern die Notierung an der Heimatbörse; None, wenn keine dabei ist."""
     best, best_rank = None, None
     for q in quotes or []:
         sym = str(q.get("symbol") or "")
-        if not sym or str(q.get("quoteType") or "EQUITY").upper() != "EQUITY":
+        if not sym or sym in avoid or str(q.get("quoteType") or "EQUITY").upper() != "EQUITY":
             continue
         rank = home_rank(sym, country)
         if rank is None:
@@ -122,30 +126,67 @@ def yahoo_name(q: dict | None) -> str:
     return str((q or {}).get("longname") or (q or {}).get("shortname") or "")
 
 
-def resolve_one(h: dict, search: Callable[[str], list[dict]]) -> dict[str, Any]:
-    """Ordnet einen Bestand zu. `search(text)` liefert die Suchtreffer von Yahoo (Liste von Wörterbüchern)."""
+def search_text(name: str) -> str:
+    """Firmenname ohne Rechtsform, als Suchtext."""
+    words = [w for w in re.sub(r"[^\w&' -]+", " ", str(name or "")).split() if w.lower().strip(".") not in _STOP or len(w) > 4]
+    while words and words[-1].lower().strip(".") in _STOP:
+        words.pop()
+    return " ".join(words[:6])
+
+
+def resolve_one(h: dict, search: Callable[[str], list[dict]], avoid: frozenset = frozenset()) -> dict[str, Any]:
+    """Ordnet einen Bestand zu. `search(text)` liefert die Suchtreffer von Yahoo (Liste von Wörterbüchern).
+
+    `avoid`: Kürzel, die sich schon als unbrauchbar erwiesen haben (Yahoo liefert dafür keine Kurse).
+    """
     country = h.get("country") or ""
     isin = (h.get("isin") or "").strip().upper()
     if not country and len(isin) >= 2 and isin[:2] in SUFFIX:
         country = isin[:2]
     tried: list[str] = []
+
+    def exact(symbol: str) -> dict | None:
+        return next((x for x in search(symbol) if str(x.get("symbol") or "").upper() == symbol), None)
+
+    def done(q: dict, how: str) -> dict[str, Any]:
+        return {"symbol": q["symbol"], "how": how, "yname": yahoo_name(q), "score": round(name_score(h["name"], yahoo_name(q)), 2),
+                "country": country, "v": VERSION}
+
     if isin:
         quotes = search(isin)
-        q = pick(quotes, country)
+        q = pick(quotes, country, avoid)
         if q is not None:
-            return {"symbol": q["symbol"], "how": "isin", "yname": yahoo_name(q), "score": round(name_score(h["name"], yahoo_name(q)), 2),
-                    "country": country}
+            if country in DUAL and home_rank(q["symbol"], country):          # Zweitbörse getroffen: gibt es dasselbe Kürzel an der Hauptbörse?
+                alt = q["symbol"][: -len(suffix_of(q["symbol"]))] + SUFFIX[country][0]
+                hit = None if alt in avoid else exact(alt)
+                if hit is not None and name_score(h["name"], yahoo_name(hit)) >= 0.5:
+                    q = hit
+            return done(q, "isin")
         tried.append("ISIN: " + (", ".join(str(x.get("symbol")) for x in quotes[:6]) or "kein Treffer"))
-    for g in guesses(h.get("vg_ticker", ""), country)[:3]:
-        hit = next((x for x in search(g) if str(x.get("symbol") or "").upper() == g), None)
+    for g in [x for x in guesses(h.get("vg_ticker", ""), country) if x not in avoid][:3]:
+        hit = exact(g)
         if hit is None:
             tried.append(g + ": unbekannt")
             continue
         sc = name_score(h["name"], yahoo_name(hit))
         if sc >= 0.5:
-            return {"symbol": g, "how": "kuerzel", "yname": yahoo_name(hit), "score": round(sc, 2), "country": country}
+            return done(hit, "kuerzel")
         tried.append(f"{g}: anderer Name ({yahoo_name(hit)[:40]})")
-    return {"symbol": None, "how": "offen", "tried": tried[:5], "country": country}
+    text = search_text(h["name"])
+    if text and country in SUFFIX:                   # letzter Weg: Suche nach dem Firmennamen, nur Heimatbörse, Name muss klar passen
+        best, best_key = None, None
+        for q in search(text):
+            sym = str(q.get("symbol") or "")
+            rank = home_rank(sym, country)
+            if not sym or sym in avoid or rank is None or str(q.get("quoteType") or "EQUITY").upper() != "EQUITY":
+                continue
+            key = (-name_score(h["name"], yahoo_name(q)), rank)
+            if best is None or key < best_key:
+                best, best_key = q, key
+        if best is not None and -best_key[0] >= 0.67:
+            return done(best, "name")
+        tried.append("Name: " + ("kein Treffer an der Heimatbörse" if best is None else f"zu unähnlich ({yahoo_name(best)[:40]})"))
+    return {"symbol": None, "how": "offen", "tried": tried[:6], "country": country, "v": VERSION}
 
 
 def us_display(symbol: str) -> str:

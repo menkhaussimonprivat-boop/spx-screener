@@ -183,10 +183,30 @@ def cache_key(h: dict) -> str:
     return h.get("isin") or f"{h.get('country')}|{h.get('vg_ticker')}|{h.get('name')}"
 
 
+def _due(old: dict | None, country: str, today: str, retry_days: int) -> bool:
+    """Muss dieser Bestand (erneut) gesucht werden?"""
+    import datetime as dt
+
+    from . import symbols
+
+    if not old:
+        return True
+    current = old.get("v") == symbols.VERSION
+    if old.get("symbol"):
+        # zugeordnet: nur nach einer Regeländerung neu prüfen, wenn bisher bloß die Zweitbörse gefunden wurde
+        return not current and country in symbols.DUAL and bool(symbols.home_rank(old["symbol"], country))
+    if not current:
+        return True
+    try:
+        return (dt.date.fromisoformat(today) - dt.date.fromisoformat(old.get("checked") or "")).days >= retry_days
+    except ValueError:
+        return True
+
+
 def resolve_all(items: list[dict], cache: dict, search=yahoo_search, max_lookups: int = 5000, pause: float = 0.25,
                 today: str | None = None, retry_days: int = 21) -> dict[str, int]:
     """Füllt `cache` (Schlüssel: ISIN) mit dem Yahoo-Kürzel je Bestand. Bereits Zugeordnetes bleibt, Offenes wird nach
-    `retry_days` Tagen erneut versucht. Bricht ab, wenn Yahoo die Suche bremst."""
+    `retry_days` Tagen oder nach einer Änderung der Regeln erneut versucht. Bricht ab, wenn Yahoo die Suche bremst."""
     import datetime as dt
 
     from . import symbols
@@ -207,24 +227,23 @@ def resolve_all(items: list[dict], cache: dict, search=yahoo_search, max_lookups
             continue
         key = cache_key(h)
         old = cache.get(key)
-        if old and old.get("symbol"):
+        if not _due(old, h.get("country") or (old or {}).get("country") or "", today, retry_days):
             continue
-        if old and old.get("checked"):
-            try:
-                if (dt.date.fromisoformat(today) - dt.date.fromisoformat(old["checked"])).days < retry_days:
-                    continue
-            except ValueError:
-                pass
         if calls[0] >= max_lookups:
             stats["abgebrochen"] = 1
             break
+        avoid = frozenset((old or {}).get("nopx") or [])
         try:
-            res = symbols.resolve_one(h, counted)
+            res = symbols.resolve_one(h, counted, avoid)
         except StopLookups as exc:
             log.warning("Yahoo-Suche gebremst (%s). Der Rest folgt beim nächsten Lauf.", exc)
             stats["abgebrochen"] = 1
             break
         res["checked"] = today
+        if avoid:
+            res["nopx"] = sorted(avoid)
+        if old and old.get("symbol") and not res.get("symbol"):
+            res = {**old, "v": symbols.VERSION, "checked": today}       # nichts Besseres gefunden: bisherige Zuordnung behalten
         cache[key] = res
         stats["neu" if res.get("symbol") else "offen"] += 1
         if (stats["neu"] + stats["offen"]) % 250 == 0:
@@ -234,21 +253,85 @@ def resolve_all(items: list[dict], cache: dict, search=yahoo_search, max_lookups
 
 
 def price_check(symbols_: list[str], chunk: int = 120, pause: float = 1.5) -> set[str]:
-    """Kürzel, für die Yahoo in den letzten Tagen Kurse liefert."""
+    """Kürzel, für die Yahoo in den letzten Wochen Kurse liefert. Fehlende werden einmal in kleinen Gruppen nachgeprüft."""
     import yfinance as yf
 
     from .prices import split_frames
 
     ok: set[str] = set()
-    for i in range(0, len(symbols_), chunk):
-        part = symbols_[i:i + chunk]
-        try:
-            raw = yf.download(part, period="1mo", interval="1d", auto_adjust=False, group_by="ticker", threads=True, progress=False)
-            ok.update(k for k, df in split_frames(raw, part).items() if len(df) >= 3)
-        except Exception as exc:
-            log.warning("Kursprüfung fehlgeschlagen (%s …): %s", part[0], exc)
-        time.sleep(pause)
+    todo = list(symbols_)
+    for size in (chunk, 15):
+        for i in range(0, len(todo), size):
+            part = todo[i:i + size]
+            try:
+                raw = yf.download(part, period="1mo", interval="1d", auto_adjust=False, group_by="ticker", threads=True, progress=False)
+                ok.update(k for k, df in split_frames(raw, part).items() if len(df) >= 3)
+            except Exception as exc:
+                log.warning("Kursprüfung fehlgeschlagen (%s …): %s", part[0], exc.__class__.__name__)
+            time.sleep(pause)
+        todo = [x for x in symbols_ if x not in ok]
+        if not todo:
+            break
     return ok
+
+
+def info_name(symbol: str) -> str:
+    """Firmenname, unter dem Yahoo ein Kürzel führt."""
+    import yfinance as yf
+
+    try:
+        info = yf.Ticker(symbol).info or {}
+    except Exception:
+        return ""
+    time.sleep(1.0)
+    return str(info.get("longName") or info.get("shortName") or "")
+
+
+def rescue(items: list[dict], cache: dict, priced=price_check, name_of=info_name, limit: int = 150) -> int:
+    """Letzter Versuch für offene Bestände: Die Suche von Yahoo kennt manche Kürzel nicht, obwohl es Kurse dafür gibt.
+    Ein nach den festen Regeln gebildetes Kürzel gilt, wenn Yahoo Kurse liefert und die Firma dort passend heißt."""
+    from . import symbols
+
+    cand: list[tuple[str, dict, list[str]]] = []
+    for h in items:
+        if h.get("kind") in symbols.SKIP_KINDS:
+            continue
+        key = cache_key(h)
+        res = cache.get(key) or {}
+        if res.get("symbol"):
+            continue
+        g = [x for x in symbols.guesses(h.get("vg_ticker", ""), res.get("country") or h.get("country") or "") if x not in (res.get("nopx") or [])]
+        if g:
+            cand.append((key, h, g[:2]))
+    cand = cand[:limit]
+    if not cand:
+        return 0
+    ok = priced(sorted({x for _, _, g in cand for x in g}))
+    found = 0
+    for key, h, g in cand:
+        for sym in g:
+            if sym not in ok:
+                continue
+            name = name_of(sym)
+            sc = symbols.name_score(h["name"], name)
+            if sc >= 0.5:
+                cache[key] = {**(cache.get(key) or {}), "symbol": sym, "how": "kurs", "yname": name, "score": round(sc, 2), "v": symbols.VERSION}
+                found += 1
+                break
+    return found
+
+
+def drop_unpriced(cache: dict, priced: set[str]) -> int:
+    """Zuordnungen ohne Kurse zurücknehmen und das Kürzel merken, damit die nächste Suche ein anderes wählt."""
+    n = 0
+    for key, res in cache.items():
+        sym = res.get("symbol")
+        if sym and sym not in priced:
+            res["nopx"] = sorted(set(res.get("nopx") or []) | {sym})
+            res["symbol"], res["how"], res["v"] = None, "offen", 0     # v = 0: beim nächsten Durchgang sofort neu suchen
+            res["tried"] = [f"Yahoo liefert für {sym} keine Kurse"]
+            n += 1
+    return n
 
 
 def sec_ciks(user_agent: str) -> dict[str, int]:
@@ -269,30 +352,42 @@ def build_universe(items: list[dict], cache: dict, priced: set[str] | None, ciks
     from . import symbols
 
     rows: dict[str, dict] = {}
-    open_: list[dict] = []
+    by_name: dict[tuple[str, str], str] = {}
+    pending: list[tuple[dict, str]] = []
     for h in items:
         if h.get("kind") in symbols.SKIP_KINDS:
             continue
         res = cache.get(cache_key(h)) or {}
         sym = res.get("symbol")
+        w = h["weight"] if h["weight"] == h["weight"] else 0.0
         why = None
         if not sym:
             why = "kein Yahoo-Kürzel: " + "; ".join(res.get("tried") or ["noch nicht gesucht"])
         elif priced is not None and sym not in priced:
             why = f"Yahoo liefert für {sym} keine Kurse"
         if why:
-            open_.append({"name": h["name"], "country": h["country"], "vg_ticker": h["vg_ticker"], "kind": h["kind"],
-                          "weight": h["weight"], "reason": why[:240]})
+            pending.append((h, why))
             continue
         if sym in rows:                           # zwei Linien derselben Aktie (z. B. Thailand): Gewichte zusammenzählen
-            rows[sym]["weight"] = round(rows[sym]["weight"] + (h["weight"] if h["weight"] == h["weight"] else 0.0), 5)
+            rows[sym]["weight"] = round(rows[sym]["weight"] + w, 5)
             continue
         us = symbols.suffix_of(sym) == ""
-        rows[sym] = {"ticker": sym, "symbol": symbols.us_display(sym), "name": h["name"], "sector": h["sector"],
-                     "sub_industry": h["icb_sector"], "country": res.get("country") or h["country"],
-                     "weight": h["weight"] if h["weight"] == h["weight"] else 0.0, "isin": h.get("isin", ""), "kind": h["kind"],
-                     "how": res.get("how", ""), "yname": res.get("yname", ""), "score": res.get("score", ""),
-                     "cik": ciks.get(sym.upper(), "") if us else ""}
+        name = h["name"]
+        if name.startswith("New Issuer") and res.get("yname"):       # Platzhalter von Vanguard für neue Titel
+            name = res["yname"]
+        rows[sym] = {"ticker": sym, "symbol": symbols.us_display(sym), "name": name, "sector": h["sector"],
+                     "sub_industry": h["icb_sector"], "country": res.get("country") or h["country"], "weight": w,
+                     "isin": h.get("isin", ""), "kind": h["kind"], "how": res.get("how", ""), "yname": res.get("yname", ""),
+                     "score": res.get("score", ""), "cik": ciks.get(sym.upper(), "") if us else ""}
+        by_name.setdefault((h["name"], h["country"]), sym)
+    open_: list[dict] = []
+    for h, why in pending:                        # weitere Linie einer schon zugeordneten Aktie (z. B. Treueaktien in Frankreich)
+        sym = by_name.get((h["name"], h["country"]))
+        if sym:
+            rows[sym]["weight"] = round(rows[sym]["weight"] + (h["weight"] if h["weight"] == h["weight"] else 0.0), 5)
+            continue
+        open_.append({"name": h["name"], "country": h["country"], "vg_ticker": h["vg_ticker"], "kind": h["kind"],
+                      "weight": h["weight"], "reason": why[:240]})
     return list(rows.values()), open_
 
 
@@ -393,16 +488,31 @@ def main(argv: list[str] | None = None) -> int:
 
     cache_path = os.path.join(args.out, "symbol_cache.json")
     cache = _load(cache_path, {})
+
+    def save_cache() -> None:
+        with open(cache_path, "w", encoding="utf-8") as fh:
+            json.dump(cache, fh, ensure_ascii=False, indent=0, sort_keys=True)
+
     stats = resolve_all(items, cache, max_lookups=args.max_lookups)
-    with open(cache_path, "w", encoding="utf-8") as fh:
-        json.dump(cache, fh, ensure_ascii=False, indent=0, sort_keys=True)
-    mapped = sorted({v["symbol"] for v in cache.values() if v.get("symbol")})
+    save_cache()
     priced = None
-    if not args.no_price_check and mapped:
-        priced = price_check(mapped)
+    if not args.no_price_check:
+        mapped = sorted({v["symbol"] for v in cache.values() if v.get("symbol")})
+        priced = price_check(mapped) if mapped else set()
         if len(priced) < 0.5 * len(mapped):       # Yahoo gebremst: Prüfung ist nicht aussagekräftig, niemanden deshalb streichen
             log.warning("Kursprüfung unvollständig (%d von %d): wird diesmal nicht angewendet", len(priced), len(mapped))
             priced = None
+        else:
+            stats["ohne_kurse"] = drop_unpriced(cache, priced)
+            if stats["ohne_kurse"] and not stats["abgebrochen"]:        # zweiter Durchgang: anderes Kürzel für die ohne Kurse
+                again = resolve_all(items, cache, max_lookups=1500)
+                stats["zweiter_durchgang"] = again["neu"]
+            stats["gerettet"] = rescue(items, cache)
+            fresh = sorted({v["symbol"] for v in cache.values() if v.get("symbol")} - priced)
+            if fresh:
+                priced |= price_check(fresh)
+        save_cache()
+    mapped = sorted({v["symbol"] for v in cache.values() if v.get("symbol")})
     from .run import sec_user_agent
 
     rows, open_ = build_universe(items, cache, priced, sec_ciks(sec_user_agent()))

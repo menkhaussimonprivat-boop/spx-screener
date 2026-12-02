@@ -34,7 +34,8 @@ def test_guesses(ticker, country, first):
 
 def test_guesses_offer_second_exchange():
     assert symbols.guesses("035720", "KR") == ["035720.KS", "035720.KQ"]
-    assert symbols.guesses("SAND", "SE") == ["SAND.ST"]
+    assert symbols.guesses("SAND", "SE") == ["SAND.ST", "SAN-D.ST"]
+    assert symbols.guesses("SAGAD", "SE") == ["SAGAD.ST", "SAGA-D.ST"]
     assert symbols.guesses("X", "ZZ") == []
 
 
@@ -45,6 +46,8 @@ def test_guesses_offer_second_exchange():
     ("DBS Group Holdings Ltd", "DBS Group Holdings Ltd", True),
     ("Shell PLC", "Shell plc", True),
     ("Malayan Banking Bhd", "Maybank", False),
+    ("Oersted AS", "Ørsted A/S", True),
+    ("AP Moller - Maersk A/S", "A.P. Møller - Mærsk A/S", True),
     ("Reliance Industries Ltd", "Tata Motors Limited", False)])
 def test_name_score(a, b, ok):
     assert (symbols.name_score(a, b) >= 0.5) is ok
@@ -129,3 +132,90 @@ def test_build_universe_merges_lines_drops_unpriced_and_adds_cik():
     assert {o["name"] for o in open_} == {"Ohne Kurs AG", "Offen AG"}
     rep = holdings.report(items, rows, open_, {"as_of": "2026-10-31"}, {})
     assert rep["n_symbols"] == 3 and rep["n_open"] == 2 and rep["countries"]["DE"][:2] == [2, 0] and rep["n_holdings"] == 6
+
+
+def test_resolve_prefers_main_exchange_when_isin_only_finds_the_second_one():
+    def search(text):
+        return {"INE018A01030": [q("LT.BO", "Larsen & Toubro Limited")], "LT.NS": [q("LT.NS", "Larsen & Toubro Limited")]}.get(text, [])
+
+    res = symbols.resolve_one({"isin": "INE018A01030", "name": "Larsen & Toubro Ltd", "vg_ticker": "LT", "country": "IN"}, search)
+    assert res["symbol"] == "LT.NS" and res["how"] == "isin"
+    only_bse = symbols.resolve_one({"isin": "INE018A01030", "name": "Larsen & Toubro Ltd", "vg_ticker": "LT", "country": "IN"},
+                                   lambda text: [q("LT.BO", "Larsen & Toubro Limited")] if text.startswith("INE") else [])
+    assert only_bse["symbol"] == "LT.BO"
+
+
+def test_resolve_skips_symbols_known_to_have_no_prices():
+    def search(text):
+        return {"INE018A01030": [q("LT.BO", "Larsen & Toubro Limited"), q("LT.NS", "Larsen & Toubro Limited")]}.get(text, [])
+
+    res = symbols.resolve_one({"isin": "INE018A01030", "name": "Larsen & Toubro Ltd", "vg_ticker": "LT", "country": "IN"}, search,
+                              avoid=frozenset({"LT.NS"}))
+    assert res["symbol"] == "LT.BO"
+
+
+def test_resolve_by_company_name_needs_home_exchange_and_a_clear_match():
+    def search(text):
+        return {"First Abu Dhabi Bank": [q("FABD.F", "First Abu Dhabi Bank"), q("FAB.AD", "First Abu Dhabi Bank P.J.S.C.")],
+                "Riyad Bank": [q("1080.SR", "Arab National Bank"), q("1010.SR", "Riyad Bank")],
+                "Bank AlBilad": [q("1080.SR", "Arab National Bank")]}.get(text, [])
+
+    fab = symbols.resolve_one({"isin": "AEN000101016", "name": "First Abu Dhabi Bank PJSC", "vg_ticker": "FAB", "country": "AE"}, search)
+    assert fab["symbol"] == "FAB.AD" and fab["how"] == "name"
+    riyad = symbols.resolve_one({"isin": "SA0007879048", "name": "Riyad Bank", "vg_ticker": "RIBL", "country": "SA"}, search)
+    assert riyad["symbol"] == "1010.SR"
+    albilad = symbols.resolve_one({"isin": "SA000A0D9HK3", "name": "Bank AlBilad", "vg_ticker": "ALBI", "country": "SA"}, search)
+    assert albilad["symbol"] is None and any("unähnlich" in t for t in albilad["tried"])
+
+
+def test_search_text_drops_the_legal_form():
+    assert symbols.search_text("First Abu Dhabi Bank PJSC") == "First Abu Dhabi Bank"
+    assert symbols.search_text("Charoen Pokphand Foods PCL") == "Charoen Pokphand Foods"
+    assert symbols.search_text("Richter Gedeon Nyrt") == "Richter Gedeon"
+
+
+def test_old_cache_entries_are_rechecked_only_where_the_new_rules_can_help():
+    today = "2026-12-02"
+    assert holdings._due(None, "DE", today, 21)
+    assert not holdings._due({"symbol": "SAP.DE"}, "DE", today, 21)                       # zugeordnet, alter Stand: bleibt
+    assert holdings._due({"symbol": "LT.BO"}, "IN", today, 21)                            # nur Zweitbörse gefunden: neu prüfen
+    assert not holdings._due({"symbol": "LT.NS"}, "IN", today, 21)
+    assert not holdings._due({"symbol": "LT.BO", "v": symbols.VERSION}, "IN", today, 21)  # mit neuem Stand schon geprüft
+    assert holdings._due({"symbol": None, "checked": today}, "AE", today, 21)             # offen, alter Stand: sofort neu
+    assert not holdings._due({"symbol": None, "checked": today, "v": symbols.VERSION}, "AE", today, 21)
+
+
+def test_unpriced_symbols_are_dropped_and_avoided_next_time():
+    items = [holding("HU0000123096", "Richter Gedeon Nyrt", "RICHT", "HU", 0.004)]
+    cache = {"HU0000123096": {"symbol": "RICHT.BD", "how": "kuerzel", "country": "HU", "v": symbols.VERSION, "checked": "2026-12-02"}}
+    assert holdings.drop_unpriced(cache, {"SAP.DE"}) == 1
+    assert cache["HU0000123096"]["symbol"] is None and cache["HU0000123096"]["nopx"] == ["RICHT.BD"]
+
+    def search(text):
+        return {"RICHT.BD": [q("RICHT.BD", "Richter Gedeon Nyrt")], "Richter Gedeon": [q("RICHTER.BD", "Richter Gedeon Vegyészeti Gyár Nyrt.")]}.get(text, [])
+
+    stats = holdings.resolve_all(items, cache, search=search, pause=0, today="2026-12-02")
+    assert stats["neu"] == 1 and cache["HU0000123096"]["symbol"] == "RICHTER.BD" and cache["HU0000123096"]["nopx"] == ["RICHT.BD"]
+
+
+def test_rescue_accepts_a_rule_based_symbol_with_prices_and_matching_name():
+    items = [holding("PHY411571011", "International Container Terminal Services Inc", "ICT", "PH", 0.014),
+             holding("PHY000000001", "Ganz Andere Firma Inc", "XYZ", "PH", 0.001), holding("PHY000000002", "Ohne Kurs Inc", "OK", "PH", 0.001)]
+    cache = {h["isin"]: {"symbol": None, "how": "offen", "country": "PH"} for h in items}
+    names = {"ICT.PS": "International Container Terminal Services, Inc.", "XYZ.PS": "Something Else Corp"}
+    found = holdings.rescue(items, cache, priced=lambda syms: {"ICT.PS", "XYZ.PS"}, name_of=lambda s: names.get(s, ""))
+    assert found == 1 and cache["PHY411571011"]["symbol"] == "ICT.PS" and cache["PHY411571011"]["how"] == "kurs"
+    assert cache["PHY000000001"]["symbol"] is None and cache["PHY000000002"]["symbol"] is None
+
+
+def test_build_universe_adds_loyalty_lines_to_the_main_line_and_fixes_placeholder_names():
+    items = [holding("FR0000120073", "Air Liquide SA", "AI", "FR", 0.20), holding("FR0011336254", "Air Liquide SA", "", "FR", 0.03),
+             holding("INE0NEW00001", "New Issuer: BB Company ID:183206", "ITCH", "IN", 0.01), holding("FR0000000001", "Unbekannt SA", "", "FR", 0.02)]
+    cache = {"FR0000120073": {"symbol": "AI.PA", "how": "isin", "yname": "L'Air Liquide S.A.", "country": "FR"},
+             "FR0011336254": {"symbol": None, "how": "offen", "tried": ["ISIN: kein Treffer"]},
+             "INE0NEW00001": {"symbol": "ITCHOTELS.NS", "how": "isin", "yname": "ITC Hotels Limited", "country": "IN"},
+             "FR0000000001": {"symbol": None, "how": "offen", "tried": ["ISIN: kein Treffer"]}}
+    rows, open_ = holdings.build_universe(items, cache, None, {})
+    by = {r["ticker"]: r for r in rows}
+    assert by["AI.PA"]["weight"] == pytest.approx(0.23) and by["ITCHOTELS.NS"]["name"] == "ITC Hotels Limited"
+    assert [o["name"] for o in open_] == ["Unbekannt SA"]
