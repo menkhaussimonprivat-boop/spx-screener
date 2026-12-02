@@ -1,0 +1,584 @@
+{
+ "as_of": "2026-10-31",
+ "fund": "Vanguard FTSE All-World UCITS ETF (USD) Accumulating",
+ "n_holdings": 3604,
+ "n_symbols": 3465,
+ "n_open": 125,
+ "weight_share": 99.41,
+ "lookups": {
+  "neu": 3505,
+  "offen": 88,
+  "abgebrochen": 0,
+  "suchen": 3798
+ },
+ "how": {
+  "isin": 3356,
+  "kuerzel": 109
+ },
+ "countries": {
+  "US": [
+   498,
+   497,
+   62.156,
+   62.121
+  ],
+  "JP": [
+   447,
+   446,
+   5.873,
+   5.873
+  ],
+  "TW": [
+   136,
+   136,
+   3.276,
+   3.276
+  ],
+  "GB": [
+   96,
+   90,
+   3.171,
+   3.169
+  ],
+  "CA": [
+   86,
+   86,
+   3.03,
+   3.03
+  ],
+  "HK": [
+   330,
+   326,
+   2.312,
+   2.31
+  ],
+  "KR": [
+   144,
+   143,
+   2.227,
+   2.227
+  ],
+  "CH": [
+   50,
+   50,
+   2.053,
+   2.053
+  ],
+  "FR": [
+   70,
+   56,
+   1.885,
+   1.763
+  ],
+  "DE": [
+   62,
+   61,
+   1.813,
+   1.812
+  ],
+  "AU": [
+   103,
+   103,
+   1.593,
+   1.593
+  ],
+  "IN": [
+   273,
+   239,
+   1.527,
+   1.293
+  ],
+  "NL": [
+   28,
+   28,
+   1.084,
+   1.084
+  ],
+  "ES": [
+   26,
+   26,
+   0.793,
+   0.793
+  ],
+  "IT": [
+   34,
+   33,
+   0.716,
+   0.716
+  ],
+  "SE": [
+   55,
+   54,
+   0.698,
+   0.697
+  ],
+  "BR": [
+   64,
+   62,
+   0.391,
+   0.391
+  ],
+  "SG": [
+   39,
+   39,
+   0.387,
+   0.387
+  ],
+  "ZA": [
+   41,
+   41,
+   0.355,
+   0.355
+  ],
+  "DK": [
+   18,
+   17,
+   0.349,
+   0.339
+  ],
+  "SA": [
+   64,
+   59,
+   0.299,
+   0.283
+  ],
+  "IL": [
+   50,
+   50,
+   0.296,
+   0.296
+  ],
+  "CN": [
+   417,
+   417,
+   0.279,
+   0.279
+  ],
+  "BE": [
+   19,
+   18,
+   0.25,
+   0.25
+  ],
+  "FI": [
+   17,
+   17,
+   0.225,
+   0.225
+  ],
+  "MX": [
+   36,
+   36,
+   0.218,
+   0.218
+  ],
+  "AE": [
+   33,
+   13,
+   0.166,
+   0.061
+  ],
+  "NO": [
+   16,
+   16,
+   0.153,
+   0.153
+  ],
+  "MY": [
+   37,
+   37,
+   0.149,
+   0.149
+  ],
+  "TH": [
+   46,
+   44,
+   0.145,
+   0.142
+  ],
+  "PL": [
+   10,
+   10,
+   0.114,
+   0.114
+  ],
+  "AT": [
+   11,
+   11,
+   0.083,
+   0.083
+  ],
+  "IE": [
+   5,
+   5,
+   0.081,
+   0.081
+  ],
+  "TR": [
+   81,
+   80,
+   0.067,
+   0.067
+  ],
+  "GR": [
+   11,
+   10,
+   0.066,
+   0.066
+  ],
+  "QA": [
+   16,
+   16,
+   0.062,
+   0.062
+  ],
+  "KW": [
+   8,
+   8,
+   0.06,
+   0.06
+  ],
+  "CL": [
+   21,
+   20,
+   0.058,
+   0.056
+  ],
+  "ID": [
+   35,
+   35,
+   0.057,
+   0.057
+  ],
+  "NZ": [
+   10,
+   10,
+   0.049,
+   0.049
+  ],
+  "PT": [
+   5,
+   5,
+   0.044,
+   0.044
+  ],
+  "HU": [
+   6,
+   4,
+   0.042,
+   0.036
+  ],
+  "PH": [
+   20,
+   0,
+   0.036,
+   0.0
+  ],
+  "CO": [
+   8,
+   8,
+   0.028,
+   0.028
+  ],
+  "CZ": [
+   4,
+   4,
+   0.017,
+   0.017
+  ],
+  "RO": [
+   5,
+   5,
+   0.013,
+   0.013
+  ],
+  "IS": [
+   6,
+   6,
+   0.008,
+   0.008
+  ],
+  "EG": [
+   3,
+   0,
+   0.006,
+   0.0
+  ],
+  "VN": [
+   2,
+   2,
+   0.002,
+   0.002
+  ],
+  "?": [
+   2,
+   0,
+   0.0,
+   0.0
+  ]
+ },
+ "low_score": [
+  {
+   "ticker": "GE",
+   "name": "General Electric Co",
+   "yname": "GE Aerospace",
+   "score": 0.0
+  },
+  {
+   "ticker": "FWONK",
+   "name": "Liberty Media Corp",
+   "yname": "Formula One Group",
+   "score": 0.0
+  },
+  {
+   "ticker": "ETERNAL.NS",
+   "name": "Zomato Ltd",
+   "yname": "Eternal Limited",
+   "score": 0.0
+  },
+  {
+   "ticker": "8795.T",
+   "name": "T&D Holdings Inc",
+   "yname": "T&D Holdings, Inc.",
+   "score": 0.0
+  },
+  {
+   "ticker": "MNG.L",
+   "name": "M&G PLC",
+   "yname": "M&G plc",
+   "score": 0.0
+  },
+  {
+   "ticker": "MAERSK-B.CO",
+   "name": "AP Moller - Maersk A/S",
+   "yname": "A.P. Møller - Mærsk A/S",
+   "score": 0.0
+  },
+  {
+   "ticker": "MOL.BD",
+   "name": "MOL Hungarian Oil & Gas PLC",
+   "yname": "MOL Magyar Olaj- és Gázipari Nyilvánosan Muködo Részvénytársaság",
+   "score": 0.25
+  },
+  {
+   "ticker": "MAERSK-A.CO",
+   "name": "AP Moller - Maersk A/S",
+   "yname": "A.P. Møller - Mærsk A/S",
+   "score": 0.0
+  },
+  {
+   "ticker": "SGH.AX",
+   "name": "Seven Group Holdings Ltd",
+   "yname": "SGH Limited",
+   "score": 0.0
+  },
+  {
+   "ticker": "MARK.QA",
+   "name": "Masraf Al Rayan QSC",
+   "yname": "AlRayan Bank Q.P.S.C.",
+   "score": 0.0
+  },
+  {
+   "ticker": "VEND.OL",
+   "name": "Schibsted ASA",
+   "yname": "Vend Marketplaces ASA",
+   "score": 0.0
+  },
+  {
+   "ticker": "DNL.AX",
+   "name": "Incitec Pivot Ltd",
+   "yname": "Dyno Nobel Limited",
+   "score": 0.0
+  },
+  {
+   "ticker": "007660.KS",
+   "name": "IsuPetasys Co Ltd",
+   "yname": "ISU Petasys Co., Ltd.",
+   "score": 0.0
+  },
+  {
+   "ticker": "FIBIH.TA",
+   "name": "FIBI Holdings Ltd",
+   "yname": "F.I.B.I. Holdings Ltd",
+   "score": 0.0
+  },
+  {
+   "ticker": "ITCHOTELS.NS",
+   "name": "New Issuer: BB Company ID:183206",
+   "yname": "ITC Hotels Limited",
+   "score": 0.0
+  },
+  {
+   "ticker": "066970.KS",
+   "name": "L&F Co Ltd",
+   "yname": "L&F Co., Ltd.",
+   "score": 0.0
+  },
+  {
+   "ticker": "543A.T",
+   "name": "ARCHION Corp",
+   "yname": "Hino Motors Ltd.",
+   "score": 0.0
+  },
+  {
+   "ticker": "6936.HK",
+   "name": "SF Holding Co Ltd",
+   "yname": "S.F. Holding Co., Ltd.",
+   "score": 0.0
+  },
+  {
+   "ticker": "FWONA",
+   "name": "Liberty Media Corp",
+   "yname": "Formula One Group",
+   "score": 0.0
+  },
+  {
+   "ticker": "TALABAT.AE",
+   "name": "New Issuer: BB Company ID:72035566",
+   "yname": "Talabat Holding plc",
+   "score": 0.0
+  },
+  {
+   "ticker": "8313.SR",
+   "name": "New Issuer: BB Company ID:71655234",
+   "yname": "Rasan Information Technology Company",
+   "score": 0.0
+  },
+  {
+   "ticker": "012750.KS",
+   "name": "S-1 Corp",
+   "yname": "S-1 Corporation",
+   "score": 0.0
+  },
+  {
+   "ticker": "2026.HK",
+   "name": "New Issuer: BB Company ID:71327236",
+   "yname": "Pony AI Inc.",
+   "score": 0.0
+  },
+  {
+   "ticker": "298380.KQ",
+   "name": "ABLBio Inc",
+   "yname": "ABL Bio Inc.",
+   "score": 0.0
+  },
+  {
+   "ticker": "PREMIERENE.NS",
+   "name": "New Issuer: BB Company ID:20732815",
+   "yname": "Premier Energies Limited",
+   "score": 0.0
+  },
+  {
+   "ticker": "BHARTIHEXA.NS",
+   "name": "New Issuer: BB Company ID:21672911",
+   "yname": "Bharti Hexacom Limited",
+   "score": 0.0
+  },
+  {
+   "ticker": "BAJAJHFL.NS",
+   "name": "New Issuer: BB Company ID:27928662",
+   "yname": "Bajaj Housing Finance Limited",
+   "score": 0.0
+  },
+  {
+   "ticker": "3931.HK",
+   "name": "New Issuer: BB Company ID:70038993",
+   "yname": "CALB Group Co., Ltd.",
+   "score": 0.0
+  },
+  {
+   "ticker": "002352.SZ",
+   "name": "SF Holding Co Ltd",
+   "yname": "S.F. Holding Co., Ltd.",
+   "score": 0.0
+  },
+  {
+   "ticker": "688702.SS",
+   "name": "New Issuer: BB Company ID:37276143",
+   "yname": "Suzhou Centec Communications Co., Ltd.",
+   "score": 0.0
+  },
+  {
+   "ticker": "ADRO.JK",
+   "name": "Adaro Energy Indonesia Tbk PT",
+   "yname": "PT Alamtri Resources Indonesia Tbk",
+   "score": 0.33
+  },
+  {
+   "ticker": "ISAE4.SA",
+   "name": "CTEEP-Cia de Transmissao de Energia Eletrica Paulista",
+   "yname": "ISA Energía Brasil S.A.",
+   "score": 0.33
+  },
+  {
+   "ticker": "AWL.NS",
+   "name": "Adani Wilmar Ltd",
+   "yname": "AWL Agri Business Limited",
+   "score": 0.0
+  },
+  {
+   "ticker": "4017.SR",
+   "name": "New Issuer: BB Company ID:71589552",
+   "yname": "Dr. Soliman Abdel Kader Fakeeh Hospital Company",
+   "score": 0.0
+  },
+  {
+   "ticker": "EXCL.JK",
+   "name": "XL Axiata Tbk PT",
+   "yname": "PT XLSMART Telecom Sejahtera Tbk",
+   "score": 0.0
+  },
+  {
+   "ticker": "383220.KS",
+   "name": "F&F Co Ltd / New",
+   "yname": "F&F Co., Ltd",
+   "score": 0.0
+  },
+  {
+   "ticker": "026960.KS",
+   "name": "Dongsuh Cos Inc",
+   "yname": "Dong Suh Companies Inc.",
+   "score": 0.0
+  },
+  {
+   "ticker": "300779.SZ",
+   "name": "New Issuer: BB Company ID:28698077",
+   "yname": "Qingdao Huicheng Environmental Technology Group Co., Ltd.",
+   "score": 0.0
+  },
+  {
+   "ticker": "PASEU.IS",
+   "name": "New Issuer: BB Company ID:67720311",
+   "yname": "Pasifik Eurasia Lojistik Dis Ticaret A.S.",
+   "score": 0.0
+  },
+  {
+   "ticker": "DLAS.TA",
+   "name": "Delek Yizum Nechasim Ltd",
+   "yname": "Delek Property Development Ltd",
+   "score": 0.33
+  },
+  {
+   "ticker": "IEYHO.IS",
+   "name": "New Issuer: BB Company ID:376108",
+   "yname": "Isiklar Enerji ve Yapi Holding A.S.",
+   "score": 0.0
+  },
+  {
+   "ticker": "300146.SZ",
+   "name": "By-health Co Ltd",
+   "yname": "Byhealth Co., Ltd",
+   "score": 0.0
+  },
+  {
+   "ticker": "ODINE.IS",
+   "name": "New Issuer: BB Company ID:69455999",
+   "yname": "Odine Solutions Teknoloji Ticaret ve Sanayi A.S.",
+   "score": 0.0
+  }
+ ],
+ "price_check": {
+  "geprueft": 3502,
+  "mit_kursen": 3465
+ }
+}
