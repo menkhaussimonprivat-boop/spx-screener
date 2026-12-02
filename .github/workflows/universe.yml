@@ -33,8 +33,10 @@ jobs:
       - name: Pakete installieren
         run: pip install -r requirements.txt
 
-      - name: Bestände holen
-        run: python -m screener.holdings --out data/universe --probe "isin,cusip,currency,localCurrency,exchange,exchangeCode,countryCode,securityId,marketValueLocalCurrency,issueTypeName"
+      - name: Bestände holen und Kürzel zuordnen
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: python -m screener.holdings --out data/universe
 
       - name: Liste im Repository speichern
         if: always()

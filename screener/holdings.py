@@ -23,6 +23,7 @@ ENDPOINTS = (
 FIELDS = ("issuerName", "securityLongDescription", "gicsSectorDescription", "icbSectorDescription",
           "icbIndustryDescription", "marketValuePercentage", "ticker", "securityType", "effectiveDate",
           "bloombergIsoCountry")
+EXTRA_FIELDS = ("isin",)                         # fehlt das Feld einmal, läuft der Abruf ohne ISIN weiter
 QUERY = """query FundsHoldingsQuery($portIds: [String!], $securityTypes: [String!], $lastItemKey: String) {
   funds(portIds: $portIds) { profile { fundFullName fundCurrency } }
   borHoldings(portIds: $portIds) {
@@ -80,10 +81,11 @@ def fetch(session=None, port_ids: tuple[str, ...] = PORT_IDS, fields: tuple[str,
     import requests
 
     sess = session or requests.Session()
-    query = QUERY % " ".join(fields)
     errors: list[str] = []
+    variants = [fields + EXTRA_FIELDS, fields] if fields == FIELDS else [fields]
     for url, headers in ENDPOINTS:
-        for port in port_ids:
+        for port, field_set in [(p, f) for p in port_ids for f in variants]:
+            query = QUERY % " ".join(field_set)
             try:
                 items: list[dict] = []
                 key, total, profile = None, 0, {}
@@ -144,6 +146,7 @@ def normalise(items: list[dict]) -> list[dict]:
         if not name or not kind.upper().startswith("EQ"):
             continue
         out.append({
+            "isin": str(it.get("isin") or "").strip().upper(),
             "name": name, "desc": str(it.get("securityLongDescription") or "").strip(), "vg_ticker": ticker,
             "country": str(it.get("bloombergIsoCountry") or "").strip().upper(), "kind": kind,
             "sector": str(it.get("gicsSectorDescription") or "").strip(),
@@ -155,32 +158,218 @@ def normalise(items: list[dict]) -> list[dict]:
     return out
 
 
-def write(items: list[dict], meta: dict, folder: str) -> None:
+
+# ─────────────────────────── Zuordnung zu Yahoo-Kürzeln ───────────────────────────
+
+class StopLookups(RuntimeError):
+    """Yahoo bremst die Suche: für diesen Lauf aufhören, der nächste Lauf macht weiter."""
+
+
+def yahoo_search(text: str, tries: int = 3) -> list[dict]:
+    import yfinance as yf
+
+    last: Exception | None = None
+    for attempt in range(tries):
+        try:
+            s = yf.Search(text, max_results=15, news_count=0, lists_count=0, include_cb=False, recommended=0, raise_errors=True)
+            return [dict(q) for q in s.quotes]
+        except Exception as exc:
+            last = exc
+            time.sleep(45 * (attempt + 1) if exc.__class__.__name__ == "YFRateLimitError" else 3 * (attempt + 1))
+    raise StopLookups(f"{last.__class__.__name__}: {last}"[:200])
+
+
+def cache_key(h: dict) -> str:
+    return h.get("isin") or f"{h.get('country')}|{h.get('vg_ticker')}|{h.get('name')}"
+
+
+def resolve_all(items: list[dict], cache: dict, search=yahoo_search, max_lookups: int = 5000, pause: float = 0.25,
+                today: str | None = None, retry_days: int = 21) -> dict[str, int]:
+    """Füllt `cache` (Schlüssel: ISIN) mit dem Yahoo-Kürzel je Bestand. Bereits Zugeordnetes bleibt, Offenes wird nach
+    `retry_days` Tagen erneut versucht. Bricht ab, wenn Yahoo die Suche bremst."""
+    import datetime as dt
+
+    from . import symbols
+
+    today = today or dt.date.today().isoformat()
+    stats = {"neu": 0, "offen": 0, "abgebrochen": 0}
+    calls = [0]
+
+    def counted(text: str) -> list[dict]:
+        calls[0] += 1
+        res = search(text)
+        if pause:
+            time.sleep(pause)
+        return res
+
+    for h in items:
+        if h.get("kind") in symbols.SKIP_KINDS:
+            continue
+        key = cache_key(h)
+        old = cache.get(key)
+        if old and old.get("symbol"):
+            continue
+        if old and old.get("checked"):
+            try:
+                if (dt.date.fromisoformat(today) - dt.date.fromisoformat(old["checked"])).days < retry_days:
+                    continue
+            except ValueError:
+                pass
+        if calls[0] >= max_lookups:
+            stats["abgebrochen"] = 1
+            break
+        try:
+            res = symbols.resolve_one(h, counted)
+        except StopLookups as exc:
+            log.warning("Yahoo-Suche gebremst (%s). Der Rest folgt beim nächsten Lauf.", exc)
+            stats["abgebrochen"] = 1
+            break
+        res["checked"] = today
+        cache[key] = res
+        stats["neu" if res.get("symbol") else "offen"] += 1
+        if (stats["neu"] + stats["offen"]) % 250 == 0:
+            log.info("Zuordnung: %d neu, %d offen, %d Suchen", stats["neu"], stats["offen"], calls[0])
+    stats["suchen"] = calls[0]
+    return stats
+
+
+def price_check(symbols_: list[str], chunk: int = 120, pause: float = 1.5) -> set[str]:
+    """Kürzel, für die Yahoo in den letzten Tagen Kurse liefert."""
+    import yfinance as yf
+
+    from .prices import split_frames
+
+    ok: set[str] = set()
+    for i in range(0, len(symbols_), chunk):
+        part = symbols_[i:i + chunk]
+        try:
+            raw = yf.download(part, period="1mo", interval="1d", auto_adjust=False, group_by="ticker", threads=True, progress=False)
+            ok.update(k for k, df in split_frames(raw, part).items() if len(df) >= 3)
+        except Exception as exc:
+            log.warning("Kursprüfung fehlgeschlagen (%s …): %s", part[0], exc)
+        time.sleep(pause)
+    return ok
+
+
+def sec_ciks(user_agent: str) -> dict[str, int]:
+    """Kürzel → SEC-Kennung (CIK) für alle bei der SEC gemeldeten Firmen."""
+    import requests
+
+    try:
+        r = requests.get("https://www.sec.gov/files/company_tickers.json", headers={"User-Agent": user_agent}, timeout=60)
+        r.raise_for_status()
+        return {str(v["ticker"]).upper(): int(v["cik_str"]) for v in r.json().values()}
+    except Exception as exc:
+        log.warning("SEC-Liste nicht abrufbar: %s", exc.__class__.__name__)
+        return {}
+
+
+def build_universe(items: list[dict], cache: dict, priced: set[str] | None, ciks: dict[str, int]) -> tuple[list[dict], list[dict]]:
+    """Fertige Liste (eine Zeile je Yahoo-Kürzel) und die Liste der nicht zugeordneten Bestände."""
+    from . import symbols
+
+    rows: dict[str, dict] = {}
+    open_: list[dict] = []
+    for h in items:
+        if h.get("kind") in symbols.SKIP_KINDS:
+            continue
+        res = cache.get(cache_key(h)) or {}
+        sym = res.get("symbol")
+        why = None
+        if not sym:
+            why = "kein Yahoo-Kürzel: " + "; ".join(res.get("tried") or ["noch nicht gesucht"])
+        elif priced is not None and sym not in priced:
+            why = f"Yahoo liefert für {sym} keine Kurse"
+        if why:
+            open_.append({"name": h["name"], "country": h["country"], "vg_ticker": h["vg_ticker"], "kind": h["kind"],
+                          "weight": h["weight"], "reason": why[:240]})
+            continue
+        if sym in rows:                           # zwei Linien derselben Aktie (z. B. Thailand): Gewichte zusammenzählen
+            rows[sym]["weight"] = round(rows[sym]["weight"] + (h["weight"] if h["weight"] == h["weight"] else 0.0), 5)
+            continue
+        us = symbols.suffix_of(sym) == ""
+        rows[sym] = {"ticker": sym, "symbol": symbols.us_display(sym), "name": h["name"], "sector": h["sector"],
+                     "sub_industry": h["icb_sector"], "country": res.get("country") or h["country"],
+                     "weight": h["weight"] if h["weight"] == h["weight"] else 0.0, "isin": h.get("isin", ""), "kind": h["kind"],
+                     "how": res.get("how", ""), "yname": res.get("yname", ""), "score": res.get("score", ""),
+                     "cik": ciks.get(sym.upper(), "") if us else ""}
+    return list(rows.values()), open_
+
+
+UNIVERSE_COLS = ["ticker", "symbol", "name", "sector", "sub_industry", "country", "weight", "isin", "kind", "how", "yname", "score", "cik"]
+
+
+def _write_csv(path: str, rows: list[dict], cols: list[str]) -> None:
     import csv
+
+    with open(path + ".tmp", "w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=cols)
+        w.writeheader()
+        for r in rows:
+            w.writerow({c: r.get(c, "") for c in cols})
+    import os
+
+    os.replace(path + ".tmp", path)
+
+
+def report(items: list[dict], rows: list[dict], open_: list[dict], meta: dict, stats: dict) -> dict:
+    import collections
+
+    tot = collections.defaultdict(lambda: [0, 0, 0.0, 0.0])        # Land: Titel, zugeordnet, Gewicht, zugeordnetes Gewicht
+    from . import symbols
+
+    items = [h for h in items if h.get("kind") not in symbols.SKIP_KINDS]
+    for h in items:
+        w = h["weight"] if h["weight"] == h["weight"] else 0.0
+        tot[h["country"] or "?"][0] += 1
+        tot[h["country"] or "?"][2] += w
+    for o in open_:
+        tot[o["country"] or "?"][1] -= 1
+        tot[o["country"] or "?"][3] -= o["weight"] if o["weight"] == o["weight"] else 0.0
+    for c, v in tot.items():
+        v[1] += v[0]
+        v[3] = round(v[3] + v[2], 3)
+        v[2] = round(v[2], 3)
+    weight_all = sum(v[2] for v in tot.values())
+    weight_ok = sum(v[3] for v in tot.values())
+    return {"as_of": meta.get("as_of"), "fund": meta.get("fund"), "n_holdings": len(items), "n_symbols": len(rows), "n_open": len(open_),
+            "weight_share": round(100.0 * weight_ok / weight_all, 2) if weight_all else None, "lookups": stats,
+            "how": dict(collections.Counter(r["how"] for r in rows)),
+            "countries": {c: v for c, v in sorted(tot.items(), key=lambda kv: -kv[1][2])},
+            "low_score": [{"ticker": r["ticker"], "name": r["name"], "yname": r["yname"], "score": r["score"]} for r in rows
+                          if isinstance(r["score"], (int, float)) and r["score"] < 0.34][:150]}
+
+
+def write(items: list[dict], meta: dict, folder: str) -> None:
     import os
 
     os.makedirs(folder, exist_ok=True)
-    cols = ["name", "desc", "vg_ticker", "country", "kind", "sector", "icb_industry", "icb_sector", "weight"]
-    with open(os.path.join(folder, "holdings.csv"), "w", encoding="utf-8", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=cols)
-        w.writeheader()
-        for r in items:
-            w.writerow({c: r.get(c, "") for c in cols})
+    _write_csv(os.path.join(folder, "holdings.csv"), items,
+               ["isin", "name", "desc", "vg_ticker", "country", "kind", "sector", "icb_industry", "icb_sector", "weight"])
     with open(os.path.join(folder, "holdings_meta.json"), "w", encoding="utf-8") as fh:
         json.dump(meta, fh, ensure_ascii=False, indent=1)
+
+
+def _load(path: str, default: Any) -> Any:
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, json.JSONDecodeError):
+        return default
 
 
 def main(argv: list[str] | None = None) -> int:
     import argparse
     import collections
-
-    ap = argparse.ArgumentParser(description="Bestände des Vanguard FTSE All-World UCITS ETF laden")
-    ap.add_argument("--out", default="data/universe")
-    ap.add_argument("--probe", default="", help="weitere Feldnamen testen, durch Komma getrennt")
-    args = ap.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
     import os
 
+    ap = argparse.ArgumentParser(description="Aktienliste aus den Beständen des Vanguard FTSE All-World UCITS ETF aufbauen")
+    ap.add_argument("--out", default="data/universe")
+    ap.add_argument("--max-lookups", type=int, default=6000, help="höchstens so viele Suchen bei Yahoo in diesem Lauf")
+    ap.add_argument("--no-resolve", action="store_true", help="nur die Bestände laden, keine Kürzel zuordnen")
+    ap.add_argument("--no-price-check", action="store_true")
+    args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
     err_path = os.path.join(args.out, "holdings_error.json")
     try:
         raw = fetch()
@@ -195,13 +384,38 @@ def main(argv: list[str] | None = None) -> int:
     items = normalise(raw["items"])
     kinds = collections.Counter(str(x.get("securityType")) for x in raw["items"])
     meta = {k: raw[k] for k in ("fund", "currency", "as_of", "endpoint", "port_id", "total")}
-    meta.update({"n_items": len(raw["items"]), "n_stocks": len(items), "kinds": dict(kinds),
-                 "countries": dict(collections.Counter(r["country"] for r in items).most_common()),
+    meta.update({"n_items": len(raw["items"]), "n_stocks": len(items), "kinds": dict(kinds), "with_isin": sum(1 for r in items if r["isin"]),
                  "weight_sum": round(sum(r["weight"] for r in items if r["weight"] == r["weight"]), 3)})
-    if args.probe:
-        meta["probe"] = probe_fields(candidates=tuple(x.strip() for x in args.probe.split(",") if x.strip()))
     write(items, meta, args.out)
-    log.info("Bestände vom %s: %d Aktien aus %d Positionen", meta["as_of"], len(items), meta["n_items"])
+    log.info("Bestände vom %s: %d Aktien aus %d Positionen, %d mit ISIN", meta["as_of"], len(items), meta["n_items"], meta["with_isin"])
+    if args.no_resolve:
+        return 0
+
+    cache_path = os.path.join(args.out, "symbol_cache.json")
+    cache = _load(cache_path, {})
+    stats = resolve_all(items, cache, max_lookups=args.max_lookups)
+    with open(cache_path, "w", encoding="utf-8") as fh:
+        json.dump(cache, fh, ensure_ascii=False, indent=0, sort_keys=True)
+    mapped = sorted({v["symbol"] for v in cache.values() if v.get("symbol")})
+    priced = None
+    if not args.no_price_check and mapped:
+        priced = price_check(mapped)
+        if len(priced) < 0.5 * len(mapped):       # Yahoo gebremst: Prüfung ist nicht aussagekräftig, niemanden deshalb streichen
+            log.warning("Kursprüfung unvollständig (%d von %d): wird diesmal nicht angewendet", len(priced), len(mapped))
+            priced = None
+    from .run import sec_user_agent
+
+    rows, open_ = build_universe(items, cache, priced, sec_ciks(sec_user_agent()))
+    rep = report(items, rows, open_, meta, stats)
+    rep["price_check"] = None if priced is None else {"geprueft": len(mapped), "mit_kursen": len(priced)}
+    if len(rows) >= 1500:                         # eine halbe Liste ersetzt die gute nicht
+        _write_csv(os.path.join(args.out, "ftse_all_world.csv"), rows, UNIVERSE_COLS)
+    else:
+        log.warning("Erst %d Titel zugeordnet: Die Aktienliste wird noch nicht geschrieben.", len(rows))
+    _write_csv(os.path.join(args.out, "unmapped.csv"), open_, ["name", "country", "vg_ticker", "kind", "weight", "reason"])
+    with open(os.path.join(args.out, "report.json"), "w", encoding="utf-8") as fh:
+        json.dump(rep, fh, ensure_ascii=False, indent=1)
+    log.info("Aktienliste: %d Kürzel, %d offen, %.1f %% des Fondsgewichts zugeordnet", len(rows), len(open_), rep["weight_share"] or 0.0)
     return 0
 
 
