@@ -341,6 +341,35 @@ def test_each_stock_counts_its_own_trading_days(world):
     assert got["market"]["dd_avg"] is not None and got["n_stocks"] == 8
 
 
+def test_market_state_is_measured_on_the_sp500_members_of_a_worldwide_list(world, monkeypatch):
+    """Die Schwelle für »Panik« stammt aus dem Backtest am S&P 500. In der weltweiten Liste stehen Aktien im Schnitt
+    tiefer unter ihrem Hoch; gemessen an allen wäre der Markt ständig in Panik."""
+    import numpy as np
+
+    uni, px, sec_cache, yh, rows = world
+    uni = uni.copy()
+    names = list(px)
+    world_only = names[4:]
+    uni["idx"] = ["W" if t in world_only else "SW" for t in uni["ticker"]]
+    px = dict(px)
+    for t in world_only:                                              # die Aktien außerhalb des S&P 500 halbieren sich
+        df = px[t].copy()
+        for col in ("Open", "High", "Low", "Close"):
+            df.iloc[-30:, df.columns.get_loc(col)] = df[col].iloc[-31] * np.linspace(0.9, 0.45, 30)
+        px[t] = df
+    cfg = config.load_config(None)
+    monkeypatch.setattr(candidates, "MARKET_MIN", 2)
+    got = candidates.find(cfg, uni, px, sec_cache, yh, rows, REPORT, None)
+    everyone = candidates.find(cfg, uni.assign(idx="W"), px, sec_cache, yh, rows, REPORT, None)
+    assert got["market"]["basis"] == "sp500" and everyone["market"]["basis"] == "all"
+    assert everyone["market"]["dd_avg"] < got["market"]["dd_avg"] - 10          # über alle gemessen läge der Wert viel tiefer
+    assert everyone["market"]["panic"] is True
+    only_sp = candidates.find(cfg, uni.assign(idx="S"), px, sec_cache, yh, rows, REPORT, None)
+    assert only_sp["market"]["basis"] == "sp500"                                 # Liste nur aus dem S&P 500: alle zählen
+    assert only_sp["market"]["dd_avg"] == pytest.approx(everyone["market"]["dd_avg"])
+    assert "im S&P 500" in notify.market_text(got["market"]) and "im S&P 500" not in notify.market_text(everyone["market"])
+
+
 def test_stocks_without_recent_prices_are_left_out(world):
     uni, px, sec_cache, yh, rows = world
     px = dict(px)

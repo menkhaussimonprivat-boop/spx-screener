@@ -19,6 +19,7 @@ from . import backtest as bt
 from . import export_prices, strategies
 
 log = logging.getLogger("screener.candidates")
+MARKET_MIN = 50                                   # ab so vielen S&P-500-Aktien in der Liste zählt für die Marktlage nur der S&P 500
 KIND_LABEL = {"swing": "Swing", "lang": "Langfristig"}
 
 
@@ -82,7 +83,12 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
     D = bt.from_arrays(export_prices.to_arrays(frames, "1900-01-01"), sector_of)
     F = bt.build_features(D, sec_cache, yh_cache, cfg, with_vh=any(s.get("vh") for s in setups), with_ew=any(s.get("ew") for s in setups),
                           asof=asof)
-    L, X = strategies.build(D, F, cfg, control=False)
+    # Marktlage wie im Backtest am S&P 500 messen, auch wenn die Liste weltweit ist: Dort stehen Aktien im Schnitt
+    # weiter unter ihrem Hoch, und die Schwelle für »Panik« würde ständig gerissen.
+    idx_of = {r.ticker: str(getattr(r, "idx", "") or "") for r in uni.itertuples()}
+    in_sp = np.array(["S" in idx_of.get(t, "") for t in D.tickers], dtype=bool)
+    market_cols = in_sp if MARKET_MIN <= int(in_sp.sum()) < len(in_sp) else None
+    L, X = strategies.build(D, F, cfg, control=False, market_cols=market_cols)
     by_key = {s.key: s for s in L}
     T = len(D.dates)
     if T == 0:
@@ -175,11 +181,12 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
                              "dist": d, "what": what, "trigger": float(st.info["trigger"]), "quality": b["quality"], "q_n": b["q_n"], "qh": b["qh"]}
     out["near"] = sorted(near.values(), key=lambda n: n["gap"])[: int(cc["near_max"])]
     # Marktlage am letzten Tag, an dem die meisten Börsen gehandelt haben (sonst zählte an einem Sonntag nur der Nahe Osten)
-    traded = finite.sum(axis=1)
+    traded = (finite if market_cols is None else finite[:, market_cols]).sum(axis=1)
     full = np.flatnonzero(traded >= 0.5 * traded[max(0, T - 10):].max())
     ref = int(full[-1]) if len(full) else last
     dd = _num(X["dd_avg"][ref])
-    out.update({"date": str(D.dates[last]), "market": {"dd_avg": dd, "panic": bool(X["panic"][ref]), "panic_dd": strategies.PANIC_DD},
+    basis = "sp500" if market_cols is not None or (len(in_sp) and in_sp.all()) else "all"
+    out.update({"date": str(D.dates[last]), "market": {"dd_avg": dd, "panic": bool(X["panic"][ref]), "panic_dd": strategies.PANIC_DD, "basis": basis},
                 "n_new": sum(1 for it in out["items"] if it["new"]), "n_active": len(out["items"]), "n_stocks": int(fresh.sum()),
                 "backtest": {"from": (report.get("meta") or {}).get("from"), "to": (report.get("meta") or {}).get("to"),
                              "n_tickers": (report.get("meta") or {}).get("n_tickers")}})

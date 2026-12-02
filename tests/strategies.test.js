@@ -131,4 +131,7 @@ test('Kandidaten aus der weltweiten Liste: Hinweis auf den Geltungsbereich des B
   assert.ok(html.includes('180,00 $') && !html.includes('<span class="cc">US</span>'));   // US-Aktie ohne Landeskürzel, in Dollar
   const small = X.candidatesHtml(Object.assign({}, c, { n_stocks: 501 }), '2026-12-01');
   assert.ok(!small.includes('Aktien weltweit'));                                                // nur S&P 500: kein Hinweis nötig
+  assert.ok(/Durchschnittsaktie 8\s% unter 1-Jahres-Hoch/.test(html));
+  const sp = X.candidatesHtml(Object.assign({}, c, { market: { dd_avg: -17.1, panic: false, basis: 'sp500' } }), '2026-12-01');
+  assert.ok(/Durchschnittsaktie im S&amp;P 500 17\s% unter 1-Jahres-Hoch/.test(sp) && sp.includes('angespannt'));   // Marktlage wie im Backtest gemessen
 });

@@ -35,18 +35,23 @@ FEED = ("gestuetzt", "hinweis")     # diese Urteile liefern Kandidaten
 FEED_MIN_EXCESS = 2.0                # … wenn der Vorteil je Kauf mindestens so viele Prozentpunkte beträgt, auch nach Abzug des Marktrisikos
 
 
-def market_state(D: bt.Data) -> np.ndarray:
-    """Je Tag: Wie viel Prozent steht die Durchschnittsaktie unter ihrem 1-Jahres-Hoch?"""
-    hi = pd.DataFrame(D.Cff).rolling(252, min_periods=60).max().to_numpy()
+def market_state(D: bt.Data, cols: np.ndarray | None = None) -> np.ndarray:
+    """Je Tag: Wie viel Prozent steht die Durchschnittsaktie unter ihrem 1-Jahres-Hoch?
+
+    `cols` wählt die Aktien, die zählen. Die Schwelle für »Panik« stammt aus dem Backtest am S&P 500; der tägliche
+    Lauf über die weltweite Liste misst die Marktlage deshalb weiter an dessen Mitgliedern.
+    """
+    close, member = (D.Cff, D.member) if cols is None else (D.Cff[:, cols], D.member[:, cols])
+    hi = pd.DataFrame(close).rolling(252, min_periods=60).max().to_numpy()
     with np.errstate(invalid="ignore", divide="ignore"):
-        dd = np.where(D.member, (D.Cff / hi - 1.0) * 100.0, np.nan)
+        dd = np.where(member, (close / hi - 1.0) * 100.0, np.nan)
     import warnings
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", category=RuntimeWarning)
         return np.nanmean(dd, axis=1)
 
 
-def context(D: bt.Data, F: dict[str, np.ndarray], cfg: dict) -> dict[str, np.ndarray]:
+def context(D: bt.Data, F: dict[str, np.ndarray], cfg: dict, market_cols: np.ndarray | None = None) -> dict[str, np.ndarray]:
     """Abgeleitete Größen, die mehrere Strategien brauchen."""
     sc = cfg["signals"]
     thr = -float(sc["below_sma_pct"])
@@ -60,15 +65,16 @@ def context(D: bt.Data, F: dict[str, np.ndarray], cfg: dict) -> dict[str, np.nda
         act = act + (F["rsi_w"] < float(sc["rsi_w_oversold"])).astype(np.int8) + (d200 <= thr).astype(np.int8) \
             + (d50 <= thr).astype(np.int8) + (d100 <= thr).astype(np.int8)
         any50 = (d200 <= thr) | (d50 <= thr) | (d100 <= thr)
-    dd_avg = market_state(D)
+    dd_avg = market_state(D, market_cols)
     return {"ups": ups, "q5": q5, "q6": q6, "act": act, "any50": any50, "d200": d200, "d50": d50, "d100": d100,
             "rank_q": np.nan_to_num(qh, nan=0.0) * 1000.0 + np.clip(np.nan_to_num(ups, nan=0.0), -100, 300),
             "deep": -np.nan_to_num(d200, nan=0.0), "dd_avg": dd_avg, "panic": dd_avg <= PANIC_DD, "thr": thr}
 
 
-def build(D: bt.Data, F: dict[str, np.ndarray], cfg: dict, control: bool = True) -> tuple[list[bt.Strategy], dict[str, np.ndarray]]:
+def build(D: bt.Data, F: dict[str, np.ndarray], cfg: dict, control: bool = True,
+          market_cols: np.ndarray | None = None) -> tuple[list[bt.Strategy], dict[str, np.ndarray]]:
     """Die feste Strategieliste. Reihenfolge = Reihenfolge im Bericht."""
-    X = context(D, F, cfg)
+    X = context(D, F, cfg, market_cols)
     S = bt.Strategy
     d200, d100, q5, q6, ups = X["d200"], X["d100"], X["q5"], X["q6"], X["ups"]
     pct = abs(int(X["thr"]))

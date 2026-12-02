@@ -218,7 +218,9 @@ Das Ergebnis steht im Reiter **Kandidaten** und geht auf Wunsch per E-Mail raus.
 - **Weiter aktiv**: Der Auslöser liegt höchstens 10 Handelstage zurück. Im Backtest hat ein um 5 oder 10 Tage
   späterer Kauf das Ergebnis nicht verschlechtert. Du musst also nicht am selben Abend handeln.
 - **Nah am Auslöser**: Der Aktie fehlen höchstens 5 Prozentpunkte bis zur Schwelle.
-- **Marktlage**: wie weit die Durchschnittsaktie unter ihrem 1-Jahres-Hoch steht. Ab 20 % gilt das als Panik.
+- **Marktlage**: wie weit die Durchschnittsaktie im S&P 500 unter ihrem 1-Jahres-Hoch steht. Ab 20 % gilt das als
+  Panik. Gemessen wird am S&P 500, weil die Schwelle aus dem Backtest dort stammt; über die weltweite Liste läge der
+  Wert dauerhaft tiefer.
 - Bei jedem Kandidaten steht, wie lange die Regel im Test gehalten hat und wie belastbar der Beleg ist.
 
 Welche Regeln Kandidaten liefern, entscheidet der Backtest-Bericht (`docs/data/backtest.json`): alle mit dem Urteil

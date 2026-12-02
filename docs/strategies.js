@@ -97,7 +97,7 @@
     h += '<p class="lead">Aktien, die eine Regel erfüllen, die im Backtest standgehalten hat' + (own ? ' oder die du selbst gewählt hast' : '') + '. Nach dem Auslöser bleibt eine Aktie ' + esc(c.window) +
       ' Handelstage auf der Liste. Jeden Abend nach dem Lauf geht dieselbe Liste per E-Mail raus.</p>';
     h += '<dl class="kpis"><div><dt>Neu</dt><dd>' + neu.length + '</dd></div><div><dt>Weiter aktiv</dt><dd>' + act.length + '</dd></div><div><dt>Nah am Auslöser</dt><dd>' + near.length +
-      '</dd></div><div><dt>Marktlage</dt><dd>' + esc(marketWord(c.market)) + '</dd>' + (c.market && isNum(c.market.dd_avg) ? '<small>Durchschnittsaktie ' + pct(c.market.dd_avg) + ' unter 1-Jahres-Hoch</small>' : '') + '</div></dl>';
+      '</dd></div><div><dt>Marktlage</dt><dd>' + esc(marketWord(c.market)) + '</dd>' + (c.market && isNum(c.market.dd_avg) ? '<small>Durchschnittsaktie ' + (c.market.basis === 'sp500' ? 'im S&amp;P 500 ' : '') + pct(c.market.dd_avg) + ' unter 1-Jahres-Hoch</small>' : '') + '</div></dl>';
     if (c.note) h += '<p class="callout">' + esc(c.note) + '</p>';
     var bt = c.backtest || {};
     if (isNum(c.n_stocks) && isNum(bt.n_tickers) && c.n_stocks > bt.n_tickers * 1.5) {

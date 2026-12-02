@@ -98,7 +98,8 @@ def market_text(m: dict | None) -> str:
     if not m or not isinstance(m.get("dd_avg"), (int, float)):
         return ""
     state = "Panik" if m.get("panic") else "ruhig" if m["dd_avg"] > -12 else "angespannt"
-    return f"Marktlage: {state}. Die Durchschnittsaktie steht {pct(m['dd_avg'])} unter ihrem 1-Jahres-Hoch."
+    who = "Die Durchschnittsaktie im S&P 500" if m.get("basis") == "sp500" else "Die Durchschnittsaktie"
+    return f"Marktlage: {state}. {who} steht {pct(m['dd_avg'])} unter ihrem 1-Jahres-Hoch."
 
 
 def rule_text(s: dict) -> str:
