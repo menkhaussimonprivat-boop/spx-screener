@@ -2,18 +2,23 @@
  "as_of": "2026-10-31",
  "fund": "Vanguard FTSE All-World UCITS ETF (USD) Accumulating",
  "n_holdings": 3604,
- "n_symbols": 3465,
- "n_open": 125,
- "weight_share": 99.41,
+ "n_symbols": 3520,
+ "n_open": 55,
+ "weight_share": 99.82,
  "lookups": {
-  "neu": 3505,
-  "offen": 88,
+  "neu": 102,
+  "offen": 60,
   "abgebrochen": 0,
-  "suchen": 3798
+  "suchen": 399,
+  "ohne_kurse": 5,
+  "zweiter_durchgang": 1,
+  "gerettet": 10
  },
  "how": {
-  "isin": 3356,
-  "kuerzel": 109
+  "isin": 3397,
+  "kuerzel": 112,
+  "kurs": 10,
+  "name": 1
  },
  "countries": {
   "US": [
@@ -36,9 +41,9 @@
   ],
   "GB": [
    96,
-   90,
+   91,
    3.171,
-   3.169
+   3.171
   ],
   "CA": [
    86,
@@ -48,13 +53,13 @@
   ],
   "HK": [
    330,
-   326,
+   329,
    2.312,
-   2.31
+   2.312
   ],
   "KR": [
    144,
-   143,
+   144,
    2.227,
    2.227
   ],
@@ -66,15 +71,15 @@
   ],
   "FR": [
    70,
-   56,
+   70,
    1.885,
-   1.763
+   1.885
   ],
   "DE": [
    62,
-   61,
+   62,
    1.813,
-   1.812
+   1.813
   ],
   "AU": [
    103,
@@ -84,9 +89,9 @@
   ],
   "IN": [
    273,
-   239,
+   273,
    1.527,
-   1.293
+   1.527
   ],
   "NL": [
    28,
@@ -102,19 +107,19 @@
   ],
   "IT": [
    34,
-   33,
+   34,
    0.716,
    0.716
   ],
   "SE": [
    55,
-   54,
+   55,
    0.698,
-   0.697
+   0.698
   ],
   "BR": [
    64,
-   62,
+   63,
    0.391,
    0.391
   ],
@@ -132,15 +137,15 @@
   ],
   "DK": [
    18,
-   17,
+   18,
    0.349,
-   0.339
+   0.349
   ],
   "SA": [
    64,
-   59,
+   64,
    0.299,
-   0.283
+   0.299
   ],
   "IL": [
    50,
@@ -192,9 +197,9 @@
   ],
   "TH": [
    46,
-   44,
+   45,
    0.145,
-   0.142
+   0.144
   ],
   "PL": [
    10,
@@ -216,7 +221,7 @@
   ],
   "TR": [
    81,
-   80,
+   81,
    0.067,
    0.067
   ],
@@ -240,9 +245,9 @@
   ],
   "CL": [
    21,
-   20,
+   21,
    0.058,
-   0.056
+   0.058
   ],
   "ID": [
    35,
@@ -264,9 +269,9 @@
   ],
   "HU": [
    6,
-   4,
+   5,
    0.042,
-   0.036
+   0.037
   ],
   "PH": [
    20,
@@ -300,9 +305,9 @@
   ],
   "EG": [
    3,
-   0,
+   3,
    0.006,
-   0.0
+   0.006
   ],
   "VN": [
    2,
@@ -404,7 +409,7 @@
   },
   {
    "ticker": "ITCHOTELS.NS",
-   "name": "New Issuer: BB Company ID:183206",
+   "name": "ITC Hotels Limited",
    "yname": "ITC Hotels Limited",
    "score": 0.0
   },
@@ -434,13 +439,13 @@
   },
   {
    "ticker": "TALABAT.AE",
-   "name": "New Issuer: BB Company ID:72035566",
+   "name": "Talabat Holding plc",
    "yname": "Talabat Holding plc",
    "score": 0.0
   },
   {
    "ticker": "8313.SR",
-   "name": "New Issuer: BB Company ID:71655234",
+   "name": "Rasan Information Technology Company",
    "yname": "Rasan Information Technology Company",
    "score": 0.0
   },
@@ -452,7 +457,7 @@
   },
   {
    "ticker": "2026.HK",
-   "name": "New Issuer: BB Company ID:71327236",
+   "name": "Pony AI Inc.",
    "yname": "Pony AI Inc.",
    "score": 0.0
   },
@@ -464,25 +469,25 @@
   },
   {
    "ticker": "PREMIERENE.NS",
-   "name": "New Issuer: BB Company ID:20732815",
+   "name": "Premier Energies Limited",
    "yname": "Premier Energies Limited",
    "score": 0.0
   },
   {
    "ticker": "BHARTIHEXA.NS",
-   "name": "New Issuer: BB Company ID:21672911",
+   "name": "Bharti Hexacom Limited",
    "yname": "Bharti Hexacom Limited",
    "score": 0.0
   },
   {
    "ticker": "BAJAJHFL.NS",
-   "name": "New Issuer: BB Company ID:27928662",
+   "name": "Bajaj Housing Finance Limited",
    "yname": "Bajaj Housing Finance Limited",
    "score": 0.0
   },
   {
    "ticker": "3931.HK",
-   "name": "New Issuer: BB Company ID:70038993",
+   "name": "CALB Group Co., Ltd.",
    "yname": "CALB Group Co., Ltd.",
    "score": 0.0
   },
@@ -494,7 +499,7 @@
   },
   {
    "ticker": "688702.SS",
-   "name": "New Issuer: BB Company ID:37276143",
+   "name": "Suzhou Centec Communications Co., Ltd.",
    "yname": "Suzhou Centec Communications Co., Ltd.",
    "score": 0.0
   },
@@ -518,7 +523,7 @@
   },
   {
    "ticker": "4017.SR",
-   "name": "New Issuer: BB Company ID:71589552",
+   "name": "Dr. Soliman Abdel Kader Fakeeh Hospital Company",
    "yname": "Dr. Soliman Abdel Kader Fakeeh Hospital Company",
    "score": 0.0
   },
@@ -542,13 +547,13 @@
   },
   {
    "ticker": "300779.SZ",
-   "name": "New Issuer: BB Company ID:28698077",
+   "name": "Qingdao Huicheng Environmental Technology Group Co., Ltd.",
    "yname": "Qingdao Huicheng Environmental Technology Group Co., Ltd.",
    "score": 0.0
   },
   {
    "ticker": "PASEU.IS",
-   "name": "New Issuer: BB Company ID:67720311",
+   "name": "Pasifik Eurasia Lojistik Dis Ticaret A.S.",
    "yname": "Pasifik Eurasia Lojistik Dis Ticaret A.S.",
    "score": 0.0
   },
@@ -560,7 +565,7 @@
   },
   {
    "ticker": "IEYHO.IS",
-   "name": "New Issuer: BB Company ID:376108",
+   "name": "Isiklar Enerji ve Yapi Holding A.S.",
    "yname": "Isiklar Enerji ve Yapi Holding A.S.",
    "score": 0.0
   },
@@ -572,13 +577,13 @@
   },
   {
    "ticker": "ODINE.IS",
-   "name": "New Issuer: BB Company ID:69455999",
+   "name": "Odine Solutions Teknoloji Ticaret ve Sanayi A.S.",
    "yname": "Odine Solutions Teknoloji Ticaret ve Sanayi A.S.",
    "score": 0.0
   }
  ],
  "price_check": {
-  "geprueft": 3502,
-  "mit_kursen": 3465
+  "geprueft": 3521,
+  "mit_kursen": 3520
  }
 }

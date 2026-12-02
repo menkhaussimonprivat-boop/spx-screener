@@ -7,8 +7,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "ADCB.AE: unbekannt",
-"ADCB.AD: unbekannt"
-]
+"ADCB.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AEA000801018": {
 "checked": "2026-12-02",
@@ -18,8 +20,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "ADIB.AE: unbekannt",
-"ADIB.AD: unbekannt"
-]
+"ADIB.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AEA002001013": {
 "checked": "2026-12-02",
@@ -29,8 +33,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "ALDAR.AE: unbekannt",
-"ALDAR.AD: unbekannt"
-]
+"ALDAR.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AEA003001012": {
 "checked": "2026-12-02",
@@ -48,8 +54,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "ADNOCDIS.AE: unbekannt",
-"ADNOCDIS.AD: unbekannt"
-]
+"ADNOCDIS.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AEA006501018": {
 "checked": "2026-12-02",
@@ -59,8 +67,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "MODON.AE: unbekannt",
-"MODON.AD: unbekannt"
-]
+"MODON.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AEA007301012": {
 "checked": "2026-12-02",
@@ -70,8 +80,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "ADNOCDRI.AE: unbekannt",
-"ADNOCDRI.AD: unbekannt"
-]
+"ADNOCDRI.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AED000201015": {
 "checked": "2026-12-02",
@@ -121,8 +133,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "ETISALAT.AE: unbekannt",
-"ETISALAT.AD: unbekannt"
-]
+"ETISALAT.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AEE000701012": {
 "checked": "2026-12-02",
@@ -156,8 +170,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "BOROUGE.AE: unbekannt",
-"BOROUGE.AD: unbekannt"
-]
+"BOROUGE.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AEE01110S227": {
 "checked": "2026-12-02",
@@ -181,10 +197,12 @@
 "how": "offen",
 "symbol": null,
 "tried": [
-"ISIN: kein Treffer",
+"ISIN: AMR.AB",
 "AMR.AE: unbekannt",
-"AMR.AD: unbekannt"
-]
+"AMR.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AEE01195A234": {
 "checked": "2026-12-02",
@@ -194,8 +212,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "ADNOCGAS.AE: unbekannt",
-"ADNOCGAS.AD: unbekannt"
-]
+"ADNOCGAS.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AEE01200P230": {
 "checked": "2026-12-02",
@@ -205,8 +225,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "PRESIGHT.AE: unbekannt",
-"PRESIGHT.AD: unbekannt"
-]
+"PRESIGHT.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AEE01268A239": {
 "checked": "2026-12-02",
@@ -216,8 +238,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "ADNOCLS.AE: unbekannt",
-"ADNOCLS.AD: unbekannt"
-]
+"ADNOCLS.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AEE01370P249": {
 "checked": "2026-12-02",
@@ -235,8 +259,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "AGILITY.AE: unbekannt",
-"AGILITY.AD: unbekannt"
-]
+"AGILITY.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AEE01456N241": {
 "checked": "2026-12-02",
@@ -246,8 +272,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "NMDCENR.AE: unbekannt",
-"NMDCENR.AD: unbekannt"
-]
+"NMDCENR.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AEE01487L240": {
 "checked": "2026-12-02",
@@ -257,8 +285,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "LULU.AE: unbekannt",
-"LULU.AD: unbekannt"
-]
+"LULU.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AEE01569T248": {
 "checked": "2026-12-02",
@@ -276,8 +306,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "FERTIGLB.AE: unbekannt",
-"FERTIGLB.AD: unbekannt"
-]
+"FERTIGLB.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AEM001001019": {
 "checked": "2026-12-02",
@@ -287,8 +319,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "2POINTZE.AE: unbekannt",
-"2POINTZE.AD: unbekannt"
-]
+"2POINTZE.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AEN000101016": {
 "checked": "2026-12-02",
@@ -298,8 +332,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "FAB.AE: unbekannt",
-"FAB.AD: unbekannt"
-]
+"FAB.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AEN000401010": {
 "checked": "2026-12-02",
@@ -309,8 +345,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "NMDC.AE: unbekannt",
-"NMDC.AD: unbekannt"
-]
+"NMDC.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AER000401011": {
 "checked": "2026-12-02",
@@ -320,8 +358,10 @@
 "tried": [
 "ISIN: kein Treffer",
 "APEX.AE: unbekannt",
-"APEX.AD: unbekannt"
-]
+"APEX.AD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AN8068571086": {
 "checked": "2026-12-02",
@@ -1314,8 +1354,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"TNET.BR: unbekannt"
-]
+"TNET.BR: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "BE0974256852": {
 "checked": "2026-12-02",
@@ -1536,12 +1578,16 @@
 "BMG4600H1198": {
 "checked": "2026-12-02",
 "country": "HK",
-"how": "offen",
-"symbol": null,
+"how": "kurs",
+"score": 1.0,
+"symbol": "0754.HK",
 "tried": [
 "ISIN: kein Treffer",
-"0754.HK: unbekannt"
-]
+"0754.HK: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2,
+"yname": "Hopson Development Holdings Limited"
 },
 "BMG507361001": {
 "checked": "2026-12-02",
@@ -1682,11 +1728,11 @@
 "BRAXIAA12PC7": {
 "checked": "2026-12-02",
 "country": "BR",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer"
-]
+"how": "name",
+"score": 1.0,
+"symbol": "AXIA3.SA",
+"v": 2,
+"yname": "AXIA Energia SA"
 },
 "BRAXIAACNOR0": {
 "checked": "2026-12-02",
@@ -1991,8 +2037,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"NEOE3.SA: unbekannt"
-]
+"NEOE3.SA: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "BRPETRACNOR9": {
 "checked": "2026-12-02",
@@ -3413,12 +3461,11 @@
 "CLP3697S1034": {
 "checked": "2026-12-02",
 "country": "CL",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer",
-"ANDINAB.SN: unbekannt"
-]
+"how": "name",
+"score": 1.0,
+"symbol": "ANDINA-B.SN",
+"v": 2,
+"yname": "Embotelladora Andina S.A."
 },
 "CLP371861061": {
 "checked": "2026-12-02",
@@ -8143,12 +8190,16 @@
 "DE0006062144": {
 "checked": "2026-12-02",
 "country": "DE",
-"how": "offen",
-"symbol": null,
+"how": "kurs",
+"score": 1.0,
+"symbol": "1COV.DE",
 "tried": [
 "ISIN: CVVTF",
-"1COV.DE: unbekannt"
-]
+"1COV.DE: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2,
+"yname": "Covestro AG"
 },
 "DE0006070006": {
 "checked": "2026-12-02",
@@ -8532,8 +8583,10 @@
 "how": "offen",
 "symbol": null,
 "tried": [
-"ISIN: 0M0A.IL"
-]
+"ISIN: 0M0A.IL",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "DK0010244425": {
 "checked": "2026-12-02",
@@ -8578,12 +8631,11 @@
 "DK0060094928": {
 "checked": "2026-12-02",
 "country": "DK",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer",
-"ORSTED.CO: anderer Name (Ørsted A/S)"
-]
+"how": "isin",
+"score": 1.0,
+"symbol": "ORSTED.CO",
+"v": 2,
+"yname": "Ørsted A/S"
 },
 "DK0060252690": {
 "checked": "2026-12-02",
@@ -8676,26 +8728,53 @@
 "EGS48031C016": {
 "checked": "2026-12-02",
 "country": "EG",
-"how": "isin",
+"how": "kurs",
+"nopx": [
+"EGS48031C016.CA"
+],
 "score": 1.0,
-"symbol": "EGS48031C016.CA",
-"yname": "Telecom Egypt"
+"symbol": "ETEL.CA",
+"tried": [
+"ISIN: EGS48031C016.CA",
+"ETEL.CA: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2,
+"yname": "Telecom Egypt Company"
 },
 "EGS60121C018": {
 "checked": "2026-12-02",
 "country": "EG",
-"how": "isin",
+"how": "kurs",
+"nopx": [
+"EGS60121C018.CA"
+],
 "score": 1.0,
-"symbol": "EGS60121C018.CA",
-"yname": "Commercial International Bank-E"
+"symbol": "COMI.CA",
+"tried": [
+"ISIN: EGS60121C018.CA",
+"COMI.CA: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2,
+"yname": "Commercial International Bank Egypt (CIB) S.A.E."
 },
 "EGS691S1C011": {
 "checked": "2026-12-02",
 "country": "EG",
-"how": "isin",
-"score": 0.0,
-"symbol": "EGS691S1C011.CA",
-"yname": "T M G Holding"
+"how": "kurs",
+"nopx": [
+"EGS691S1C011.CA"
+],
+"score": 1.0,
+"symbol": "TMGH.CA",
+"tried": [
+"ISIN: EGS691S1C011.CA",
+"TMGH.CA: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2,
+"yname": "Talaat Moustafa Group Holding"
 },
 "ES0105025003": {
 "checked": "2026-12-02",
@@ -9076,12 +9155,11 @@
 "FR0000053951": {
 "checked": "2026-12-02",
 "country": "FR",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer",
-"AIRB.PA: unbekannt"
-]
+"how": "name",
+"score": 1.0,
+"symbol": "AI.PA",
+"v": 2,
+"yname": "L'Air Liquide S.A."
 },
 "FR0000064578": {
 "checked": "2026-12-02",
@@ -9190,12 +9268,16 @@
 "FR0000121147": {
 "checked": "2026-12-02",
 "country": "IT",
-"how": "offen",
-"symbol": null,
+"how": "kurs",
+"score": 1.0,
+"symbol": "1FRVIA.MI",
 "tried": [
 "ISIN: FRVIA.PA",
-"1FRVIA.MI: unbekannt"
-]
+"1FRVIA.MI: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2,
+"yname": "Forvia SE"
 },
 "FR0000121220": {
 "checked": "2026-12-02",
@@ -9424,20 +9506,20 @@
 "FR0011149590": {
 "checked": "2026-12-02",
 "country": "FR",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer"
-]
+"how": "name",
+"score": 1.0,
+"symbol": "OR.PA",
+"v": 2,
+"yname": "L'Oréal S.A."
 },
 "FR0011532431": {
 "checked": "2026-12-02",
 "country": "FR",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer"
-]
+"how": "name",
+"score": 1.0,
+"symbol": "SW.PA",
+"v": 2,
+"yname": "Sodexo S.A."
 },
 "FR0012333284": {
 "checked": "2026-12-02",
@@ -9466,11 +9548,11 @@
 "FR0013215407": {
 "checked": "2026-12-02",
 "country": "FR",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer"
-]
+"how": "name",
+"score": 1.0,
+"symbol": "ENGI.PA",
+"v": 2,
+"yname": "Engie SA"
 },
 "FR0013258662": {
 "checked": "2026-12-02",
@@ -9531,92 +9613,92 @@
 "FR001400C460": {
 "checked": "2026-12-02",
 "country": "FR",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer"
-]
+"how": "name",
+"score": 1.0,
+"symbol": "SW.PA",
+"v": 2,
+"yname": "Sodexo S.A."
 },
 "FR001400K6E0": {
 "checked": "2026-12-02",
 "country": "FR",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer"
-]
+"how": "name",
+"score": 1.0,
+"symbol": "SW.PA",
+"v": 2,
+"yname": "Sodexo S.A."
 },
 "FR001400S2Z6": {
 "checked": "2026-12-02",
 "country": "FR",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer"
-]
+"how": "name",
+"score": 1.0,
+"symbol": "SW.PA",
+"v": 2,
+"yname": "Sodexo S.A."
 },
 "FR001400T5U9": {
 "checked": "2026-12-02",
 "country": "FR",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer"
-]
+"how": "name",
+"score": 1.0,
+"symbol": "AI.PA",
+"v": 2,
+"yname": "L'Air Liquide S.A."
 },
 "FR001400U6U4": {
 "checked": "2026-12-02",
 "country": "FR",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer"
-]
+"how": "name",
+"score": 1.0,
+"symbol": "ENGI.PA",
+"v": 2,
+"yname": "Engie SA"
 },
 "FR001400UH43": {
 "checked": "2026-12-02",
 "country": "FR",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer"
-]
+"how": "name",
+"score": 1.0,
+"symbol": "OR.PA",
+"v": 2,
+"yname": "L'Oréal S.A."
 },
 "FR0014010OO5": {
 "checked": "2026-12-02",
 "country": "FR",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer"
-]
+"how": "name",
+"score": 1.0,
+"symbol": "AI.PA",
+"v": 2,
+"yname": "L'Air Liquide S.A."
 },
 "FR0014011RO6": {
 "checked": "2026-12-02",
 "country": "FR",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer"
-]
+"how": "name",
+"score": 1.0,
+"symbol": "SW.PA",
+"v": 2,
+"yname": "Sodexo S.A."
 },
 "FR0014012X74": {
 "checked": "2026-12-02",
 "country": "FR",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer"
-]
+"how": "name",
+"score": 1.0,
+"symbol": "ENGI.PA",
+"v": 2,
+"yname": "Engie SA"
 },
 "FR0014013RC7": {
 "checked": "2026-12-02",
 "country": "FR",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer"
-]
+"how": "name",
+"score": 1.0,
+"symbol": "OR.PA",
+"v": 2,
+"yname": "L'Oréal S.A."
 },
 "GB0000456144": {
 "checked": "2026-12-02",
@@ -10025,8 +10107,11 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"EVR.L: unbekannt"
-]
+"EVR.L: unbekannt",
+"EVR.IL: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "GB00B7FC0762": {
 "checked": "2026-12-02",
@@ -10035,8 +10120,11 @@
 "symbol": null,
 "tried": [
 "ISIN: NMMCF",
-"NMC.L: unbekannt"
-]
+"NMC.L: unbekannt",
+"NMC.IL: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "GB00B8C3BL03": {
 "checked": "2026-12-02",
@@ -10316,8 +10404,11 @@
 "how": "offen",
 "symbol": null,
 "tried": [
-"TUI.L: unbekannt"
-]
+"TUI.L: unbekannt",
+"TUI.IL: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "GRS003003035": {
 "checked": "2026-12-02",
@@ -10350,8 +10441,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"FFGRP.AT: unbekannt"
-]
+"FFGRP.AT: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "GRS419003009": {
 "checked": "2026-12-02",
@@ -10806,7 +10899,10 @@
 "country": "HK",
 "how": "offen",
 "symbol": null,
-"tried": []
+"tried": [
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "HU0000061726": {
 "checked": "2026-12-02",
@@ -10819,12 +10915,16 @@
 "HU0000073507": {
 "checked": "2026-12-02",
 "country": "HU",
-"how": "offen",
-"symbol": null,
+"how": "kurs",
+"score": 0.67,
+"symbol": "MTELEKOM.BD",
 "tried": [
 "ISIN: kein Treffer",
-"MTELEKOM.BD: unbekannt"
-]
+"MTELEKOM.BD: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2,
+"yname": "Magyar Telekom Távközlési Nyilvánosan Müködö Részvénytársaság"
 },
 "HU0000110226": {
 "checked": "2026-12-02",
@@ -10837,10 +10937,16 @@
 "HU0000123096": {
 "checked": "2026-12-02",
 "country": "HU",
-"how": "kuerzel",
-"score": 1.0,
-"symbol": "RICHT.BD",
-"yname": "RICHTER"
+"how": "offen",
+"nopx": [
+"RICHT.BD"
+],
+"symbol": null,
+"tried": [
+"ISIN: kein Treffer",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "HU0000153937": {
 "checked": "2026-12-02",
@@ -11791,7 +11897,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "LT.BO",
+"symbol": "LT.NS",
+"v": 2,
 "yname": "Larsen & Toubro Limited"
 },
 "INE018E01016": {
@@ -11807,7 +11914,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "JSWSTEEL.BO",
+"symbol": "JSWSTEEL.NS",
+"v": 2,
 "yname": "JSW Steel Limited"
 },
 "INE01EA01019": {
@@ -11839,7 +11947,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "MAXHEALTH.BO",
+"symbol": "MAXHEALTH.NS",
+"v": 2,
 "yname": "Max Healthcare Institute Limited"
 },
 "INE028A01039": {
@@ -11887,7 +11996,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "HINDALCO.BO",
+"symbol": "HINDALCO.NS",
+"v": 2,
 "yname": "Hindalco Industries Limited"
 },
 "INE040A01034": {
@@ -11912,6 +12022,7 @@
 "how": "kuerzel",
 "score": 1.0,
 "symbol": "EMBASSY.BO",
+"v": 2,
 "yname": "Embassy Office Parks REIT"
 },
 "INE042A01014": {
@@ -11951,7 +12062,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "INDHOTEL.BO",
+"symbol": "INDHOTEL.NS",
+"v": 2,
 "yname": "The Indian Hotels Company Limited"
 },
 "INE053F01010": {
@@ -11991,7 +12103,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "EICHERMOT.BO",
+"symbol": "EICHERMOT.NS",
+"v": 2,
 "yname": "Eicher Motors Limited"
 },
 "INE066F01020": {
@@ -12031,7 +12144,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "WIPRO.BO",
+"symbol": "WIPRO.NS",
+"v": 2,
 "yname": "Wipro Limited"
 },
 "INE079A01024": {
@@ -12039,7 +12153,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "AMBUJACEM.BO",
+"symbol": "AMBUJACEM.NS",
+"v": 2,
 "yname": "Ambuja Cements Limited"
 },
 "INE07Y701011": {
@@ -12055,7 +12170,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "TATASTEEL.BO",
+"symbol": "TATASTEEL.NS",
+"v": 2,
 "yname": "Tata Steel Limited"
 },
 "INE084A01016": {
@@ -12071,7 +12187,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "DRREDDY.BO",
+"symbol": "DRREDDY.NS",
+"v": 2,
 "yname": "Dr. Reddy's Laboratories Limited"
 },
 "INE090A01021": {
@@ -12087,7 +12204,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "IDFCFIRSTB.BO",
+"symbol": "IDFCFIRSTB.NS",
+"v": 2,
 "yname": "IDFC First Bank Limited"
 },
 "INE093A01041": {
@@ -12215,7 +12333,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "ABB.BO",
+"symbol": "ABB.NS",
+"v": 2,
 "yname": "ABB India Limited"
 },
 "INE118A01012": {
@@ -12223,7 +12342,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "BAJAJHLDNG.BO",
+"symbol": "BAJAJHLDNG.NS",
+"v": 2,
 "yname": "Bajaj Holdings & Investment Limited"
 },
 "INE118H01025": {
@@ -12239,7 +12359,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "CHOLAFIN.BO",
+"symbol": "CHOLAFIN.NS",
+"v": 2,
 "yname": "Cholamandalam Investment and Finance Company Limited"
 },
 "INE121E01018": {
@@ -12247,7 +12368,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "JSWENERGY.BO",
+"symbol": "JSWENERGY.NS",
+"v": 2,
 "yname": "JSW Energy Limited"
 },
 "INE121J01017": {
@@ -12343,7 +12465,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "TMPV.BO",
+"symbol": "TMPV.NS",
+"v": 2,
 "yname": "Tata Motors Passenger Vehicles Limited"
 },
 "INE158A01026": {
@@ -12351,7 +12474,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "HEROMOTOCO.BO",
+"symbol": "HEROMOTOCO.NS",
+"v": 2,
 "yname": "Hero MotoCorp Limited"
 },
 "INE159A01016": {
@@ -12359,7 +12483,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "GLAXO.BO",
+"symbol": "GLAXO.NS",
+"v": 2,
 "yname": "GlaxoSmithKline Pharmaceuticals Limited"
 },
 "INE160A01022": {
@@ -12399,7 +12524,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "CASTROLIND.BO",
+"symbol": "CASTROLIND.NS",
+"v": 2,
 "yname": "Castrol India Limited"
 },
 "INE176B01034": {
@@ -12447,7 +12573,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "MARICO.BO",
+"symbol": "MARICO.NS",
+"v": 2,
 "yname": "Marico Limited"
 },
 "INE1CDF01017": {
@@ -12464,6 +12591,7 @@
 "how": "kuerzel",
 "score": 1.0,
 "symbol": "KRT.BO",
+"v": 2,
 "yname": "Knowledge Realty Trust"
 },
 "INE1NPP01017": {
@@ -12487,7 +12615,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "GVT&D.BO",
+"symbol": "GVT&D.NS",
+"v": 2,
 "yname": "GE Vernova T&D India Limited"
 },
 "INE200M01039": {
@@ -12551,7 +12680,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "PHOENIXLTD.BO",
+"symbol": "PHOENIXLTD.NS",
+"v": 2,
 "yname": "The Phoenix Mills Limited"
 },
 "INE212H01026": {
@@ -12607,7 +12737,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "GODREJIND.BO",
+"symbol": "GODREJIND.NS",
+"v": 2,
 "yname": "Godrej Industries Limited"
 },
 "INE237A01036": {
@@ -12615,7 +12746,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "KOTAKBANK.BO",
+"symbol": "KOTAKBANK.NS",
+"v": 2,
 "yname": "Kotak Mahindra Bank Limited"
 },
 "INE238A01034": {
@@ -12623,7 +12755,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "AXISBANK.BO",
+"symbol": "AXISBANK.NS",
+"v": 2,
 "yname": "Axis Bank Limited"
 },
 "INE239A01024": {
@@ -12631,7 +12764,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "NESTLEIND.BO",
+"symbol": "NESTLEIND.NS",
+"v": 2,
 "yname": "Nestlé India Limited"
 },
 "INE242A01010": {
@@ -12647,7 +12781,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "TATAPOWER.BO",
+"symbol": "TATAPOWER.NS",
+"v": 2,
 "yname": "The Tata Power Company Limited"
 },
 "INE249Z01020": {
@@ -12663,7 +12798,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "BHEL.BO",
+"symbol": "BHEL.NS",
+"v": 2,
 "yname": "Bharat Heavy Electricals Limited"
 },
 "INE259A01022": {
@@ -12671,7 +12807,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "COLPAL.BO",
+"symbol": "COLPAL.NS",
+"v": 2,
 "yname": "Colgate-Palmolive (India) Limited"
 },
 "INE260B01028": {
@@ -12679,7 +12816,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "GODFRYPHLP.BO",
+"symbol": "GODFRYPHLP.NS",
+"v": 2,
 "yname": "Godfrey Phillips India Limited"
 },
 "INE262H01021": {
@@ -12695,7 +12833,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "BEL.BO",
+"symbol": "BEL.NS",
+"v": 2,
 "yname": "Bharat Electronics Limited"
 },
 "INE267A01025": {
@@ -12703,7 +12842,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "HINDZINC.BO",
+"symbol": "HINDZINC.NS",
+"v": 2,
 "yname": "Hindustan Zinc Limited"
 },
 "INE271C01023": {
@@ -12727,7 +12867,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "TITAN.BO",
+"symbol": "TITAN.NS",
+"v": 2,
 "yname": "Titan Company Limited"
 },
 "INE281B01032": {
@@ -12735,7 +12876,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "LLOYDSME.BO",
+"symbol": "LLOYDSME.NS",
+"v": 2,
 "yname": "Lloyds Metals and Energy Limited"
 },
 "INE288B01029": {
@@ -12743,7 +12885,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "DEEPAKNTR.BO",
+"symbol": "DEEPAKNTR.NS",
+"v": 2,
 "yname": "Deepak Nitrite Limited"
 },
 "INE296A01032": {
@@ -12759,7 +12902,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "CUMMINSIND.BO",
+"symbol": "CUMMINSIND.NS",
+"v": 2,
 "yname": "Cummins India Limited"
 },
 "INE298J01013": {
@@ -12775,7 +12919,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "EXIDEIND.BO",
+"symbol": "EXIDEIND.NS",
+"v": 2,
 "yname": "Exide Industries Limited"
 },
 "INE303R01014": {
@@ -12807,7 +12952,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "BOSCHLTD.BO",
+"symbol": "BOSCHLTD.NS",
+"v": 2,
 "yname": "Bosch Limited"
 },
 "INE324D01010": {
@@ -12823,7 +12969,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "LUPIN.BO",
+"symbol": "LUPIN.NS",
+"v": 2,
 "yname": "Lupin Limited"
 },
 "INE335Y01020": {
@@ -12879,7 +13026,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "MPHASIS.BO",
+"symbol": "MPHASIS.NS",
+"v": 2,
 "yname": "Mphasis Limited"
 },
 "INE361B01024": {
@@ -12951,7 +13099,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "BHARTIARTL.BO",
+"symbol": "BHARTIARTL.NS",
+"v": 2,
 "yname": "Bharti Airtel Limited"
 },
 "INE398R01022": {
@@ -12975,7 +13124,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "UNOMINDA.BO",
+"symbol": "UNOMINDA.NS",
+"v": 2,
 "yname": "Uno Minda Limited"
 },
 "INE406A01037": {
@@ -13023,7 +13173,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "ADANIENT.BO",
+"symbol": "ADANIENT.NS",
+"v": 2,
 "yname": "Adani Enterprises Limited"
 },
 "INE424H01027": {
@@ -13037,13 +13188,11 @@
 "INE437A01024": {
 "checked": "2026-12-02",
 "country": "IN",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer",
-"APHS.NS: unbekannt",
-"APHS.BO: unbekannt"
-]
+"how": "isin",
+"score": 1.0,
+"symbol": "APOLLOHOSP.NS",
+"v": 2,
+"yname": "Apollo Hospitals Enterprise Limited"
 },
 "INE455K01017": {
 "checked": "2026-12-02",
@@ -13066,7 +13215,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "BAYERCROP.BO",
+"symbol": "BAYERCROP.NS",
+"v": 2,
 "yname": "Bayer CropScience Limited"
 },
 "INE463A01038": {
@@ -13074,7 +13224,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "BERGEPAINT.BO",
+"symbol": "BERGEPAINT.NS",
+"v": 2,
 "yname": "Berger Paints India Limited"
 },
 "INE465A01025": {
@@ -13082,7 +13233,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "BHARATFORG.BO",
+"symbol": "BHARATFORG.NS",
+"v": 2,
 "yname": "Bharat Forge Limited"
 },
 "INE466L01038": {
@@ -13106,7 +13258,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "3MINDIA.BO",
+"symbol": "3MINDIA.NS",
+"v": 2,
 "yname": "3M India Limited"
 },
 "INE472A01039": {
@@ -13114,7 +13267,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "BLUESTARCO.BO",
+"symbol": "BLUESTARCO.NS",
+"v": 2,
 "yname": "Blue Star Limited"
 },
 "INE473A01011": {
@@ -13122,7 +13276,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "LINDEINDIA.BO",
+"symbol": "LINDEINDIA.NS",
+"v": 2,
 "yname": "Linde India Limited"
 },
 "INE476A01022": {
@@ -13162,7 +13317,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "TVSMOTOR.BO",
+"symbol": "TVSMOTOR.NS",
+"v": 2,
 "yname": "TVS Motor Company Limited"
 },
 "INE498L01015": {
@@ -13186,7 +13342,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "SCHAEFFLER.BO",
+"symbol": "SCHAEFFLER.NS",
+"v": 2,
 "yname": "Schaeffler India Limited"
 },
 "INE522F01014": {
@@ -13210,7 +13367,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "KANSAINER.BO",
+"symbol": "KANSAINER.NS",
+"v": 2,
 "yname": "Kansai Nerolac Paints Limited"
 },
 "INE531E01026": {
@@ -13218,7 +13376,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "HINDCOPPER.BO",
+"symbol": "HINDCOPPER.NS",
+"v": 2,
 "yname": "Hindustan Copper Limited"
 },
 "INE540L01014": {
@@ -13242,7 +13401,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "EMAMILTD.BO",
+"symbol": "EMAMILTD.NS",
+"v": 2,
 "yname": "Emami Limited"
 },
 "INE562A01011": {
@@ -13282,7 +13442,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "NMDC.BO",
+"symbol": "NMDC.NS",
+"v": 2,
 "yname": "NMDC Limited"
 },
 "INE585B01010": {
@@ -13298,7 +13459,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "NLCINDIA.BO",
+"symbol": "NLCINDIA.NS",
+"v": 2,
 "yname": "NLC India Limited"
 },
 "INE591G01025": {
@@ -13322,7 +13484,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "PIIND.BO",
+"symbol": "PIIND.NS",
+"v": 2,
 "yname": "PI Industries Limited"
 },
 "INE619A01035": {
@@ -13338,7 +13501,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "UPL.BO",
+"symbol": "UPL.NS",
+"v": 2,
 "yname": "UPL Limited"
 },
 "INE634S01028": {
@@ -13362,7 +13526,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "SRF.BO",
+"symbol": "SRF.NS",
+"v": 2,
 "yname": "SRF Limited"
 },
 "INE660A01013": {
@@ -13402,7 +13567,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "TATAELXSI.BO",
+"symbol": "TATAELXSI.NS",
+"v": 2,
 "yname": "Tata Elxsi Limited"
 },
 "INE670K01029": {
@@ -13418,7 +13584,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "HONAUT.BO",
+"symbol": "HONAUT.NS",
+"v": 2,
 "yname": "Honeywell Automation India Limited"
 },
 "INE674K01013": {
@@ -13434,7 +13601,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "TORNTPHARM.BO",
+"symbol": "TORNTPHARM.NS",
+"v": 2,
 "yname": "Torrent Pharmaceuticals Limited"
 },
 "INE686F01025": {
@@ -13442,7 +13610,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "UBL.BO",
+"symbol": "UBL.NS",
+"v": 2,
 "yname": "United Breweries Limited"
 },
 "INE692A01016": {
@@ -13474,7 +13643,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "APLAPOLLO.BO",
+"symbol": "APLAPOLLO.NS",
+"v": 2,
 "yname": "APL Apollo Tubes Limited"
 },
 "INE704J01044": {
@@ -13498,7 +13668,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "SHRIRAMFIN.BO",
+"symbol": "SHRIRAMFIN.NS",
+"v": 2,
 "yname": "Shriram Finance Limited"
 },
 "INE726G01019": {
@@ -13602,7 +13773,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "AARTIIND.BO",
+"symbol": "AARTIIND.NS",
+"v": 2,
 "yname": "Aarti Industries Limited"
 },
 "INE774D01024": {
@@ -13618,7 +13790,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "MOTHERSON.BO",
+"symbol": "MOTHERSON.NS",
+"v": 2,
 "yname": "Samvardhana Motherson International Limited"
 },
 "INE776C01039": {
@@ -13634,7 +13807,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "BALKRISIND.BO",
+"symbol": "BALKRISIND.NS",
+"v": 2,
 "yname": "Balkrishna Industries Limited"
 },
 "INE795G01014": {
@@ -13656,13 +13830,11 @@
 "INE811K01011": {
 "checked": "2026-12-02",
 "country": "IN",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer",
-"PEPL.NS: unbekannt",
-"PEPL.BO: unbekannt"
-]
+"how": "isin",
+"score": 1.0,
+"symbol": "PRESTIGE.NS",
+"v": 2,
+"yname": "Prestige Estates Projects Limited"
 },
 "INE813H01021": {
 "checked": "2026-12-02",
@@ -13693,7 +13865,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "JKCEMENT.BO",
+"symbol": "JKCEMENT.NS",
+"v": 2,
 "yname": "J.K. Cement Limited"
 },
 "INE844O01030": {
@@ -13717,7 +13890,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "TRENT.BO",
+"symbol": "TRENT.NS",
+"v": 2,
 "yname": "Trent Limited"
 },
 "INE854D01024": {
@@ -13741,7 +13915,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "KEI.BO",
+"symbol": "KEI.NS",
+"v": 2,
 "yname": "KEI Industries Limited"
 },
 "INE880J01026": {
@@ -13757,7 +13932,8 @@
 "country": "IN",
 "how": "isin",
 "score": 1.0,
-"symbol": "OFSS.BO",
+"symbol": "OFSS.NS",
+"v": 2,
 "yname": "Oracle Financial Services Software Limited"
 },
 "INE883A01011": {
@@ -14654,8 +14830,10 @@
 "how": "offen",
 "symbol": null,
 "tried": [
-"ISIN: kein Treffer"
-]
+"ISIN: kein Treffer",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "JP3164820007": {
 "checked": "2026-12-02",
@@ -14992,8 +15170,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"9508.T: unbekannt"
-]
+"9508.T: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "JP3246500007": {
 "checked": "2026-12-02",
@@ -17878,13 +18058,17 @@
 "KR7001570001": {
 "checked": "2026-12-02",
 "country": "KR",
-"how": "offen",
-"symbol": null,
+"how": "kurs",
+"score": 1.0,
+"symbol": "001570.KQ",
 "tried": [
 "ISIN: kein Treffer",
 "001570.KS: unbekannt",
-"001570.KQ: unbekannt"
-]
+"001570.KQ: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2,
+"yname": "Kum Yang Co Ltd"
 },
 "KR7002380004": {
 "checked": "2026-12-02",
@@ -19385,12 +19569,11 @@
 "KYG4672N1198": {
 "checked": "2026-12-02",
 "country": "HK",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: HCM.L",
-"0013.HK: unbekannt"
-]
+"how": "kuerzel",
+"score": 1.0,
+"symbol": "0013.HK",
+"v": 2,
+"yname": "HUTCHMED (China) Limited"
 },
 "KYG4818G1010": {
 "checked": "2026-12-02",
@@ -19547,12 +19730,16 @@
 "KYG608371046": {
 "checked": "2026-12-02",
 "country": "HK",
-"how": "offen",
-"symbol": null,
+"how": "kurs",
+"score": 1.0,
+"symbol": "0853.HK",
 "tried": [
 "ISIN: kein Treffer",
-"0853.HK: unbekannt"
-]
+"0853.HK: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2,
+"yname": "MicroPort Scientific Corporation"
 },
 "KYG6145U1094": {
 "checked": "2026-12-02",
@@ -21121,8 +21308,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"AP.PS: unbekannt"
-]
+"AP.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY0486V1154": {
 "checked": "2026-12-02",
@@ -21131,8 +21320,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"AC.PS: unbekannt"
-]
+"AC.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY0488F1004": {
 "checked": "2026-12-02",
@@ -21141,8 +21332,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"ALI.PS: unbekannt"
-]
+"ALI.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY077751022": {
 "checked": "2026-12-02",
@@ -21151,8 +21344,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"BDO.PS: unbekannt"
-]
+"BDO.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY0967S1694": {
 "checked": "2026-12-02",
@@ -21161,8 +21356,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"BPI.PS: unbekannt"
-]
+"BPI.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY1001H1024": {
 "checked": "2026-12-02",
@@ -21171,8 +21368,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"ACEN.PS: unbekannt"
-]
+"ACEN.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY2088F1004": {
 "checked": "2026-12-02",
@@ -21181,8 +21380,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"DMC.PS: unbekannt"
-]
+"DMC.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY272571498": {
 "checked": "2026-12-02",
@@ -21191,8 +21392,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"GLO.PS: unbekannt"
-]
+"GLO.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY290451046": {
 "checked": "2026-12-02",
@@ -21201,8 +21404,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"GTCAP.PS: unbekannt"
-]
+"GTCAP.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY411571011": {
 "checked": "2026-12-02",
@@ -21211,8 +21416,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"ICT.PS: unbekannt"
-]
+"ICT.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY444251177": {
 "checked": "2026-12-02",
@@ -21221,8 +21428,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"JGS.PS: unbekannt"
-]
+"JGS.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY4466S1007": {
 "checked": "2026-12-02",
@@ -21231,8 +21440,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"JFC.PS: unbekannt"
-]
+"JFC.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY5764J1483": {
 "checked": "2026-12-02",
@@ -21241,8 +21452,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"MER.PS: unbekannt"
-]
+"MER.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY6028G1361": {
 "checked": "2026-12-02",
@@ -21251,8 +21464,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"MBT.PS: unbekannt"
-]
+"MBT.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY6142T1052": {
 "checked": "2026-12-02",
@@ -21261,8 +21476,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"MONDE.PS: unbekannt"
-]
+"MONDE.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY7072Q1032": {
 "checked": "2026-12-02",
@@ -21271,8 +21488,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"TEL.PS: unbekannt"
-]
+"TEL.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY716171079": {
 "checked": "2026-12-02",
@@ -21281,8 +21500,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"PGOLD.PS: unbekannt"
-]
+"PGOLD.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY7628G1124": {
 "checked": "2026-12-02",
@@ -21291,8 +21512,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"SCC.PS: unbekannt"
-]
+"SCC.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY8076N1120": {
 "checked": "2026-12-02",
@@ -21301,8 +21524,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"SMPH.PS: unbekannt"
-]
+"SMPH.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PHY9297P1004": {
 "checked": "2026-12-02",
@@ -21311,8 +21536,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"URC.PS: unbekannt"
-]
+"URC.PS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "PLBRE0000012": {
 "checked": "2026-12-02",
@@ -21589,12 +21816,11 @@
 "SA0007879048": {
 "checked": "2026-12-02",
 "country": "SA",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer",
-"RIBL.SR: unbekannt"
-]
+"how": "isin",
+"score": 1.0,
+"symbol": "1010.SR",
+"v": 2,
+"yname": "Riyad Bank"
 },
 "SA0007879055": {
 "checked": "2026-12-02",
@@ -21727,12 +21953,11 @@
 "SA000A0D9HK3": {
 "checked": "2026-12-02",
 "country": "SA",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer",
-"ALBI.SR: unbekannt"
-]
+"how": "isin",
+"score": 1.0,
+"symbol": "1140.SR",
+"v": 2,
+"yname": "Bank Albilad"
 },
 "SA000A0DM9P2": {
 "checked": "2026-12-02",
@@ -21809,12 +22034,11 @@
 "SA000A0MQCJ2": {
 "checked": "2026-12-02",
 "country": "SA",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer",
-"KAYAN.SR: unbekannt"
-]
+"how": "isin",
+"score": 1.0,
+"symbol": "2350.SR",
+"v": 2,
+"yname": "Saudi Kayan Petrochemical Company"
 },
 "SA000A0MR864": {
 "checked": "2026-12-02",
@@ -21843,12 +22067,11 @@
 "SA120GAH5617": {
 "checked": "2026-12-02",
 "country": "SA",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer",
-"PETROR.SR: unbekannt"
-]
+"how": "isin",
+"score": 1.0,
+"symbol": "2380.SR",
+"v": 2,
+"yname": "Rabigh Refining and Petrochemical Company"
 },
 "SA121053DR18": {
 "checked": "2026-12-02",
@@ -21909,12 +22132,11 @@
 "SA132GSGS910": {
 "checked": "2026-12-02",
 "country": "SA",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer",
-"SEERA.SR: unbekannt"
-]
+"how": "isin",
+"score": 1.0,
+"symbol": "1810.SR",
+"v": 2,
+"yname": "Seera Holding Group"
 },
 "SA1330R2TQ16": {
 "checked": "2026-12-02",
@@ -22359,12 +22581,11 @@
 "SE0009161052": {
 "checked": "2026-12-02",
 "country": "SE",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: EFE1.F",
-"SAGAD.ST: unbekannt"
-]
+"how": "kuerzel",
+"score": 1.0,
+"symbol": "SAGA-D.ST",
+"v": 2,
+"yname": "AB Sagax (publ)"
 },
 "SE0009922164": {
 "checked": "2026-12-02",
@@ -22913,12 +23134,11 @@
 "TH0101A10Z19": {
 "checked": "2026-12-02",
 "country": "TH",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: CHPFF, CPOF.DU, CPOF.SG",
-"CPF.BK: unbekannt"
-]
+"how": "kuerzel",
+"score": 1.0,
+"symbol": "CPF.BK",
+"v": 2,
+"yname": "Charoen Pokphand Foods Public Company Limited"
 },
 "TH0128B10Z17": {
 "checked": "2026-12-02",
@@ -23211,9 +23431,13 @@
 "THE013010016": {
 "checked": "2026-12-02",
 "country": "TH",
-"how": "kuerzel",
+"how": "name",
+"nopx": [
+"BANPU.BK"
+],
 "score": 1.0,
-"symbol": "BANPU.BK",
+"symbol": "BANPU-R.BK",
+"v": 2,
 "yname": "Banpu Public Company Limited"
 },
 "TRAAEFES91A9": {
@@ -23803,12 +24027,16 @@
 "TRETERA00013": {
 "checked": "2026-12-02",
 "country": "TR",
-"how": "offen",
-"symbol": null,
+"how": "kurs",
+"score": 1.0,
+"symbol": "TERA.IS",
 "tried": [
 "ISIN: kein Treffer",
-"TERA.IS: unbekannt"
-]
+"TERA.IS: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2,
+"yname": "Tera Yatirim Menkul Degerler A.S."
 },
 "TRETHAL00019": {
 "checked": "2026-12-02",
@@ -26745,8 +26973,11 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"SSA.L: unbekannt"
-]
+"SSA.L: unbekannt",
+"SSA.IL: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "US4824801009": {
 "checked": "2026-12-02",
@@ -26779,8 +27010,10 @@
 "symbol": null,
 "tried": [
 "ISIN: kein Treffer",
-"KVUE: unbekannt"
-]
+"KVUE: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "US49271V1008": {
 "checked": "2026-12-02",
@@ -27572,8 +27805,10 @@
 "how": "offen",
 "symbol": null,
 "tried": [
-"ISIN: kein Treffer"
-]
+"ISIN: kein Treffer",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "US74144T1088": {
 "checked": "2026-12-02",
@@ -27978,12 +28213,11 @@
 "US8565522039": {
 "checked": "2026-12-02",
 "country": "GB",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: SBID.IL",
-"SBID.L: unbekannt"
-]
+"how": "isin",
+"score": 1.0,
+"symbol": "SBID.IL",
+"v": 2,
+"yname": "State Bank of India"
 },
 "US8574771031": {
 "checked": "2026-12-02",
