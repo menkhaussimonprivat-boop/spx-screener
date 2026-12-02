@@ -48,6 +48,8 @@ DEFAULTS: dict[str, Any] = {
         "band_pct": 10.0, "whale_len": 5, "peak_sep": 2.0,
         "liq_len": 5,
     },
+    # Entspricht den Standard-Eingaben im Abschnitt »Elliott-Wellen und Fibonacci« des TradingView-Indikators.
+    "elliott": {"len_l": 13, "len_s": 5, "strict": True},
     "fundamentals": {
         "max_age_days": 7,       # Bilanzen und Schätzungen höchstens so alt
         "history_years": 10,

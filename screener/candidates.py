@@ -78,7 +78,7 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
     if not frames:
         return out
     D = bt.from_arrays(export_prices.to_arrays(frames, "1900-01-01"), sector_of)
-    F = bt.build_features(D, sec_cache, yh_cache, cfg, with_vh=any(s.get("vh") for s in setups))
+    F = bt.build_features(D, sec_cache, yh_cache, cfg, with_vh=any(s.get("vh") for s in setups), with_ew=any(s.get("ew") for s in setups))
     L, X = strategies.build(D, F, cfg, control=False)
     by_key = {s.key: s for s in L}
     T = len(D.dates)

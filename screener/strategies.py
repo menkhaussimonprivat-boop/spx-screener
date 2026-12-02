@@ -142,12 +142,64 @@ def build(D: bt.Data, F: dict[str, np.ndarray], cfg: dict, control: bool = True)
               info={"hold": "solange die Qualität hält", "group": "Qualität",
                     "note": "Der Vergleich benachteiligt Qualität: Schwache Firmen, die untergingen, fehlen in der Liste. Übrig sind die, die sich erholt haben."}),
         ]
+    L += elliott_rules(D, F, cfg)
     if control:
         rng = np.random.default_rng(7)
         L.append(S("ctl_random", "Kontrolle: Zufallskäufe", "kontrolle",
                    "Zufällige Käufe, Verkauf nach 6 Monaten. Muss beim Durchschnitt landen, sonst rechnet der Test falsch.",
                    rng.random(D.C.shape) < 0.002, max_hold=126, info={"hold": "6 Monate", "group": "Kontrolle"}))
     return L, X
+
+
+def elliott_rules(D: bt.Data, F: dict[str, np.ndarray], cfg: dict) -> list[bt.Strategy]:
+    """Regeln aus dem Modul »Elliott-Wellen und Fibonacci« des TradingView-Indikators, auf Wochenkerzen.
+
+    Geprüft wird, was der Indikator zum jeweiligen Wochenschluss anzeigte: bestätigte Wendepunkte plus das vorläufige
+    Ende. Große Zählung = Wendepunkte mit 13 Wochen Abstand, kleine = 5 Wochen (Standard des Indikators).
+    """
+    S = bt.Strategy
+    ec = {**{"len_l": 13, "len_s": 5}, **(cfg.get("elliott") or {})}
+    zero = np.zeros(D.C.shape, dtype=bool)
+
+    def ev(key: str) -> np.ndarray:
+        return F[key] if key in F else zero
+
+    out: list[bt.Strategy] = []
+    for deg, n, kind, hold, days, label in (("l", int(ec["len_l"]), "lang", "6 Monate", 126, "große Zählung"),
+                                            ("s", int(ec["len_s"]), "swing", "3 Monate", 63, "kleine Zählung")):
+        sfx = "" if deg == "l" else "_s"
+        info = {"hold": hold, "group": "Elliott-Wellen", "ew": True}
+        base = f"{label[0].upper()}{label[1:]} des Indikators (Wendepunkte mit {n} Wochen Abstand)"
+        out += [
+            S(f"ew_w3{sfx}", f"Elliott: Welle 3 bestätigt ({label})", kind,
+              f"{base}: Kauf, sobald sie eine Welle 3 im Aufwärtsimpuls zeigt, der Kurs also nach einem höheren Tief über das Hoch "
+              f"von Welle 1 steigt. Verkauf nach {hold}n.", ev(f"ew3_{deg}"), max_hold=days,
+              info={**info, "note": "Der Vergleich benachteiligt Käufe in steigende Kurse etwas: Die Liste kennt nur Firmen, die bis heute im "
+                                    "Index sind, und unter ihnen haben sich die zuvor gefallenen besonders stark erholt."}),
+            S(f"ew_w4{sfx}", f"Elliott: Rücksetzer in Welle 4 ({label})", kind,
+              f"{base}: Kauf, sobald Welle 4 läuft und der Kurs zum Wochenschluss mindestens 38,2 % von Welle 3 zurückgegeben hat, "
+              f"ohne das Hoch von Welle 1 zu unterschreiten. Verkauf nach {hold}n.", ev(f"ew4_{deg}"), max_hold=days, info=info),
+            S(f"ew_w4_sys{sfx}", f"Elliott: Welle 4 mit Ziel und Stopp ({label})", kind,
+              f"{base}: Kauf wie beim Rücksetzer in Welle 4. Verkauf am Hoch von Welle 3 (Ziel) oder beim Schluss unter dem Hoch von "
+              f"Welle 1 (Zählung ungültig), spätestens nach {'12' if deg == 'l' else '6'} Monaten.",
+              ev(f"ew4_{deg}"), target=F.get(f"ew4_{deg}_tgt"), floor=F.get(f"ew4_{deg}_inv"), max_hold=2 * days,
+              info={**info, "hold": "bis Ziel oder Stopp"}),
+            S(f"ew_abc{sfx}", f"Elliott: Korrektur A-B-C am Ziel ({label})", kind,
+              f"{base}: Kauf, sobald nach einem fertigen Aufwärtsimpuls die Welle C der Korrektur so lang ist wie Welle A "
+              f"und über dem Start des Impulses bleibt. Verkauf nach {hold}n.", ev(f"ewc_{deg}"), max_hold=days, info=info),
+            S(f"ew_dn5{sfx}", f"Elliott: Abwärtsimpuls am Ziel ({label})", kind,
+              f"{base}: Kauf, sobald in einem Abwärtsimpuls die Welle 5 so lang ist wie Welle 1. Die Lehre erwartet danach eine "
+              f"Gegenbewegung. Verkauf nach {hold}n.", ev(f"ewd_{deg}"), max_hold=days, info=info),
+        ]
+    fib = {"hold": "6 Monate", "group": "Fibonacci", "ew": True}
+    out += [
+        S("fib_50", "Fibonacci: Rücklauf um 50 %", "lang",
+          "Kauf, sobald der Kurs zum Wochenschluss mindestens 50 % des letzten großen Aufwärtsschenkels zurückgegeben hat "
+          "(der Schenkel, an dem der Indikator seine Fibonacci-Level aufhängt). Verkauf nach 6 Monaten.", ev("fib50"), max_hold=126, info=fib),
+        S("fib_618", "Fibonacci: Rücklauf um 61,8 %", "lang",
+          "Wie zuvor, aber erst beim Rücklauf um mindestens 61,8 %. Verkauf nach 6 Monaten.", ev("fib62"), max_hold=126, info=fib),
+    ]
+    return out
 
 
 def verdict(rep: dict[str, Any]) -> dict[str, Any]:
@@ -221,6 +273,9 @@ def signal_study(D: bt.Data, F: dict[str, np.ndarray], X: dict[str, np.ndarray],
             mask = state.get(s["code"], F.get(s["code"]))
             res = bt.event_study(D, mask, fwd, bench)
             rows.append({"code": s["code"], "label": s["label"], "group": s["group"], **res})
+        for code, label, group in EW_SIGNALS:           # dieselbe Auswertung für die Ereignisse aus Elliott-Zählung und Fibonacci
+            if code in F:
+                rows.append({"code": code, "label": label, "group": group, **bt.event_study(D, F[code], fwd, bench)})
         levels = []
         for name, key in (("200-Wochen-Schnitt", "d200"), ("50-Wochen-Schnitt", "d50"), ("100-Tage-Schnitt", "d100")):
             for thr in (20, 30, 40, 50):
@@ -229,6 +284,18 @@ def signal_study(D: bt.Data, F: dict[str, np.ndarray], X: dict[str, np.ndarray],
     return {"signals": rows, "levels": levels}
 
 
+EW_SIGNALS = [
+    ("ew3_l", "Elliott: Welle 3 bestätigt, große Zählung", "Elliott-Wellen"),
+    ("ew4_l", "Elliott: Rücksetzer in Welle 4, große Zählung", "Elliott-Wellen"),
+    ("ewc_l", "Elliott: Korrektur A-B-C am Ziel, große Zählung", "Elliott-Wellen"),
+    ("ewd_l", "Elliott: Abwärtsimpuls am Ziel, große Zählung", "Elliott-Wellen"),
+    ("ew3_s", "Elliott: Welle 3 bestätigt, kleine Zählung", "Elliott-Wellen"),
+    ("ew4_s", "Elliott: Rücksetzer in Welle 4, kleine Zählung", "Elliott-Wellen"),
+    ("ewc_s", "Elliott: Korrektur A-B-C am Ziel, kleine Zählung", "Elliott-Wellen"),
+    ("ewd_s", "Elliott: Abwärtsimpuls am Ziel, kleine Zählung", "Elliott-Wellen"),
+    ("fib50", "Fibonacci: Rücklauf um 50 %", "Fibonacci"),
+    ("fib62", "Fibonacci: Rücklauf um 61,8 %", "Fibonacci"),
+]
 VH_KEYS = ("sw_ladder_d", "sw_s1_d", "lt_ladder_w", "lt_s1w_q")
 
 
@@ -243,7 +310,7 @@ def vh_cross_check(D: bt.Data, F: dict[str, np.ndarray], yahoo: dict, cfg: dict)
         else:
             cm = copy.deepcopy(cfg)
             cm["vh"]["mode"] = mode
-            Fm = bt.build_features(D, {}, yahoo, cm)                 # nur Signale, die Bilanzgrößen bleiben dieselben
+            Fm = bt.build_features(D, {}, yahoo, cm, with_ew=False)  # nur VH-Signale, die Bilanzgrößen bleiben dieselben
             for k in ("qh", "qh_n", "fv_m", "fv_m_n"):
                 Fm[k] = F[k]
         L, _ = build(D, Fm, cm, control=False)
@@ -266,6 +333,7 @@ def run_all(D: bt.Data, F: dict[str, np.ndarray], cfg: dict) -> dict[str, Any]:
     for st in L:
         rep = bt.strategy_report(st, D, bt.simulate(st, D))
         rep["hold"], rep["group"], rep["vh"] = st.info.get("hold", ""), st.info.get("group", ""), bool(st.info.get("vh"))
+        rep["ew"] = bool(st.info.get("ew"))
         if st.info.get("note"):
             rep["note"] = st.info["note"]
         rep["verdict"] = verdict(rep)

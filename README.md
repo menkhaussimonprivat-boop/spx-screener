@@ -222,8 +222,9 @@ In `config.yaml` unter `notify` steht, wann eine Mail kommt: `send: always` (nac
 
 ## Backtest
 
-Der Reiter **Backtest** zeigt, was die Regeln in der Vergangenheit gebracht hätten: 17 Regeln aus den Signalen
-dieses Screeners, gerechnet auf den Aktien des heutigen S&P 500 mit Kursen seit 2005 und Bilanzen seit 2013.
+Der Reiter **Backtest** zeigt, was die Regeln in der Vergangenheit gebracht hätten: 29 Regeln aus den Signalen
+dieses Screeners und aus dem Elliott- und Fibonacci-Teil des TradingView-Indikators, gerechnet auf den Aktien des
+heutigen S&P 500 mit Kursen seit 2005 und Bilanzen seit 2013.
 
 So wird gerechnet:
 
@@ -248,6 +249,27 @@ Die Urteile:
 | Nur Marktrisiko | Vorteil vorhanden, verschwindet aber nach Abzug des Marktrisikos |
 | Kein Vorteil | vom Durchschnitt nicht zu unterscheiden |
 | Schlechter | messbar schlechter als die Durchschnittsaktie |
+
+### Elliott-Wellen und Fibonacci
+
+Der Indikator zeichnet auf dem Wochenchart zwei Zählungen (groß: Wendepunkte mit 13 Wochen Abstand, klein: 5 Wochen)
+und die Fibonacci-Level des letzten großen Schenkels. `screener/elliott.py` rechnet dasselbe nach und spielt es Woche
+für Woche durch: Jeder Stand nutzt nur die Kurse bis zu seinem Wochenschluss, also bestätigte Wendepunkte plus das
+vorläufige Ende, so wie es der Indikator an dem Tag gezeigt hätte. Daraus entstehen zwölf Regeln:
+
+| Kürzel | Kauf, sobald … | Verkauf |
+|---|---|---|
+| `ew_w3` | die Zählung eine Welle 3 im Aufwärtsimpuls zeigt (Kurs über dem Hoch von Welle 1) | nach 6 Monaten |
+| `ew_w4` | Welle 4 mindestens 38,2 % von Welle 3 zurückgegeben hat und über dem Hoch von Welle 1 bleibt | nach 6 Monaten |
+| `ew_w4_sys` | wie `ew_w4` | am Hoch von Welle 3 (Ziel) oder unter dem Hoch von Welle 1 (Stopp) |
+| `ew_abc` | nach einem Aufwärtsimpuls die Welle C so lang ist wie Welle A | nach 6 Monaten |
+| `ew_dn5` | im Abwärtsimpuls die Welle 5 so lang ist wie Welle 1 | nach 6 Monaten |
+| `fib_50`, `fib_618` | der letzte große Aufwärtsschenkel zu 50 % bzw. 61,8 % zurückgelaufen ist | nach 6 Monaten |
+
+Die fünf `ew_`-Regeln gibt es zusätzlich mit der kleinen Zählung (Endung `_s`, etwa `ew_w4_s`) und halber Haltedauer.
+Das Urteil steht im Reiter **Backtest**. Eine Regel, die durchfällt, liefert keine Kandidaten. Wer sie trotzdem sehen
+will, trägt ihr Kürzel in `config.yaml` unter `candidates.extra` ein. Die Zählung ist mechanisch und folgt den
+Standardwerten des Indikators (`elliott` in `screener/config.py`); eine Zählung von Hand kann anders ausfallen.
 
 **Neu rechnen**: *Actions* → *Backtest* → *Run workflow*. Der Lauf lädt die Kurshistorie neu, rechnet alle Regeln und
 speichert den Bericht. Er dauert 20 bis 30 Minuten. Sinnvoll etwa einmal im Jahr oder nach Änderungen an den Signalen
@@ -356,6 +378,7 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `screener/fundamentals.py`, `sec.py`, `estimates.py` | Qualitätsscore, KGV, Fair Value und ihre Datenquellen |
 | `screener/prices.py`, `universe.py` | Kurse und Indexliste |
 | `screener/strategies.py`, `backtest.py`, `pit.py` | die geprüften Regeln, der Rechenkern des Backtests, Bilanzdaten zum damaligen Wissensstand |
+| `screener/elliott.py` | Elliott-Wellen und Fibonacci-Level wie im TradingView-Indikator, Woche für Woche nachgespielt |
 | `screener/export_prices.py` | Kurshistorie für den Backtest laden |
 | `screener/candidates.py`, `notify.py` | Kandidaten des Tages und die E-Mail |
 | `docs/index.html`, `docs/logic.js` | das Dashboard |

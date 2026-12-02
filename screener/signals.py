@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from . import elliott
 from . import indicators as ind
 from . import vh
 from .prices import to_monthly, to_weekly
@@ -210,7 +211,7 @@ def analyse(df: pd.DataFrame, float_shares: float | None, cfg: dict) -> dict[str
     return out
 
 
-def history(df: pd.DataFrame, float_shares: float | None, cfg: dict, with_vh: bool = True) -> dict[str, np.ndarray]:
+def history(df: pd.DataFrame, float_shares: float | None, cfg: dict, with_vh: bool = True, with_ew: bool = True) -> dict[str, np.ndarray]:
     """Alle Signale und Zustände als Reihen über die ganze Kurshistorie, für Backtests.
 
     Jeder Wert nutzt nur Daten bis zu seinem Tag. Wochensignale stehen am letzten Handelstag der
@@ -261,7 +262,18 @@ def history(df: pd.DataFrame, float_shares: float | None, cfg: dict, with_vh: bo
         with np.errstate(invalid="ignore", divide="ignore"):
             return (x / ind.sma(x, length) - 1.0) * 100.0
 
+    ew: dict[str, np.ndarray] = {}
+    if with_ew:                                 # Elliott-Wellen und Fibonacci auf Wochenkerzen, Stand jeweils zum Wochenschluss
+        res = elliott.events(wh, wl, wc, cfg.get("elliott"))
+        ew = {k: at_week_end(res[k]) for k in elliott.ALL_EVENTS}
+        for k in elliott.LEVEL_KEYS:
+            lvl = np.full(n, np.nan)
+            sel = done & np.isfinite(res[k])
+            lvl[pos[sel]] = res[k][sel]
+            ew[k] = lvl
+
     return {
+        **ew,
         "vh_s1_d": rd["ev_s1"], "vh_s2_d": rd["ev_s2"], "vh_s3_d": rd["ev_s3"], "vh_s4_d": rd["ev_s4"],
         "vh_step_d": rd["ev_s2"] | rd["ev_s3"] | rd["ev_s4"], "vh_up_d": rd["ev_up"], "sweep_d": rd["sweep_lo"],
         "stop_d": rd["ev_inv"], "flipdn_d": rd["flip_dn"], "rsi_div_d": div_d, "capit_d": cap_d,

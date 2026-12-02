@@ -237,7 +237,9 @@ def test_fixed_strategy_list_runs_on_demo_data():
     report = strategies.run_all(D, F, cfg)
     keys = [s["key"] for s in report["strategies"]]
     assert len(keys) == len(set(keys)) and {"ctl_random", "lt_any50", "lt_div_w"} <= set(keys)
-    assert len(report["signals"]) == 16 and len(report["levels"]) == 12
+    assert len(report["signals"]) == 16 + 10 and len(report["levels"]) == 12       # 16 Screener-Signale, 10 aus Elliott und Fibonacci
+    assert {"ew3_l", "ew4_s", "fib62"} <= {s["code"] for s in report["signals"]}
+    assert {"ew_w3", "ew_w4_sys", "fib_50"} <= set(keys)
     for s in report["strategies"]:
         assert s["verdict"]["code"] in strategies.VERDICTS
         assert len(s["curve"]) == len(report["bench"][s["start"]]["t"])

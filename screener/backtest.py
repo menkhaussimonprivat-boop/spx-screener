@@ -29,7 +29,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from . import pit, signals
+from . import elliott, pit, signals
 from .config import load_config
 
 log = logging.getLogger("screener.backtest")
@@ -38,6 +38,8 @@ PERIODS = [("2006–2012", "2006-01-01", "2012-12-31"), ("2013–2019", "2013-01
 EVENTS = ["vh_s1_d", "vh_s2_d", "vh_s3_d", "vh_s4_d", "vh_step_d", "vh_up_d", "sweep_d", "stop_d", "flipdn_d", "rsi_div_d", "capit_d",
           "vh_s1_w", "vh_s2_w", "vh_s3_w", "vh_s4_w", "vh_step_w", "vh_up_w", "sweep_w", "stop_w", "flipdn_w", "rsi_div_w", "capit_w"]
 LEVELS = ["rsi_d", "rsi_w", "sma100d_dist", "sma50w_dist", "sma200w_dist", "band_red_d", "band_red_w"]
+EW_EVENTS = list(elliott.ALL_EVENTS)          # Elliott-Wellen und Fibonacci auf Wochenbasis
+EW_LEVELS = list(elliott.LEVEL_KEYS)          # Ziel und Ungültigkeitsmarke zum Ereignis
 
 
 @dataclass
@@ -116,16 +118,17 @@ def load(folder: str, drop_last: bool = True) -> tuple[Data, dict]:
     return D, sec
 
 
-def build_features(D: Data, sec: dict, yahoo: dict, cfg: dict, with_vh: bool = True) -> dict[str, np.ndarray]:
+def build_features(D: Data, sec: dict, yahoo: dict, cfg: dict, with_vh: bool = True, with_ew: bool = True) -> dict[str, np.ndarray]:
     """Signale, Zustände und Fundamentaldaten zum jeweiligen Wissensstand als Matrizen Tag × Aktie.
 
-    Ohne `with_vh` entfällt das VH-System (die langsamste Rechnung); dessen Signale bleiben dann leer.
+    Ohne `with_vh` entfällt das VH-System (die langsamste Rechnung), ohne `with_ew` die Elliott-Zählung;
+    deren Signale bleiben dann leer.
     """
     T, N = D.C.shape
     cfg = copy.deepcopy(cfg)
     cfg["vh"]["chip_bars"] = 10 ** 9            # Chip-Verteilung über die ganze Historie: Signale hängen nicht vom Ende der Reihe ab
-    F: dict[str, np.ndarray] = {k: np.zeros((T, N), dtype=bool) for k in EVENTS}
-    F.update({k: np.full((T, N), np.nan, dtype=np.float32) for k in LEVELS + ["qh", "qh_n", "fv_m", "fv_m_n"]})
+    F: dict[str, np.ndarray] = {k: np.zeros((T, N), dtype=bool) for k in EVENTS + EW_EVENTS}
+    F.update({k: np.full((T, N), np.nan, dtype=np.float32) for k in LEVELS + EW_LEVELS + ["qh", "qh_n", "fv_m", "fv_m_n"]})
     index_all = pd.DatetimeIndex(D.dates)
     t0 = time.time()
     for j, tk in enumerate(D.tickers):
@@ -139,7 +142,7 @@ def build_features(D: Data, sec: dict, yahoo: dict, cfg: dict, with_vh: bool = T
         y = yahoo.get(tk) or {}
         fl = y.get("floatShares")
         try:
-            hist = signals.history(df, float(fl) if fl else None, cfg, with_vh=with_vh)
+            hist = signals.history(df, float(fl) if fl else None, cfg, with_vh=with_vh, with_ew=with_ew)
         except Exception as exc:                 # eine fehlerhafte Reihe darf den Backtest nicht stoppen
             log.warning("Signale für %s nicht berechenbar: %s", tk, exc)
             continue
@@ -292,6 +295,8 @@ class Strategy:
     max_hold: int = 252
     stop: float | None = None
     rank: np.ndarray | None = None
+    target: np.ndarray | None = None               # Kursziel je Kauf (Matrix, Wert am Signaltag): Verkauf beim Schluss darüber
+    floor: np.ndarray | None = None                # Marke je Kauf: Verkauf beim Schluss darunter
     max_pos: int = 20
     start: str = "2006-01-01"
     info: dict = field(default_factory=dict)       # Zusatzangaben: Haltedauer als Text, Nähe zum Auslöser, braucht VH
@@ -336,6 +341,9 @@ def simulate(st: Strategy, D: Data, cost: float = 0.0015) -> dict[str, Any]:
             cash -= amount
             if new:
                 pos[j] = {"shares": sh, "slot": base, "invested": amount, "t": t, "divs": 0.0}
+                for name, mat in (("tgt", st.target), ("flr", st.floor)):       # Marken vom Signaltag (gestern) mitnehmen
+                    if mat is not None and np.isfinite(mat[t - 1, j]):
+                        pos[j][name] = float(mat[t - 1, j])
             else:
                 pos[j]["shares"] += sh
                 pos[j]["invested"] += amount
@@ -356,6 +364,10 @@ def simulate(st: Strategy, D: Data, cost: float = 0.0015) -> dict[str, Any]:
             avg = p["invested"] / p["shares"]
             if st.exit is not None and st.exit[t, j]:
                 p["reason"] = "Regel"
+            elif "tgt" in p and D.Cff[t, j] >= p["tgt"]:
+                p["reason"] = "Ziel"
+            elif "flr" in p and D.Cff[t, j] <= p["flr"]:
+                p["reason"] = "Stop"
             elif held >= st.max_hold:
                 p["reason"] = "Zeit"
             elif st.stop is not None and D.Cff[t, j] <= avg * (1.0 - st.stop):
@@ -430,9 +442,9 @@ def strategy_report(st: Strategy, D: Data, sim: dict) -> dict[str, Any]:
                          "periods": [{"name": n, "n": int(((d0 >= np.datetime64(a)) & (d0 <= np.datetime64(b))).sum()),
                                       "excess": float(np.mean(exc[(d0 >= np.datetime64(a)) & (d0 <= np.datetime64(b))])) * 100
                                       if ((d0 >= np.datetime64(a)) & (d0 <= np.datetime64(b))).sum() >= 5 else None} for n, a, b in PERIODS],
-                         "reasons": {k: int(sum(1 for x in tr if x["reason"] == k)) for k in ("Regel", "Zeit", "Stop", "offen")}}
+                         "reasons": {k: int(sum(1 for x in tr if x["reason"] == k)) for k in ("Regel", "Ziel", "Zeit", "Stop", "offen")}}
         # Marktmodell nur bei fester Haltedauer: Hängt der Verkauf vom Kursverlauf ab, verzerrt das den Vergleich je Kauf.
-        fixed = st.exit is None and not st.adds and st.stop is None
+        fixed = st.exit is None and not st.adds and st.stop is None and st.target is None and st.floor is None
         out["trades"].update((market_model(ret, ret - exc, grp) if fixed else None) or {"alpha": None, "alpha_t": None, "beta": None})
     sel = curve_index(t0, T)
     out["curve"] = [round(float(eq[i]), 4) for i in sel]
