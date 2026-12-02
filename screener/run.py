@@ -554,7 +554,8 @@ def summary_markdown(meta: dict, rows: list[dict], cand: dict | None = None, mai
              f"- Aktien mit Ergebnis: **{meta['n_rows']}** von {meta['n_universe']}"
              + (f" (S&P 500: {uni.get('sp500')}, Vanguard FTSE All-World: {uni.get('etf')}, Bestände vom {uni.get('etf_as_of')})" if uni.get("etf") else ""),
              f"- Kursdatum: {meta['data_date']}",
-             f"- Ohne Kursdaten: {len(meta['missing'])}" + (f" ({', '.join(meta['missing'][:20])})" if meta["missing"] else ""),
+             f"- Ohne Kursdaten: {len(meta['missing'])}" + (f" ({', '.join(meta['missing'][:20])})" if meta["missing"] else "")
+             + "".join(f"\n  - {why}: {len(syms)}" for why, syms in (meta.get("missing_why") or {}).items()),
              f"- Mit Bilanzdaten: {meta['n_with_fundamentals']}, mit Schätzungen: {meta['n_with_estimates']}",
              f"- Aufgefrischt in diesem Lauf: {_refresh_text(meta.get('refresh') or {})}",
              f"- Aktienseiten mit Zeitreihen: {meta.get('n_detail', 0)}",
@@ -587,9 +588,26 @@ def summary_markdown(meta: dict, rows: list[dict], cand: dict | None = None, mai
 
 # ─────────────────────────── Ablauf ───────────────────────────
 
+def missing_reasons(uni: pd.DataFrame, px: dict[str, pd.DataFrame], missing: list[str], cfg: dict, px_report: dict | None = None) -> dict[str, list[str]]:
+    """Warum eine Aktie im Lauf fehlt: neu an der Börse, Handel ausgesetzt oder schlicht keine Antwort von Yahoo."""
+    short = set((px_report or {}).get("too_short") or [])
+    ticker_of = dict(zip(uni["symbol"], uni["ticker"]))
+    out: dict[str, list[str]] = {}
+    for sym in missing:
+        t = ticker_of.get(sym, sym)
+        if t in short or (t in px and len(px[t]) < int(cfg["prices"]["min_bars"])):
+            why = f"zu kurze Kurshistorie (unter {int(cfg['prices']['min_bars'])} Handelstagen)"
+        elif t in px:
+            why = f"kein Kurs seit über {int(cfg['prices'].get('stale_days', 10))} Tagen"
+        else:
+            why = "keine Kurse von Yahoo erhalten"
+        out.setdefault(why, []).append(sym)
+    return out
+
+
 def run(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, yh_cache: dict,
         demo: bool = False, refresh_stats: dict | None = None, partial: bool = False,
-        stmt_cache: dict | None = None, fx: yfund.Fx | None = None) -> tuple[dict, list[dict], dict]:
+        stmt_cache: dict | None = None, fx: yfund.Fx | None = None, px_report: dict | None = None) -> tuple[dict, list[dict], dict]:
     t0 = time.time()
     rows, missing, errors, details = build_rows(uni, px, sec_cache, yh_cache, cfg, stmt_cache, fx)
     rows.sort(key=lambda r: (-r.get("n_sig", 0), r["ticker"]))
@@ -605,6 +623,7 @@ def run(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: di
         "n_universe": int(len(uni)),
         "n_rows": len(rows),
         "missing": missing,
+        "missing_why": missing_reasons(uni, px, missing, cfg, px_report),
         "errors": errors[:50],
         "n_with_fundamentals": sum(1 for r in rows if r.get("hist_years")),
         "n_with_estimates": sum(1 for r in rows if r.get("fpe1") is not None),
@@ -665,6 +684,7 @@ def main(argv: list[str] | None = None) -> int:
             cfg["fundamentals"][key] = _env_int(env)
     cache_dir = cfg["output"]["cache_dir"]
     refresh_stats: dict[str, Any] = {}
+    px_report: dict[str, Any] = {}
     stmt_cache: dict = {}
     fx = yfund.Fx()
 
@@ -683,7 +703,7 @@ def main(argv: list[str] | None = None) -> int:
         uni = uni.reset_index(drop=True)
         log.info("Aktienliste: %d Aktien", len(uni))
 
-        px = prices.download(list(uni["ticker"]), cfg)
+        px = prices.download(list(uni["ticker"]), cfg, px_report)
         cut = prices.trim_unfinished(px)
         if cut:
             log.info("Bei %d Aktien die Kerze des laufenden Handelstags abgeschnitten (dort ist die Börse noch offen)", cut)
@@ -708,7 +728,7 @@ def main(argv: list[str] | None = None) -> int:
 
     partial = bool(args.tickers or args.limit) and not args.demo
     meta, rows, details = run(cfg, uni, px, sec_cache, yh_cache, demo=args.demo, refresh_stats=refresh_stats, partial=partial,
-                              stmt_cache=stmt_cache, fx=fx)
+                              stmt_cache=stmt_cache, fx=fx, px_report=px_report)
     write_outputs(rows, meta, cfg, details)
     cand, mail = None, None
     if not partial:                              # Kandidaten brauchen die ganze Liste, ein Testlauf hat sie nicht

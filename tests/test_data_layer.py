@@ -210,8 +210,8 @@ def test_download_retries_missing_but_not_short_histories(monkeypatch):
     def fake_download(chunk, **kw):
         calls.append(list(chunk))
         assert kw["auto_adjust"] is False and kw["actions"] is True and kw["group_by"] == "ticker"
-        # FLAKY kommt erst beim zweiten Versuch, DEAD nie
-        have = [s for s in chunk if s != "DEAD" and (s != "FLAKY" or len(calls) > 1)]
+        # FLAKY kommt erst beim zweiten Versuch, DEAD und GONE nie
+        have = [s for s in chunk if s not in ("DEAD", "GONE") and (s != "FLAKY" or len(calls) > 1)]
         if not have:
             return pd.DataFrame()
         raw = _raw(have, n=300)
@@ -223,10 +223,41 @@ def test_download_retries_missing_but_not_short_histories(monkeypatch):
     monkeypatch.setitem(sys.modules, "yfinance", fake)
     monkeypatch.setattr(prices.time, "sleep", lambda s: None)
     cfg = load_config(None)
-    out = prices.download(["AAA", "FLAKY", "NEW", "DEAD"], cfg)
+    report: dict = {}
+    out = prices.download(["AAA", "FLAKY", "NEW", "DEAD"], cfg, report)
     assert set(out) == {"AAA", "FLAKY"}
     assert calls[0] == ["AAA", "FLAKY", "NEW", "DEAD"] and calls[1] == ["FLAKY", "DEAD"]   # NEW wird nicht wiederholt
     assert len(calls) == 1 + cfg["prices"]["retries"]                         # DEAD: alle Wiederholungen, dann Aufgabe
+    assert report == {"too_short": ["NEW"], "no_data": ["DEAD"], "single": []}
+
+    # Zum Schluss ein Einzelabruf auf anderem Weg: Er rettet eine Aktie, die im Sammelabruf nie ankam.
+    class OneByOne:
+        def __init__(self, symbol):
+            self.symbol = symbol
+
+        def history(self, **kw):
+            assert kw["auto_adjust"] is False and kw["actions"] is True
+            if self.symbol == "GONE":
+                raise ValueError("delisted")
+            return _raw(["X"], n=300)["X"]
+
+    fake.Ticker = OneByOne
+    calls.clear()
+    report = {}
+    out = prices.download(["AAA", "DEAD", "GONE"], cfg, report)
+    assert set(out) == {"AAA", "DEAD"} and report == {"too_short": [], "no_data": ["GONE"], "single": ["DEAD"]}
+    assert len(out["DEAD"]) == 300 and list(out["DEAD"].columns) == list(out["AAA"].columns)
+
+
+def test_missing_stocks_are_listed_with_their_reason():
+    import pandas as pd
+
+    cfg = load_config(None)
+    uni = pd.DataFrame({"symbol": ["BRK.B", "NEW", "HALT", "DEAD"], "ticker": ["BRK-B", "NEW", "HALT", "DEAD"]})
+    px = {"HALT": pd.DataFrame({"Close": 1.0}, index=pd.bdate_range("2024-01-01", periods=300))}
+    why = run.missing_reasons(uni, px, ["BRK.B", "NEW", "HALT", "DEAD"], cfg, {"too_short": ["NEW"], "no_data": ["BRK-B", "DEAD"]})
+    assert why == {"keine Kurse von Yahoo erhalten": ["BRK.B", "DEAD"], "zu kurze Kurshistorie (unter 120 Handelstagen)": ["NEW"],
+                   "kein Kurs seit über 10 Tagen": ["HALT"]}
 
 
 def test_short_history_still_computes():

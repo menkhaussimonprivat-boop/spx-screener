@@ -22,7 +22,7 @@ def fake_world(monkeypatch, tmp_path):
     with open(os.path.join(FIX, "sec_AAPL.json")) as fh:
         facts = json.load(fh)
 
-    def fake_download(symbols, cfg):
+    def fake_download(symbols, cfg, report=None):
         calls["prices"] += 1
         return {s: px[s] for s in symbols if s in px and s != "DEMO03"}     # eine Aktie ohne Kurse
 
@@ -96,7 +96,7 @@ def test_low_coverage_keeps_previous_result(fake_world, monkeypatch):
     assert run.main(["--config", w["cfg"]]) == 0
     latest = w["tmp"] / "out" / "latest.json"
     stamp = latest.read_text(encoding="utf-8")
-    monkeypatch.setattr(prices, "download", lambda symbols, cfg: {s: w["px"][s] for s in symbols[:3]})
+    monkeypatch.setattr(prices, "download", lambda symbols, cfg, report=None: {s: w["px"][s] for s in symbols[:3]})
     assert run.main(["--config", w["cfg"]]) == 2                             # nur 25 % Abdeckung
     assert latest.read_text(encoding="utf-8") == stamp
 

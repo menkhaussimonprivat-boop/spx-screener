@@ -2,6 +2,6 @@ Eine Änderung an dieser Datei startet einen vollen Lauf des Screeners außer de
 Zusätzliche Zeilen der Form "refresh_max=1500" und "refresh_minutes=90" heben für diesen einen Lauf die Grenzen
 für die Yahoo-Abrufe an (Standard: 600 Aktien und 40 Minuten).
 
-Anforderung vom 2026-12-02 (zweite): Kontrolle nach der Korrektur der Währungen bei Analystenschätzungen.
-refresh_max=400
-refresh_minutes=35
+Anforderung vom 2026-12-02 (dritte): Kennzahlen und Abschlüsse von Yahoo für die übrigen Aktien der weltweiten Liste laden.
+refresh_max=3000
+refresh_minutes=130

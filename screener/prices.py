@@ -72,8 +72,15 @@ def split_frames(raw: pd.DataFrame, symbols: list[str]) -> dict[str, pd.DataFram
     return out
 
 
-def download(symbols: list[str], cfg: dict) -> dict[str, pd.DataFrame]:
-    """Lädt Tageskurse für alle Aktien in Blöcken, mit Wiederholungen für fehlende Titel."""
+SINGLE_MAX = 40                                   # so viele fehlende Aktien werden zum Schluss noch einzeln versucht
+
+
+def download(symbols: list[str], cfg: dict, report: dict | None = None) -> dict[str, pd.DataFrame]:
+    """Lädt Tageskurse für alle Aktien in Blöcken, mit Wiederholungen für fehlende Titel.
+
+    `report` nimmt auf, was fehlt und warum: `too_short` (Kurse kamen, aber zu wenig Historie), `no_data` (nichts
+    trotz aller Versuche) und `single` (erst der Einzelabruf am Schluss hatte Erfolg).
+    """
     import yfinance as yf
 
     try:
@@ -108,10 +115,32 @@ def download(symbols: list[str], cfg: dict) -> dict[str, pd.DataFrame]:
                     too_short.add(sym)
             time.sleep(float(pc["pause"]))
         todo = [s for s in symbols if s not in result and s not in too_short]
+    # Letzter Versuch für die wenigen, die im Sammelabruf nie ankamen: einzeln und auf anderem Weg. Bei einer ganzen
+    # Liste ohne Antwort (Yahoo nicht erreichbar) lohnt das nicht.
+    single: list[str] = []
+    if 0 < len(todo) <= SINGLE_MAX and hasattr(yf, "Ticker"):
+        for sym in list(todo):
+            try:
+                df = _clean(yf.Ticker(sym).history(period=pc["period"], interval="1d", auto_adjust=False, actions=True))
+            except Exception as exc:
+                if exc.__class__.__name__ == "YFRateLimitError":
+                    break
+                df = None
+            if df is not None and len(df) >= int(pc["min_bars"]):
+                result[sym] = df
+                single.append(sym)
+            elif df is not None:
+                too_short.add(sym)
+            time.sleep(float(pc["pause"]) / 4.0)
+        todo = [s for s in todo if s not in result and s not in too_short]
+        if single:
+            log.info("Erst im Einzelabruf geladen: %s", ", ".join(single))
     if too_short:
         log.warning("Zu kurze Kurshistorie (unter %d Tagen): %s", int(pc["min_bars"]), ", ".join(sorted(too_short)))
     if todo:
         log.warning("Ohne Kursdaten: %s", ", ".join(todo))
+    if report is not None:
+        report.update({"too_short": sorted(too_short), "no_data": list(todo), "single": single})
     return result
 
 

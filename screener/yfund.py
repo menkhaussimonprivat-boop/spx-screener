@@ -321,7 +321,8 @@ def localise(rec: dict | None, yh: dict | None, fx: Fx) -> tuple[dict | None, di
         notes.append("Gewinn je Aktie von Yahoo nicht sicher in die Einheit des Kurses umrechenbar: bleibt leer")
 
     # ── Schätzungen der Analysten ──
-    had_est = any(_num(yh.get(k)) is not None for k in EST_EPS + EST_REV)
+    had_eps = any(_num(yh.get(k)) is not None for k in EST_EPS)
+    had_rev = any(_num(yh.get(k)) is not None for k in EST_REV)
     r_cur = major(yh.get("rev_cur")) or e_cur
     k_eps = fx.rate(e_cur, q_cur) if e_cur is not None else None
     k_rev = fx.rate(r_cur, q_cur) if r_cur is not None else None
@@ -329,17 +330,17 @@ def localise(rec: dict | None, yh: dict | None, fx: Fx) -> tuple[dict | None, di
         for key in keys:
             v = _num(yh.get(key))
             yh[key] = v * k * unit if v is not None and k is not None else None
-    if had_est and e_cur is None:
-        notes.append("Währung der Analystenschätzungen von Yahoo unklar: KGV aus Schätzungen bleibt leer")
-    elif had_est and k_eps is None:
-        notes.append(f"Kein Wechselkurs {e_cur}/{q_cur}: KGV aus Schätzungen bleibt leer")
+    if (had_eps and e_cur is None) or (had_rev and r_cur is None):
+        notes.append("Währung der Analystenschätzungen von Yahoo unklar: Schätzungen und erwartetes KGV bleiben leer")
+    elif (had_eps and k_eps is None) or (had_rev and k_rev is None):
+        notes.append(f"Kein Wechselkurs {e_cur if had_eps and k_eps is None else r_cur}/{q_cur}: Schätzungen und erwartetes KGV bleiben leer")
     # Größenordnung gegenprüfen: Liegt der geschätzte Gewinn um mehr als das 25-Fache neben dem der letzten zwölf
     # Monate, stimmt Währung oder Stückelung nicht (Yen statt Dollar, Pence statt Pfund).
     ttm, eya = _num(yh.get("trailingEps")), _num(yh.get("eps_year_ago"))
     if ttm and eya and ttm > 0 and eya > 0 and not 1 / 25 <= eya / ttm <= 25:
         for key in EST_EPS + EST_REV:
             yh[key] = None
-        notes.append("Analystenschätzungen von Yahoo passen nicht zur Größenordnung des Gewinns: KGV aus Schätzungen bleibt leer")
+        notes.append("Analystenschätzungen von Yahoo passen nicht zur Größenordnung des Gewinns: Schätzungen und erwartetes KGV bleiben leer")
 
     cur_note = stmt_cur if rec is not None else info_cur
     if cur_note != q_cur:

@@ -340,7 +340,7 @@ def test_backtest_export_stays_on_the_sp500(monkeypatch, tmp_path):
     monkeypatch.setattr(universe, "load_sp500", lambda cfg, offline=False: sp.copy())
     monkeypatch.setattr(universe, "load_etf", lambda path: (_ for _ in ()).throw(AssertionError("ETF-Liste darf hier nicht geladen werden")))
 
-    def fake_download(symbols, cfg):
+    def fake_download(symbols, cfg, report=None):
         asked["symbols"] = list(symbols)
         return {s: frames[i % 2] for i, s in enumerate(symbols)}
 
