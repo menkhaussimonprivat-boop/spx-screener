@@ -1,18 +1,19 @@
-# S&P-500-Screener
+# Aktien-Screener
 
-Rechnet jeden Börsentag nach US-Schluss alle Aktien des S&P 500 durch und zeigt das Ergebnis als
-filterbares Dashboard im Browser:
+Rechnet jeden Börsentag nach US-Schluss rund 3.600 Aktien durch und zeigt das Ergebnis als filterbares Dashboard
+im Browser: alle Aktien des S&P 500 und alle Titel, die der Vanguard FTSE All-World UCITS ETF hält.
 
 - **Technische Signale**: Volatility-Hole-System (wie im TradingView-Indikator), RSI-Divergenz,
   überverkaufter Wochen-RSI, Kurs weit unter den Durchschnitten, Kapitulations-Volumen
 - **Fundamentaldaten**: Qualitätsscore (0 bis 10), erwartetes KGV für Jahr +1 bis +5,
   Fair Value nach fünf Methoden
-- **Filter und Sortierung** nach Signalen, Unterbewertung, Qualität, KGV, RSI, Abstand zu den Durchschnitten
-  und Sektor, dazu CSV-Export
+- **Filter und Sortierung** nach Signalen, Unterbewertung, Qualität, KGV, RSI, Abstand zu den Durchschnitten,
+  Sektor, Region und Land der Börse, dazu CSV-Export
 - **Aktienseite** je Titel mit Kurschart, Bewertung im Zeitverlauf, Wachstum, Rentabilität, Bilanz,
   Ausschüttung und Kurszielen
 - **Kandidaten per E-Mail**: jeden Abend die Aktien, die eine im Backtest geprüfte Regel erfüllen
-- **Backtest**: 17 Regeln aus diesen Signalen, geprüft an 20 Jahren Kursdaten, mit Urteil je Regel
+- **Backtest**: 29 Regeln aus diesen Signalen und aus Elliott-Wellen und Fibonacci, geprüft an 20 Jahren
+  Kursdaten des S&P 500, mit Urteil je Regel
 
 Das Skript läuft kostenlos auf GitHub (GitHub Actions), das Dashboard liegt auf GitHub Pages.
 Dein Computer muss dafür nicht eingeschaltet sein.
@@ -40,10 +41,13 @@ Einmalig, etwa 15 Minuten, am besten am Computer.
    Als Secret bleibt sie unsichtbar und steht in keinem Protokoll.
 5. **GitHub Pages einschalten**: *Settings* → *Pages* → unter *Build and deployment* bei *Source*
    **GitHub Actions** wählen. Kein Vorlagen-Workflow nötig.
-6. **Ersten Lauf starten**: Reiter *Actions* → links *Screener* → *Run workflow* → *Run workflow*.
-   Der erste Lauf holt alle Bilanzen und Schätzungen und dauert geschätzt 30 bis 40 Minuten.
-   Spätere Läufe sind kürzer, meist 5 bis 15 Minuten.
-7. **Dashboard öffnen**: `https://DEIN-BENUTZERNAME.github.io/spx-screener/` (am Ende steht der Name
+6. **Aktienliste holen**: Reiter *Actions* → links *Aktienliste* → *Run workflow*. Der Lauf lädt die Bestände des ETF
+   und ordnet jedem Titel sein Kürzel bei Yahoo zu (beim ersten Mal etwa 30 Minuten). Ohne diesen Schritt rechnet
+   der Screener nur den S&P 500.
+7. **Ersten Lauf starten**: links *Screener* → *Run workflow* → *Run workflow*. Ein Lauf dauert 30 bis 70 Minuten.
+   Kurse und Signale sind sofort für alle Aktien da. Kennzahlen und Bilanzen von Yahoo kommen in Raten von rund
+   600 Aktien je Lauf (Yahoo bremst bei mehr), die größten Firmen zuerst. Nach etwa einer Woche ist alles gefüllt.
+8. **Dashboard öffnen**: `https://DEIN-BENUTZERNAME.github.io/spx-screener/` (am Ende steht der Name
    deines Repositorys). Die Adresse steht auch in der Zusammenfassung des Laufs und unter *Settings* → *Pages*.
 
 Ab dann läuft alles von selbst: Montag bis Freitag um 22:37 UTC (23:37 Uhr Winterzeit, 00:37 Uhr
@@ -57,16 +61,40 @@ GitHub dir eine E-Mail.
 - **Kandidaten** und **Backtest** (erster und letzter Reiter): siehe die beiden Abschnitte weiter unten.
 - **Signal-Streifen**: ein Feld je Signal. Hohe Felder stehen für Wochensignale, niedrige für Tagessignale.
   Violett: VH-System. Türkis: RSI. Bernstein: Durchschnitte. Rot: Volumen.
-- **Filter** (links, am Handy über den Knopf *Filter*): Signale ankreuzen (eines davon oder alle),
-  nur neue Signale, Mindestabstand zum Fair Value, höchstes erwartetes KGV für ein Jahr deiner Wahl,
-  Mindest-Qualität, Wochen-RSI, Abstand zu den Durchschnitten, Sektor.
+- **Filter** (links, am Handy über den Knopf *Filter*): Aktienliste (alle, nur S&P 500, nur ETF-Titel), Region und
+  Land der Börse, Signale ankreuzen (eines davon oder alle), nur neue Signale, Mindestabstand zum Fair Value,
+  höchstes erwartetes KGV für ein Jahr deiner Wahl, Mindest-Qualität, Wochen-RSI, Abstand zu den Durchschnitten, Sektor.
+- **Kürzel**: US-Aktien stehen unter ihrem Börsenkürzel (`AAPL`), alle anderen unter dem Kürzel von Yahoo mit
+  Börsen-Endung (`7203.T` Tokio, `SAP.DE` Xetra, `0700.HK` Hongkong). Daneben steht das Land der Börse.
+  Die Liste zeigt zuerst 150 Zeilen, der Knopf darunter lädt weitere.
 - **Aktienseite**: Klick auf eine Zeile öffnet die Seite zur Aktie. Was dort steht, beschreibt der
   Abschnitt „Die Aktienseite“.
 - **Teilen und merken**: Die Filter stehen in der Adresse. Ein Lesezeichen merkt sich also eine Auswahl.
-- **CSV**: *Auswahl als CSV speichern* exportiert die gefilterte Liste. Alle Daten liegen zusätzlich als
-  `docs/data/latest.csv` im Repository.
+- **CSV**: *Auswahl als CSV speichern* exportiert die gefilterte Liste. Alle Daten gibt es über den Link
+  *Alle Daten als CSV* am Fuß der Seite (`data/latest.csv` neben dem Dashboard).
 - **Neu**: Signale, die beim vorigen Lauf noch nicht aktiv waren. Sie werden außerdem fortlaufend in
   `docs/data/signals_history.csv` protokolliert.
+
+## Die Aktienliste
+
+Der Screener rechnet zwei Listen zusammen: den **S&P 500** und alle Titel des **Vanguard FTSE All-World UCITS ETF**
+(große und mittelgroße Firmen aus Industrie- und Schwellenländern). Aktien, die in beiden stehen, erscheinen einmal.
+
+Die ETF-Bestände holt der Workflow **Aktienliste** von der öffentlichen Fondsseite von Vanguard, jeden Samstag oder
+von Hand über *Run workflow*. Vanguard nennt je Titel die ISIN, das Land der Börse und das Gewicht im Fonds. Daraus
+wird das Kürzel bei Yahoo bestimmt:
+
+1. Suche bei Yahoo nach der ISIN, daraus die Notierung an der Heimatbörse (bei Indien die NSE vor der BSE).
+2. Sonst das Börsenkürzel nach festen Regeln umschreiben (`700` in Hongkong wird `0700.HK`) und nur übernehmen, wenn
+   Yahoo unter diesem Kürzel eine Firma mit passendem Namen führt.
+3. Sonst die Suche nach dem Firmennamen, nur an der Heimatbörse und nur bei klar passendem Namen.
+4. Zum Schluss prüft der Lauf, ob Yahoo für jedes Kürzel Kurse liefert. Kürzel ohne Kurse fliegen raus.
+
+Das Ergebnis steht in `data/universe/`: `ftse_all_world.csv` (die Liste mit Kürzel, Land, Sektor, Gewicht und dem Weg
+der Zuordnung), `unmapped.csv` (was offen blieb, mit Grund) und `report.json` (Übersicht je Land). Bereits
+zugeordnete Titel werden nicht neu gesucht; ein Samstagslauf fragt nur neue Titel nach und dauert wenige Minuten.
+
+Nur eine der beiden Listen rechnen: in `config.yaml` unter `universe.sources` nur `sp500` oder nur `etf` eintragen.
 
 ## Die Aktienseite
 
@@ -116,9 +144,18 @@ deshalb eine Annäherung. Stop der Leiter ist ein Schluss unter der Unterkante d
 
 ## Die Fundamentaldaten
 
-**Quellen**: Jahresabschlüsse aus den Pflichtmeldungen bei der US-Börsenaufsicht (SEC EDGAR), bis zu elf
-Geschäftsjahre. Kurse, Börsenwert und Analystenschätzungen von Yahoo Finance. Bilanzen und Schätzungen
-werden etwa alle acht bis zehn Tage aufgefrischt, Kurse täglich.
+**Quellen**: Für Firmen, die bei der US-Börsenaufsicht melden: Jahresabschlüsse aus den Pflichtmeldungen
+(SEC EDGAR), bis zu elf Geschäftsjahre. Für alle anderen: Jahresabschlüsse von Yahoo Finance, höchstens vier
+Geschäftsjahre. Kurse, Börsenwert und Analystenschätzungen kommen für alle von Yahoo Finance. Kurse werden täglich
+geholt, SEC-Daten etwa wöchentlich, Yahoo-Kennzahlen wöchentlich bei Aktien mit aktivem Signal und sonst alle drei
+Wochen, Yahoo-Abschlüsse alle sechs Wochen.
+
+**Außerhalb der USA** gilt deshalb: Mit vier Jahren Historie bleiben vier der zehn Qualitätskriterien leer
+(Wachstum über zehn Jahre und die Stabilität des EBIT), der Score reicht dort höchstens bis 6, und der Fair Value
+stützt sich auf vier statt zehn Jahre. Steht der Abschluss in einer anderen Währung als der Kurs (Shell meldet in
+Dollar und notiert in Pence), rechnet der Screener zum Wechselkurs um: Erträge zum Jahresdurchschnitt, Bilanzposten
+zum Stichtag. Kurse in Pence, Cent oder Agorot bleiben, wie die Börse sie nennt; Beträge stehen in der Währung.
+Lässt sich etwas nicht sicher umrechnen, bleibt das Feld leer.
 
 ### Qualitätsscore (0 bis 10)
 
@@ -332,21 +369,33 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 - **Wochensignale sind bis Freitag vorläufig.** Unter der Woche rechnet der Screener mit der laufenden Wochenkerze.
   Ein Wochensignal kann bis zum Wochenschluss wieder verschwinden.
 - **Kurse** sind um Splits bereinigt, nicht um Dividenden. Die Kurshistorie reicht 10 Jahre zurück.
-  Aktien mit weniger als 120 Handelstagen fehlen.
-- **Die Indexliste** stammt aus einem frei gepflegten Datensatz und kann nach Indexänderungen ein paar Tage nachhinken.
+  Aktien mit weniger als 120 Handelstagen fehlen, ebenso Aktien ohne Kurs in den letzten zehn Tagen.
+- **Die Aktienliste** besteht aus zwei Quellen. Die S&P-500-Liste stammt aus einem frei gepflegten Datensatz und kann
+  nach Indexänderungen ein paar Tage nachhinken. Die ETF-Bestände veröffentlicht Vanguard monatlich mit einigen Wochen
+  Verzug. Rund 99,8 % des Fondsgewichts lassen sich einem Yahoo-Kürzel zuordnen. Es fehlen vor allem die Börsen in
+  Manila und Abu Dhabi, für die Yahoo keine Kurse liefert, und eingestellte Titel. Was fehlt, steht in
+  `data/universe/unmapped.csv`.
+- **Der Backtest gilt für den S&P 500.** Die Kandidaten werden in allen Aktien gesucht, geprüft wurden die Regeln
+  aber nur an US-Aktien. Ob sie an anderen Börsen genauso wirken, ist nicht untersucht. Regeln mit
+  Qualitätskriterien greifen nur bei Firmen mit zehn Jahren Bilanzhistorie, also bei Firmen mit SEC-Meldungen.
+- **Handelskalender.** Börsen haben verschiedene Feiertage, im Nahen Osten läuft die Handelswoche von Sonntag bis
+  Donnerstag. Jede Aktie wird auf ihren eigenen Handelstagen gerechnet. Der Lauf nach US-Schluss sieht für Asien
+  und Europa den Schlusskurs desselben Kalendertags.
 - **Öffentlich.** Repository und Dashboard sind für jeden sichtbar, der die Adresse kennt. Suchmaschinen werden
   gebeten, die Seite nicht aufzunehmen.
-- **Das Repository wächst** mit jedem Lauf um die neuen Daten. Über Jahre gerechnet kann ein Neuanfang mit
-  einem frischen Repository sinnvoll werden. Die Zeitreihen der Aktienseiten (`docs/data/detail`) sind davon
-  ausgenommen: Sie entstehen bei jedem Lauf neu und werden nur veröffentlicht, nicht gespeichert.
+- **Das Repository wächst** mit jedem Lauf um die geänderten Daten. Damit das bei tausenden Aktien klein bleibt,
+  liegt der Zwischenspeicher als eine Datei je Aktie vor (sie ändert sich nur, wenn sich ihr Inhalt ändert), und die
+  große Ergebnisdatei (`latest.json`, `latest.csv`) sowie die Zeitreihen der Aktienseiten (`docs/data/detail`)
+  werden nur veröffentlicht, nicht gespeichert. Im Repository steht der Stand des letzten Laufs in Kurzform:
+  `docs/data/status.json`.
 - **Dividenden** sind die von Yahoo gemeldeten Zahlungen je Geschäftsjahr. Sonderdividenden stecken darin und
   können Wachstum und Serie der Erhöhungen verzerren. Die Dividendenhistorie reicht so weit wie die Kurshistorie.
-- **Ränge im Vergleich** beziehen sich nur auf die Aktien des jeweiligen Laufs, also auf den S&P 500.
-  Ein hoher Rang heißt „besser als die meisten im Index“, nicht „gut“.
+- **Ränge im Vergleich** beziehen sich auf alle Aktien des jeweiligen Laufs.
+  Ein hoher Rang heißt „besser als die meisten in der Liste“, nicht „gut“.
 - **Der Backtest kennt nur heutige Indexmitglieder.** Firmen, die ausgeschieden oder untergegangen sind, fehlen.
   Das schönt vor allem Regeln, die abgestürzte Aktien kaufen. Der Bericht nennt je Regel, wie viele unsichtbare
   Totalverluste den Vorteil aufbrauchen würden.
-- **Der Backtest hat viele Varianten gesehen**, rund 100. Einzelne gute Ergebnisse entstehen dann auch durch Zufall.
+- **Der Backtest hat viele Varianten gesehen**, rund 150. Einzelne gute Ergebnisse entstehen dann auch durch Zufall.
   Kein Ergebnis dort ist ein Beweis, und keines sagt, was künftig geschieht.
 - **Kandidaten sind keine Empfehlungen.** Die Regeln kaufen Aktien, die tief gefallen sind und stärker schwanken
   als der Markt. Im Test endete etwa jeder vierte bis dritte Kauf im Minus.
@@ -357,7 +406,9 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 |---|---|
 | Der Teil *Dashboard veröffentlichen* scheitert | GitHub Pages steht nicht auf *GitHub Actions* (Schritt 5). Einstellen und den Lauf wiederholen. |
 | „Zu wenige Kursdaten“ im Protokoll, Lauf rot | Yahoo hat die Abrufe gebremst. Das alte Ergebnis bleibt stehen. Später über *Run workflow* neu starten. |
-| Banner „Bilanzdaten liegen erst für … vor“ | Der erste Lauf wurde gebremst. Die fehlenden Aktien folgen mit den nächsten Läufen von selbst. |
+| Banner „Bilanzdaten liegen erst für … vor“ | Normal in der ersten Woche: Yahoo-Daten kommen in Raten von rund 600 Aktien je Lauf. Die fehlenden Aktien folgen von selbst. Schneller geht es mit *Run workflow* und einem Wert im Feld für die Yahoo-Abrufe, etwa 1500. |
+| Nur rund 500 Aktien im Dashboard | Die ETF-Aktienliste fehlt. Den Workflow *Aktienliste* einmal laufen lassen, danach den Screener. |
+| Eine Aktie des ETF fehlt | Sie steht in `data/universe/unmapped.csv` mit dem Grund: kein Kürzel bei Yahoo gefunden oder keine Kurse. |
 | Viele Aktien ohne Qualitätsscore, SEC-Fehler im Protokoll | Secret `SEC_USER_AGENT` prüfen (Schritt 4). |
 | Banner „Die Kurse sind … Tage alt“ | Der geplante Lauf ist ausgefallen. Unter *Actions* nachsehen. Dort lässt sich ein deaktivierter Workflow wieder einschalten. GitHub schaltet Zeitpläne in öffentlichen Repositories nach 60 Tagen ohne Aktivität ab. |
 | Zusammenfassung meldet „E-Mail: nicht eingerichtet“ | Die Secrets `SMTP_USER` und `SMTP_PASSWORD` fehlen (Abschnitt „E-Mail einrichten“). |
@@ -371,12 +422,16 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 |---|---|
 | `.github/workflows/screener.yml` | Zeitplan und Ablauf auf GitHub |
 | `.github/workflows/backtest.yml` | Backtest neu rechnen (von Hand zu starten) |
-| `.github/screener.request`, `.github/backtest.request` | eine Änderung an der Datei startet den jeweiligen Lauf außer der Reihe |
+| `.github/workflows/universe.yml` | Aktienliste aus den ETF-Beständen holen (samstags und von Hand) |
+| `.github/screener.request`, `backtest.request`, `universe.request` | eine Änderung an der Datei startet den jeweiligen Lauf außer der Reihe |
 | `config.yaml` | deine Einstellungen |
 | `screener/run.py` | Hauptlauf: Daten holen, rechnen, Ergebnis schreiben |
 | `screener/signals.py`, `indicators.py`, `vh.py` | technische Signale und VH-System |
 | `screener/fundamentals.py`, `sec.py`, `estimates.py` | Qualitätsscore, KGV, Fair Value und ihre Datenquellen |
-| `screener/prices.py`, `universe.py` | Kurse und Indexliste |
+| `screener/yfund.py` | Jahresabschlüsse von Yahoo für Firmen ohne SEC-Meldungen, Währungen und Kurs-Einheiten |
+| `screener/prices.py`, `universe.py` | Kurse und die Aktienliste (S&P 500 plus ETF-Bestände) |
+| `screener/holdings.py`, `symbols.py` | ETF-Bestände von Vanguard laden und den Yahoo-Kürzeln zuordnen |
+| `screener/store.py` | Zwischenspeicher mit einer Datei je Aktie |
 | `screener/strategies.py`, `backtest.py`, `pit.py` | die geprüften Regeln, der Rechenkern des Backtests, Bilanzdaten zum damaligen Wissensstand |
 | `screener/elliott.py` | Elliott-Wellen und Fibonacci-Level wie im TradingView-Indikator, Woche für Woche nachgespielt |
 | `screener/export_prices.py` | Kurshistorie für den Backtest laden |
@@ -385,7 +440,9 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `docs/stock.js`, `docs/charts.js` | die Aktienseite und ihre Diagramme (eigener Code, keine Fremdbibliothek) |
 | `docs/strategies.js` | die Seiten Kandidaten und Backtest |
 | `docs/data/backtest.json`, `candidates.json` | Backtest-Bericht und Kandidaten des letzten Laufs |
-| `docs/data/` | Ergebnis des letzten Laufs (JSON und CSV) und Signal-Protokoll |
-| `docs/data/detail/` | Zeitreihen je Aktie für die Aktienseite, bei jedem Lauf neu erzeugt |
-| `data/cache/` | zwischengespeicherte Bilanzen und Schätzungen |
+| `docs/data/status.json`, `signals_history.csv` | Kurzfassung des letzten Laufs (Abdeckung je Land, Abrufe, Hinweise) und Signal-Protokoll |
+| `docs/data/latest.json`, `latest.csv`, `detail/` | Ergebnis des letzten Laufs und Zeitreihen je Aktie: bei jedem Lauf neu erzeugt und veröffentlicht, nicht im Repository |
+| `data/universe/` | ETF-Bestände, die daraus gebaute Aktienliste und der Bericht zur Zuordnung |
+| `data/cache/sec/`, `yahoo/`, `abschluss/` | zwischengespeicherte SEC-Bilanzen, Yahoo-Kennzahlen und Yahoo-Abschlüsse, eine Datei je Aktie |
+| `data/state/signals.json` | aktive Signale je Aktie beim letzten Lauf (Vergleichsbasis für „neu“) |
 | `tests/` | automatische Tests |

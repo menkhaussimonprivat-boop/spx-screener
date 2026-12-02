@@ -123,6 +123,10 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
         notes.append("Börsenwert aus Bilanz-Aktienzahl geschätzt")
     shares_now = mcap_now / price if _ok(mcap_now) and _ok(price) and price > 0 else NAN
 
+    if n and (sec or {}).get("source") == "yahoo":        # Yahoo-Abschlüsse: Basis der Aktienzahl je Jahr prüfen
+        from .yfund import fix_share_basis
+
+        shares_adj = [_f(x) for x in fix_share_basis(years, px, shares_now if _ok(shares_now) else None)]
     if n and _ok(shares_now) and _ok(shares_adj[last]) and shares_adj[last] > 0:
         k = shares_now / shares_adj[last]
         if k < 0.75 or k > 1.33:              # z. B. mehrere Aktienklassen: Historie auf heutige Basis skalieren
@@ -179,7 +183,7 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
     if not _ok(fcf_now):
         fcf_now = _f(yh.get("freeCashflow"))
         if _ok(fcf_now):
-            notes.append("Free Cashflow aktuell von Yahoo (Investitionen fehlen in den SEC-Daten)")
+            notes.append("Free Cashflow aktuell von Yahoo (Investitionen fehlen in den Bilanzdaten)")
     ni_now = ni[last] if n else NAN
 
     # ── Erwartetes KGV, Jahr +1 bis +5 ──
@@ -421,7 +425,9 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
     }
 
     if n == 0:
-        notes.append("keine Bilanzdaten von der SEC")
+        notes.append("keine Bilanzdaten")
+    elif (sec or {}).get("source") == "yahoo":
+        notes.append("Bilanzdaten von Yahoo (höchstens vier Jahre): Kriterien über zehn Jahre nicht berechenbar, Fair Value auf schmaler Basis")
     elif span < 9.5:
         notes.append(f"nur {span:.0f} Jahre Historie: Wachstum über den verfügbaren Zeitraum gerechnet")
     if n and any(y.get("ebit_est") for y in years):

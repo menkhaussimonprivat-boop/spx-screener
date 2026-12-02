@@ -118,3 +118,17 @@ test('Kurve: logarithmische Achse schließt alle Werte ein', () => {
   assert.strictEqual(c.yfmt(Math.log10(0.5)), '0,5');
   assert.strictEqual(c.yfmt(1), '10');
 });
+
+test('Kandidaten aus der weltweiten Liste: Hinweis auf den Geltungsbereich des Backtests, Land und Währung je Aktie', () => {
+  const c = { date: '2026-12-01', window: 10, n_stocks: 3489, backtest: { n_tickers: 499 }, market: { dd_avg: -8, panic: false }, near: [],
+    setups: [{ key: 'lt_any50', name: '50 % unter einem Durchschnitt', kind_label: 'Langfristig', hold: '12 Monate', verdict: 'hinweis', verdict_label: 'Hinweis', rule: '…', n_trades: 144 }],
+    items: [{ ticker: 'SHEL.L', name: 'Shell PLC', ctry: 'GB', cur: 'GBp', price: 2710.5, 'new': true, date: '2026-12-01', days_ago: 0,
+      setups: [{ key: 'lt_any50', date: '2026-12-01', days_ago: 0, dist: -51, what: '100-Tage-Schnitt' }] },
+    { ticker: 'AAPL', name: 'Apple Inc.', price: 180, 'new': false, date: '2026-11-27', days_ago: 2, since: 3, setups: [{ key: 'lt_any50', date: '2026-11-27', days_ago: 2, dist: -50.5, what: '100-Tage-Schnitt' }] }] };
+  const html = X.candidatesHtml(c, '2026-12-01');
+  assert.ok(html.includes('Aktien weltweit') && html.includes('499 Aktien des S&amp;P 500'));
+  assert.ok(html.includes('<span class="cc">GB</span>') && html.includes('2.710,50 p'));
+  assert.ok(html.includes('180,00 $') && !html.includes('<span class="cc">US</span>'));   // US-Aktie ohne Landeskürzel, in Dollar
+  const small = X.candidatesHtml(Object.assign({}, c, { n_stocks: 501 }), '2026-12-01');
+  assert.ok(!small.includes('Aktien weltweit'));                                                // nur S&P 500: kein Hinweis nötig
+});

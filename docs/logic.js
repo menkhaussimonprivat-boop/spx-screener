@@ -6,7 +6,7 @@
   'use strict';
 
   var DEFAULT_FILTER = {
-    q: '', sector: '', signals: [], sigMode: 'any', onlyNew: false, minSig: null,
+    q: '', liste: '', region: '', land: '', sector: '', signals: [], sigMode: 'any', onlyNew: false, minSig: null,
     fvMethod: 'fv', minUpside: null, minQuality: null, peYear: 1, maxPe: null,
     maxRsiW: null, below200: null, below50: null, below100: null, completeOnly: false
   };
@@ -15,6 +15,75 @@
     ['fv', 'Median aller Methoden'], ['fv_pe', 'Gewinn'], ['fv_ebit', 'EBIT'],
     ['fv_ocf', 'Operativer Cashflow'], ['fv_fcf', 'Free Cashflow'], ['fv_dcf', 'DCF']
   ];
+
+  /* Regionen und Länder der Börse (ISO-Kürzel), wie sie die Aktienliste führt. */
+  var REGIONS = [
+    ['Nordamerika', ['US', 'CA']],
+    ['Europa', ['GB', 'FR', 'DE', 'CH', 'NL', 'SE', 'DK', 'ES', 'IT', 'FI', 'NO', 'BE', 'AT', 'IE', 'PT', 'PL', 'GR', 'HU', 'CZ', 'RO', 'IS', 'LU']],
+    ['Japan', ['JP']],
+    ['China und Hongkong', ['CN', 'HK']],
+    ['Asien-Pazifik', ['IN', 'KR', 'TW', 'AU', 'SG', 'MY', 'TH', 'ID', 'PH', 'NZ', 'VN', 'PK']],
+    ['Lateinamerika', ['BR', 'MX', 'CL', 'CO']],
+    ['Naher Osten und Afrika', ['SA', 'AE', 'QA', 'KW', 'IL', 'TR', 'ZA', 'EG']]
+  ];
+  var COUNTRY = {
+    US: 'USA', CA: 'Kanada', GB: 'Großbritannien', FR: 'Frankreich', DE: 'Deutschland', CH: 'Schweiz', NL: 'Niederlande', SE: 'Schweden',
+    DK: 'Dänemark', ES: 'Spanien', IT: 'Italien', FI: 'Finnland', NO: 'Norwegen', BE: 'Belgien', AT: 'Österreich', IE: 'Irland', PT: 'Portugal',
+    PL: 'Polen', GR: 'Griechenland', HU: 'Ungarn', CZ: 'Tschechien', RO: 'Rumänien', IS: 'Island', LU: 'Luxemburg', JP: 'Japan', CN: 'China',
+    HK: 'Hongkong', IN: 'Indien', KR: 'Südkorea', TW: 'Taiwan', AU: 'Australien', SG: 'Singapur', MY: 'Malaysia', TH: 'Thailand', ID: 'Indonesien',
+    PH: 'Philippinen', NZ: 'Neuseeland', VN: 'Vietnam', PK: 'Pakistan', BR: 'Brasilien', MX: 'Mexiko', CL: 'Chile', CO: 'Kolumbien',
+    SA: 'Saudi-Arabien', AE: 'Vereinigte Arabische Emirate', QA: 'Katar', KW: 'Kuwait', IL: 'Israel', TR: 'Türkei', ZA: 'Südafrika', EG: 'Ägypten'
+  };
+  var REGION_OF = {};
+  REGIONS.forEach(function (r) { r[1].forEach(function (c) { REGION_OF[c] = r[0]; }); });
+  function ctryOf(row) { return row.ctry || 'US'; }
+  function regionOf(row) { return REGION_OF[ctryOf(row)] || 'Übrige'; }
+  function countryName(code) { return COUNTRY[code] || code || ''; }
+
+  /* Währung: Zeichen für die geläufigen, sonst das Kürzel. Londoner Kurse stehen in Pence. */
+  var CUR_SYM = { USD: '$', EUR: '€', GBP: '£', GBp: 'p', GBX: 'p', JPY: '¥' };
+  function curSym(code) { return code ? (CUR_SYM[code] || code) : ''; }
+  function curOf(row, big) {
+    var code = big ? (row.cur_m || row.cur) : row.cur;
+    if (!code && ctryOf(row) === 'US') code = 'USD';
+    return curSym(code);
+  }
+  /* Ausgeschrieben für Bildunterschriften: »in Pence« liest sich besser als »in p«. */
+  var CUR_WORD = { GBp: 'Pence', GBX: 'Pence', ZAc: 'Rand-Cent', ZAC: 'Rand-Cent', ILA: 'Agorot', KWF: 'Fils' };
+  function curWord(row) { return CUR_WORD[row.cur] || curOf(row) || 'Kurswährung'; }
+
+  /* latest.json führt die Zeilen als Tabelle (Spaltennamen einmal, dann Werte); ältere Stände als Liste von Objekten. */
+  function unpack(data) {
+    var rows = (data && data.rows) || [], cols = data && data.cols;
+    if (!cols) return rows;
+    return rows.map(function (vals) {
+      var o = {};
+      for (var i = 0; i < cols.length; i++) o[cols[i]] = vals[i] === undefined ? null : vals[i];
+      return o;
+    });
+  }
+  /* Dateiname der Zeitreihen einer Aktie: wie symbols.file_key im Python-Teil. */
+  function fileKey(ticker) { return String(ticker).replace(/[^A-Za-z0-9.\-]/g, '_').slice(0, 24); }
+
+  /* Kürzel bei Yahoo und bei TradingView. Yahoo hängt die Börse als Endung an, TradingView stellt sie voran. */
+  var TV_EXCHANGE = {
+    T: 'TSE', DE: 'XETR', PA: 'EURONEXT', AS: 'EURONEXT', BR: 'EURONEXT', LS: 'EURONEXT', IR: 'EURONEXT', MI: 'MIL', MC: 'BME', L: 'LSE', SW: 'SIX',
+    ST: 'OMXSTO', CO: 'OMXCOP', HE: 'OMXHEX', IC: 'OMXICE', OL: 'OSL', VI: 'VIE', HK: 'HKEX', SS: 'SSE', SZ: 'SZSE', TW: 'TWSE', TWO: 'TPEX',
+    KS: 'KRX', KQ: 'KRX', NS: 'NSE', BO: 'BSE', AX: 'ASX', NZ: 'NZX', SI: 'SGX', KL: 'MYX', BK: 'SET', JK: 'IDX', TO: 'TSX', SA: 'BMFBOVESPA',
+    MX: 'BMV', SN: 'BCS', JO: 'JSE', SR: 'TADAWUL', AE: 'DFM', AD: 'ADX', QA: 'QSE', KW: 'KSE', TA: 'TASE', IS: 'BIST', WA: 'GPW', AT: 'ATHEX',
+    BD: 'BET', PR: 'PSECZ', RO: 'BVB', VN: 'HOSE', PS: 'PSE', CA: 'EGX'
+  };
+  function yahooSymbol(ticker) {
+    var t = String(ticker), m = /\.([A-Z]{1,3})$/.exec(t);
+    return m && TV_EXCHANGE[m[1]] ? t : t.replace('.', '-');        /* US-Aktienklassen: BRK.B heißt bei Yahoo BRK-B */
+  }
+  function tvSymbol(ticker) {
+    var t = String(ticker), m = /^(.*)\.([A-Z]{1,3})$/.exec(t);
+    if (!m || !TV_EXCHANGE[m[2]]) return t;
+    var code = m[1];
+    if (m[2] === 'HK') code = code.replace(/^0+/, '');
+    return TV_EXCHANGE[m[2]] + ':' + code.replace(/-/g, '_').replace(/&/g, '_');
+  }
 
   function num(x) { return typeof x === 'number' && isFinite(x) ? x : null; }
 
@@ -38,6 +107,9 @@
       var q = f.q.trim().toLowerCase();
       if (q && String(row.ticker).toLowerCase().indexOf(q) < 0 && String(row.name || '').toLowerCase().indexOf(q) < 0) return false;
     }
+    if (f.liste && String(row.idx || 'S').indexOf(f.liste) < 0) return false;
+    if (f.region && regionOf(row) !== f.region) return false;
+    if (f.land && ctryOf(row) !== f.land) return false;
     if (f.sector && row.sector !== f.sector) return false;
     var sig = row.signals || [];
     if (f.signals && f.signals.length) {
@@ -98,6 +170,9 @@
     var f = s.filter, out = [];
     function add(k, v) { out.push(k + '=' + encodeURIComponent(v)); }
     if (f.q) add('q', f.q);
+    if (f.liste) add('liste', f.liste);
+    if (f.region) add('region', f.region);
+    if (f.land) add('land', f.land);
     if (f.sector) add('sector', f.sector);
     if (f.signals.length) add('sig', f.signals.join(','));
     if (f.sigMode !== 'any') add('mode', f.sigMode);
@@ -119,6 +194,9 @@
       var i = part.indexOf('='), k = i < 0 ? part : part.slice(0, i), v = '';
       try { v = decodeURIComponent(i < 0 ? '' : part.slice(i + 1)); } catch (e) { return; }
       if (k === 'q') f.q = v;
+      else if (k === 'liste') { if (v === 'S' || v === 'W') f.liste = v; }
+      else if (k === 'region') f.region = v;
+      else if (k === 'land') f.land = v;
       else if (k === 'sector') f.sector = v;
       else if (k === 'sig') f.signals = v.split(',').filter(Boolean);
       else if (k === 'mode') f.sigMode = v === 'all' ? 'all' : 'any';
@@ -182,6 +260,8 @@
   return {
     DEFAULT_FILTER: DEFAULT_FILTER, FV_METHODS: FV_METHODS, upsideFor: upsideFor, value: value, matches: matches,
     sortRows: sortRows, activeCount: activeCount, encodeState: encodeState, decodeState: decodeState,
-    fmt: fmt, fmtPct: fmtPct, fmtPrice: fmtPrice, fmtBig: fmtBig, ageText: ageText, toCsv: toCsv
+    fmt: fmt, fmtPct: fmtPct, fmtPrice: fmtPrice, fmtBig: fmtBig, ageText: ageText, toCsv: toCsv,
+    REGIONS: REGIONS, regionOf: regionOf, ctryOf: ctryOf, countryName: countryName, curSym: curSym, curOf: curOf, curWord: curWord,
+    unpack: unpack, fileKey: fileKey, yahooSymbol: yahooSymbol, tvSymbol: tvSymbol
   };
 });

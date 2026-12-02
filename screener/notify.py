@@ -24,6 +24,8 @@ from email.utils import formataddr, formatdate, make_msgid
 from typing import Any
 from urllib.parse import quote
 
+from . import universe
+
 log = logging.getLogger("screener.notify")
 NBSP = "\u00a0"
 EVIDENCE = {"gestuetzt": "im Backtest gestützt", "hinweis": "im Backtest ein Hinweis, kein Beweis", "marktrisiko": "im Backtest nur Marktrisiko",
@@ -160,7 +162,7 @@ def compose(cand: dict, meta: dict, cfg: dict) -> tuple[str, str, str]:
                 + (" Eigene Regel." if s.get("chosen") else ""))
 
     head = "Keine neuen Kandidaten" if not new else "1 neuer Kandidat" if len(new) == 1 else f"{len(new)} neue Kandidaten"
-    stand = f"S&P 500 Screener · Kurse vom {de_date(cand.get('date') or meta.get('data_date'))}"
+    stand = f"Aktien-Screener · Kurse vom {de_date(cand.get('date') or meta.get('data_date'))}"
     T: list[str] = [stand, head, ""]            # Textfassung
     H: list[str] = []                           # HTML-Fassung
     e = html.escape
@@ -188,8 +190,10 @@ def compose(cand: dict, meta: dict, cfg: dict) -> tuple[str, str, str]:
         T.extend([f"{title} ({len(group)})", "-" * 28])
         H.append(f"<h2 {H2}>{e(title)} ({len(group)})</h2>")
         for it in group[:limit]:
-            price = f"{de(it.get('price'), 2)}{NBSP}$" if isinstance(it.get("price"), (int, float)) else ""
-            sub = " · ".join(x for x in (price, it.get("sector") or "") if x)
+            sym = universe.cur_sym(it.get("cur"), it.get("ctry"))
+            price = f"{de(it.get('price'), 2)}{NBSP}{sym}".rstrip() if isinstance(it.get("price"), (int, float)) else ""
+            land = universe.COUNTRY.get(it.get("ctry") or "US", it.get("ctry") or "") if (it.get("ctry") or "US") != "US" else ""
+            sub = " · ".join(x for x in (price, it.get("sector") or "", land) if x)
             if compact:                          # schon bekannte Kandidaten: zwei Zeilen genügen
                 names = "; ".join(setups[s["key"]]["name"] for s in it["setups"] if s["key"] in setups)
                 when = days_text(it["days_ago"]) + (f", seither {pct(it['since'], 0, True)}" if isinstance(it.get("since"), (int, float)) else "")
@@ -231,6 +235,11 @@ def compose(cand: dict, meta: dict, cfg: dict) -> tuple[str, str, str]:
             H.append(f"<p {P}><b>{e(s['name'])}</b> ({e(str(s['verdict_label']))}): {e(t)}</p>")
         warn = ("Der Test kennt nur Firmen, die heute im Index sind. Firmen, die nach einem Absturz aus dem Index fielen oder "
                 "untergingen, fehlen. Der gemessene Vorteil ist deshalb zu hoch.")
+        bt = cand.get("backtest") or {}
+        n_now, n_bt = cand.get("n_stocks"), bt.get("n_tickers")
+        if isinstance(n_now, int) and isinstance(n_bt, int) and n_now > 1.5 * n_bt:
+            warn += (f" Gesucht wird in {n_now} Aktien weltweit, geprüft wurden die Regeln an {n_bt} Aktien des S&P 500: "
+                     "Ob sie an anderen Börsen genauso wirken, hat der Backtest nicht untersucht.")
         T.extend([warn, ""])
         H.append(f"<p {P}>{e(warn)}</p>")
 
@@ -272,7 +281,7 @@ def send(subject_line: str, text: str, body_html: str) -> tuple[bool | None, str
     sender = user if "@" in user else (to[0] if to else user)
     msg = EmailMessage()
     msg["Subject"] = subject_line
-    msg["From"] = formataddr(("S&P 500 Screener", sender))
+    msg["From"] = formataddr(("Aktien-Screener", sender))
     msg["To"] = ", ".join(to)
     msg["Date"] = formatdate(localtime=False)
     msg["Message-ID"] = make_msgid(domain=sender.rsplit("@", 1)[-1] if "@" in sender else None)

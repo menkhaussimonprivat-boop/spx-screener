@@ -1,4 +1,4 @@
-"""Liste der S&P-500-Aktien mit Sektor und SEC-Kennung (CIK)."""
+"""Die Aktienliste des Screeners: S&P 500 und die Bestände des Vanguard FTSE All-World UCITS ETF."""
 from __future__ import annotations
 
 import io
@@ -25,7 +25,36 @@ def _normalise(df: pd.DataFrame) -> pd.DataFrame:
     return df.reset_index(drop=True)
 
 
-def load(cfg: dict, offline: bool = False) -> pd.DataFrame:
+REGIONS = {
+    "Nordamerika": ["US", "CA"],
+    "Europa": ["GB", "FR", "DE", "CH", "NL", "SE", "DK", "ES", "IT", "FI", "NO", "BE", "AT", "IE", "PT", "PL", "GR", "HU", "CZ", "RO", "IS", "LU"],
+    "Japan": ["JP"],
+    "China und Hongkong": ["CN", "HK"],
+    "Asien-Pazifik": ["IN", "KR", "TW", "AU", "SG", "MY", "TH", "ID", "PH", "NZ", "VN", "PK"],
+    "Lateinamerika": ["BR", "MX", "CL", "CO"],
+    "Naher Osten und Afrika": ["SA", "AE", "QA", "KW", "IL", "TR", "ZA", "EG"],
+}
+REGION_OF = {c: r for r, cs in REGIONS.items() for c in cs}
+COUNTRY = {
+    "US": "USA", "CA": "Kanada", "GB": "Großbritannien", "FR": "Frankreich", "DE": "Deutschland", "CH": "Schweiz", "NL": "Niederlande",
+    "SE": "Schweden", "DK": "Dänemark", "ES": "Spanien", "IT": "Italien", "FI": "Finnland", "NO": "Norwegen", "BE": "Belgien", "AT": "Österreich",
+    "IE": "Irland", "PT": "Portugal", "PL": "Polen", "GR": "Griechenland", "HU": "Ungarn", "CZ": "Tschechien", "RO": "Rumänien", "IS": "Island",
+    "LU": "Luxemburg", "JP": "Japan", "CN": "China", "HK": "Hongkong", "IN": "Indien", "KR": "Südkorea", "TW": "Taiwan", "AU": "Australien",
+    "SG": "Singapur", "MY": "Malaysia", "TH": "Thailand", "ID": "Indonesien", "PH": "Philippinen", "NZ": "Neuseeland", "VN": "Vietnam",
+    "PK": "Pakistan", "BR": "Brasilien", "MX": "Mexiko", "CL": "Chile", "CO": "Kolumbien", "SA": "Saudi-Arabien",
+    "AE": "Vereinigte Arabische Emirate", "QA": "Katar", "KW": "Kuwait", "IL": "Israel", "TR": "Türkei", "ZA": "Südafrika", "EG": "Ägypten",
+}
+CUR_SYM = {"USD": "$", "EUR": "€", "GBP": "£", "GBp": "p", "GBX": "p", "JPY": "¥"}
+
+
+def cur_sym(code: str | None, country: str | None = "US") -> str:
+    """Zeichen für die geläufigen Währungen, sonst das Kürzel; ohne Angabe gilt für US-Aktien der Dollar."""
+    if not code:
+        return "$" if (country or "US") == "US" else ""
+    return CUR_SYM.get(code, code)
+
+
+def load_sp500(cfg: dict, offline: bool = False) -> pd.DataFrame:
     """Lädt die aktuelle Liste aus dem öffentlichen Datensatz; bei Fehlern greift die gespeicherte Kopie."""
     uc = cfg["universe"]
     snap = uc["snapshot"]
@@ -47,3 +76,60 @@ def load(cfg: dict, offline: bool = False) -> pd.DataFrame:
     if "ticker" not in df.columns:
         df = _normalise(df)
     return df
+
+
+def load_etf(path: str) -> pd.DataFrame | None:
+    """Die Aktienliste aus den Beständen des Vanguard FTSE All-World UCITS ETF (erzeugt vom Ablauf »Aktienliste«)."""
+    if not path or not os.path.exists(path):
+        return None
+    df = pd.read_csv(path, dtype=str, keep_default_na=False)
+    if "ticker" not in df.columns or not len(df):
+        return None
+    df["weight"] = pd.to_numeric(df.get("weight"), errors="coerce")
+    df["cik"] = pd.to_numeric(df.get("cik"), errors="coerce")
+    return df.drop_duplicates("ticker").reset_index(drop=True)
+
+
+def merge(sp: pd.DataFrame | None, etf: pd.DataFrame | None) -> pd.DataFrame:
+    """Vereinigt beide Listen: zuerst die Aktien des S&P 500, dann die übrigen ETF-Titel nach Gewicht.
+
+    `idx` nennt die Zugehörigkeit: S = S&P 500, W = Vanguard FTSE All-World, SW = beide.
+    """
+    cols = ["symbol", "name", "sector", "sub_industry", "cik", "added", "ticker", "country", "weight", "isin", "idx"]
+    parts = []
+    in_etf = {} if etf is None else {r.ticker: r for r in etf.itertuples()}
+    seen: set[str] = set()
+    if sp is not None and len(sp):
+        a = sp.copy()
+        a["country"] = "US"
+        a["weight"] = [getattr(in_etf.get(t), "weight", float("nan")) for t in a["ticker"]]
+        a["isin"] = [getattr(in_etf.get(t), "isin", "") for t in a["ticker"]]
+        a["idx"] = ["SW" if t in in_etf else "S" for t in a["ticker"]]
+        parts.append(a)
+        seen = set(a["ticker"])
+    if etf is not None and len(etf):
+        b = etf[~etf["ticker"].isin(seen)].copy()
+        b["added"] = ""
+        b["idx"] = "W"
+        parts.append(b.sort_values("weight", ascending=False, na_position="last"))
+    if not parts:
+        return pd.DataFrame(columns=cols)
+    out = pd.concat(parts, ignore_index=True)
+    for c in cols:
+        if c not in out.columns:
+            out[c] = "" if c not in ("cik", "weight") else float("nan")
+    out["cik"] = pd.to_numeric(out["cik"], errors="coerce")
+    return out[cols].reset_index(drop=True)
+
+
+def load(cfg: dict, offline: bool = False) -> pd.DataFrame:
+    """Die Aktien, die der Screener rechnet: laut `universe.sources` der S&P 500, die ETF-Bestände oder beides."""
+    uc = cfg["universe"]
+    sources = [str(x).lower() for x in (uc.get("sources") or ["sp500"])]
+    sp = load_sp500(cfg, offline) if "sp500" in sources else None
+    etf = load_etf(uc.get("etf", "")) if "etf" in sources else None
+    if etf is None and "etf" in sources:
+        log.warning("Die ETF-Aktienliste fehlt noch (%s). Der Lauf nimmt nur den S&P 500.", uc.get("etf"))
+        if sp is None:
+            sp = load_sp500(cfg, offline)
+    return merge(sp, etf)

@@ -1,7 +1,7 @@
 """Hauptlauf des Screeners: Daten holen, rechnen, Ergebnis für das Dashboard schreiben.
 
 Aufruf:
-    python -m screener.run                 voller Lauf über alle S&P-500-Aktien
+    python -m screener.run                 voller Lauf über alle Aktien der Liste
     python -m screener.run --limit 20      nur die ersten 20 Aktien (zum Testen)
     python -m screener.run --tickers AAPL,MSFT
     python -m screener.run --demo          erfundene Beispieldaten, kein Internet nötig
@@ -14,7 +14,6 @@ import json
 import logging
 import math
 import os
-import re
 import sys
 import time
 from typing import Any
@@ -23,10 +22,13 @@ import numpy as np
 import pandas as pd
 
 from . import config as config_mod
-from . import estimates, fundamentals, prices, sec, signals, universe
+from . import estimates, fundamentals, prices, sec, signals, universe, yfund
+from .store import Cache
+from .symbols import file_key
 
 log = logging.getLogger("screener")
-VERSION = "1.0"
+VERSION = "2.0"
+EMPTY_AGE = 3                                    # Tage, nach denen ein leerer Yahoo-Abruf erneut versucht wird
 
 BASE_COLS = ["ticker", "name", "sector", "price", "date", "n_sig", "signals", "quality", "q_n", "fv", "upside",
              "fpe1", "fpe2", "fpe3", "fpe4", "fpe5", "pe_ttm"]
@@ -73,14 +75,57 @@ def clean(obj: Any) -> Any:
     return obj
 
 
-def _stale(rec: dict | None, max_age: int, ticker: str, today: dt.date) -> bool:
+def _age(rec: dict | None, today: dt.date) -> int | None:
     if not rec or not rec.get("fetched_at"):
-        return True
+        return None
     try:
-        age = (today - dt.date.fromisoformat(rec["fetched_at"])).days
+        return (today - dt.date.fromisoformat(rec["fetched_at"])).days
     except ValueError:
+        return None
+
+
+def _stale(rec: dict | None, max_age: int, ticker: str, today: dt.date) -> bool:
+    age = _age(rec, today)
+    if age is None:
         return True
+    if rec.get("empty"):                         # Yahoo hatte nichts: bald wieder versuchen, aber nicht bei jedem Lauf
+        return age >= EMPTY_AGE
     return age > max_age + (sum(ticker.encode()) % 3)   # leicht versetzt, damit nicht alles am selben Tag fällig wird
+
+
+def _weight(r: Any) -> float:
+    w = getattr(r, "weight", None)
+    try:
+        w = float(w)
+    except (TypeError, ValueError):
+        return 0.0
+    return w if math.isfinite(w) else 0.0
+
+
+def refresh_order(uni: pd.DataFrame, cache: dict, hot: set[str], today: dt.date, age_hot: int, age_quiet: int) -> list[str]:
+    """Reihenfolge der Abrufe: zuerst Aktien ohne Daten (große zuerst), dann veraltete mit aktiven Signalen, dann der Rest."""
+    never, due_hot, due_quiet = [], [], []
+    for r in uni.itertuples():
+        rec = cache.get(r.ticker)
+        age = _age(rec, today)
+        if age is None:
+            never.append((0 if str(getattr(r, "idx", "S")).startswith("S") else 1, -_weight(r), r.ticker))
+        elif _stale(rec, age_hot if r.ticker in hot else age_quiet, r.ticker, today):
+            (due_hot if r.ticker in hot else due_quiet).append((-age, r.ticker))
+    return [x[-1] for x in sorted(never)] + [x[-1] for x in sorted(due_hot)] + [x[-1] for x in sorted(due_quiet)]
+
+
+def has_years(rec: dict | None) -> bool:
+    return bool(rec) and any(y.get("revenue") is not None or y.get("net_income") is not None for y in rec.get("years") or [])
+
+
+def needs_statements(r: Any, sec_cache: dict) -> bool:
+    """Aktien ohne verwertbare SEC-Daten bekommen ihre Abschlüsse von Yahoo: Firmen ohne SEC-Kennung und solche,
+    deren SEC-Meldungen keine auswertbaren Zahlen enthalten (etwa Abschlüsse nach IFRS)."""
+    rec = sec_cache.get(r.ticker)
+    if has_years(rec):
+        return False
+    return pd.isna(getattr(r, "cik", float("nan"))) or rec is not None
 
 
 def sec_user_agent() -> str:
@@ -98,8 +143,8 @@ def refresh_sec(uni: pd.DataFrame, cache: dict, cfg: dict) -> dict[str, int]:
     today = dt.date.today()
     todo = [r for r in uni.itertuples() if not pd.isna(r.cik) and _stale(cache.get(r.ticker), fc["max_age_days"], r.ticker, today)]
     todo.sort(key=lambda r: (cache.get(r.ticker) or {}).get("fetched_at", ""))
-    todo = todo[: int(fc["max_refresh_per_run"])]
     stats = {"fällig": len(todo), "ok": 0, "fehler": 0}
+    todo = todo[: int(fc["max_refresh_per_run"])]
     if not todo:
         return stats
     import requests
@@ -126,36 +171,71 @@ def refresh_sec(uni: pd.DataFrame, cache: dict, cfg: dict) -> dict[str, int]:
     return stats
 
 
-def refresh_yahoo(uni: pd.DataFrame, cache: dict, cfg: dict) -> dict[str, int]:
+def refresh_yahoo(uni: pd.DataFrame, cache: dict, cfg: dict, hot: set[str] | None = None, stmt_cache: dict | None = None,
+                  need_stmt: set[str] | None = None, deadline: float | None = None) -> dict[str, int]:
+    """Kennzahlen und Schätzungen von Yahoo auffrischen, für Aktien ohne SEC-Daten auch die Jahresabschlüsse.
+
+    Yahoo bremst bei vielen Abrufen. Deshalb gilt eine Obergrenze je Lauf und eine Zeitgrenze; der Rest folgt in den
+    nächsten Läufen. Aktien mit aktiven Signalen werden öfter aufgefrischt als der Rest.
+    """
     fc = cfg["fundamentals"]
     today = dt.date.today()
-    todo = [r.ticker for r in uni.itertuples() if _stale(cache.get(r.ticker), fc["max_age_days"], r.ticker, today)]
-    todo.sort(key=lambda t: (cache.get(t) or {}).get("fetched_at", ""))
-    todo = todo[: int(fc["max_refresh_per_run"])]
-    stats = {"fällig": len(todo), "ok": 0, "fehler": 0}
+    order = refresh_order(uni, cache, hot or set(), today, int(fc["max_age_days"]), int(fc.get("max_age_days_quiet", fc["max_age_days"])))
+    stats = {"fällig": len(order), "ok": 0, "fehler": 0}
+    todo = order[: int(fc["max_refresh_per_run"])]
+    if stmt_cache is not None:
+        stats["abschlüsse"] = 0
     if not todo:
         return stats
-    log.info("Yahoo: Kennzahlen und Schätzungen für %d Aktien auffrischen", len(todo))
+    log.info("Yahoo: Kennzahlen und Schätzungen für %d Aktien auffrischen (%d sind fällig)", len(todo), len(order))
     fails_in_row = 0
     for i, t in enumerate(todo):
+        if deadline is not None and time.time() > deadline:
+            log.info("Yahoo: Zeitgrenze erreicht, %d Aktien bleiben für den nächsten Lauf", len(todo) - i)
+            break
         try:
             rec = estimates.fetch(t, pause=float(fc["yahoo_pause"]))
+            if rec:
+                cache[t] = rec
+                stats["ok"] += 1
+                fails_in_row = 0
+            else:
+                cache[t] = {"empty": True, "fetched_at": today.isoformat()}
+                stats["fehler"] += 1
+                fails_in_row += 1
+                if fails_in_row >= 25:
+                    log.warning("Yahoo: 25 Fehler in Folge, breche das Auffrischen für diesen Lauf ab")
+                    break
+            if rec and stmt_cache is not None and need_stmt and t in need_stmt and _stale(stmt_cache.get(t), int(fc["statement_age_days"]), t, today):
+                st = yfund.fetch(t, pause=float(fc["yahoo_pause"]) / 2.0, fallback_currency=rec.get("financialCurrency"))
+                stmt_cache[t] = st or {"empty": True, "fetched_at": today.isoformat()}
+                stats["abschlüsse"] += 1 if st else 0
         except Exception as exc:                 # Rate-Limit: Rest beim nächsten Lauf
-            log.warning("Yahoo begrenzt die Abrufe (%s); %d Aktien bleiben für den nächsten Lauf", exc, len(todo) - i)
+            log.warning("Yahoo-Abruf abgebrochen (%s); %d Aktien bleiben für den nächsten Lauf", exc.__class__.__name__, len(todo) - i)
             break
-        if rec:
-            cache[t] = rec
-            stats["ok"] += 1
-            fails_in_row = 0
-        else:
-            stats["fehler"] += 1
-            fails_in_row += 1
-            if fails_in_row >= 25:
-                log.warning("Yahoo: 25 Fehler in Folge, breche das Auffrischen für diesen Lauf ab")
-                break
         if (i + 1) % 100 == 0:
             log.info("Yahoo: %d/%d", i + 1, len(todo))
     return stats
+
+
+def load_fx(yh_cache: dict, stmt_cache: dict, cfg: dict) -> yfund.Fx:
+    """Wechselkurse für alle Währungen, in denen Kurse oder Abschlüsse der Liste stehen."""
+    curs: set[str] = set()
+    for rec in yh_cache.values():
+        for key in ("currency", "financialCurrency"):
+            v = rec.get(key)
+            if isinstance(v, str) and v:
+                curs.add(yfund.quote_unit(v)[0] or "")
+    for rec in stmt_cache.values():
+        v = rec.get("currency")
+        if isinstance(v, str) and v:
+            curs.add(v)
+    syms = yfund.fx_symbols(curs)
+    if not syms:
+        return yfund.Fx()
+    frames = prices.download(syms, cfg)
+    log.info("Wechselkurse für %d von %d Währungen", len(frames), len(syms))
+    return yfund.Fx({sym[:-2]: df["Close"] for sym, df in frames.items()})
 
 
 # ─────────────────────────── Rechnen ───────────────────────────
@@ -181,30 +261,69 @@ def add_ranks(rows: list[dict]) -> None:
             r[field] = int(round(pct if higher_better else 100.0 - pct))
 
 
-def build_rows(uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, yh_cache: dict,
-               cfg: dict) -> tuple[list[dict], list[str], list[str], dict[str, dict]]:
+MONEY_ROW = ("mcap", "net_debt")                                                  # Beträge in der Zeile
+MONEY_HIST = ("rev", "ebit", "ni", "ocf", "fcf", "eq", "debt", "cash", "assets", "div", "bb")   # Beträge in den Jahresreihen
+
+
+def _col(r: Any, name: str, default: Any = None) -> Any:
+    v = getattr(r, name, default)
+    return default if v is None or (isinstance(v, float) and math.isnan(v)) or v is pd.NA else v
+
+
+def build_rows(uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, yh_cache: dict, cfg: dict,
+               stmt_cache: dict | None = None, fx: yfund.Fx | None = None) -> tuple[list[dict], list[str], list[str], dict[str, dict]]:
     rows: list[dict] = []
     missing: list[str] = []
     errors: list[str] = []
     details: dict[str, dict] = {}
+    stmt_cache = stmt_cache or {}
+    fx = fx or yfund.Fx()
+    newest = max((df.index[-1] for df in px.values() if df is not None and len(df)), default=None)
+    stale_days = int(cfg["prices"].get("stale_days", 10))
     for r in uni.itertuples():
         df = px.get(r.ticker)
         if df is None or len(df) < int(cfg["prices"]["min_bars"]):
             missing.append(r.symbol)
             continue
-        yh = yh_cache.get(r.ticker) or {}
-        sector = r.sector if isinstance(r.sector, str) else (yh.get("sector") or "")
+        if newest is not None and (newest - df.index[-1]).days > stale_days:     # Handel ausgesetzt oder eingestellt: keine Signale aus alten Kursen
+            missing.append(r.symbol)
+            continue
+        yh_raw = yh_cache.get(r.ticker) or {}
+        sector = r.sector if isinstance(r.sector, str) and r.sector else (yh_raw.get("sector") or "")
         row: dict[str, Any] = {
             "ticker": r.symbol,
-            "name": r.name if isinstance(r.name, str) else (yh.get("shortName") or r.symbol),
+            "name": r.name if isinstance(r.name, str) and r.name else (yh_raw.get("shortName") or r.symbol),
             "sector": sector,
-            "sub": r.sub_industry if isinstance(getattr(r, "sub_industry", None), str) else None,
+            "sub": r.sub_industry if isinstance(getattr(r, "sub_industry", None), str) and r.sub_industry else None,
+            "ctry": _col(r, "country", "US") or "US",
+            "idx": _col(r, "idx", "S") or "S",
+            "w": _col(r, "weight"),
         }
         try:
+            base = sec_cache.get(r.ticker)
+            if not has_years(base):                 # keine verwertbaren SEC-Daten: Abschlüsse von Yahoo, falls vorhanden
+                st = stmt_cache.get(r.ticker)
+                base = st if st and not st.get("empty") else base
+            rec, yh, money_notes = yfund.localise(base, yh_raw, fx)
+            q_cur, unit = yfund.quote_unit(yh_raw.get("currency") if isinstance(yh_raw.get("currency"), str) else None)
             row.update(signals.analyse(df, yh.get("floatShares"), cfg))
-            row.update(fundamentals.analyse(sec_cache.get(r.ticker), yh, df, row["price"], sector, cfg))
-            row["fund_date"] = (sec_cache.get(r.ticker) or {}).get("fetched_at")
-            row["est_date"] = yh.get("fetched_at")
+            row.update(fundamentals.analyse(rec, yh, df, row["price"], sector, cfg))
+            row["notes"] = money_notes + (row.get("notes") or [])
+            row["cur"] = yh_raw.get("currency") if isinstance(yh_raw.get("currency"), str) else None
+            row["cur_m"] = q_cur
+            row["src"] = None if rec is None else ("yahoo" if rec.get("source") == "yahoo" else "sec")
+            row["fund_date"] = (base or {}).get("fetched_at")
+            row["est_date"] = yh_raw.get("fetched_at")
+            if unit != 1.0:                         # Kurs in Pence o. Ä.: Beträge für die Anzeige zurück in die Währung
+                for k in MONEY_ROW:
+                    if isinstance(row.get(k), (int, float)):
+                        row[k] = row[k] / unit
+                hist = row.get("_hist") or {}
+                for k in MONEY_HIST:
+                    if k in hist:
+                        hist[k] = [v / unit if isinstance(v, (int, float)) else v for v in hist[k]]
+                if isinstance((hist.get("est") or {}).get("rev"), list):
+                    hist["est"]["rev"] = [v / unit if isinstance(v, (int, float)) else v for v in hist["est"]["rev"]]
         except Exception as exc:                 # eine fehlerhafte Aktie darf den Lauf nicht stoppen
             log.exception("Fehler bei %s", r.symbol)
             errors.append(f"{r.symbol}: {exc}")
@@ -225,11 +344,42 @@ def write_details(details: dict[str, dict], out_dir: str) -> int:
     os.makedirs(folder, exist_ok=True)
     count = 0
     for ticker, det in details.items():
-        if not re.fullmatch(r"[A-Za-z0-9.\-]{1,12}", ticker):
-            continue
-        _save_json(os.path.join(folder, f"{ticker}.json"), clean(det))
+        _save_json(os.path.join(folder, f"{file_key(ticker)}.json"), clean(det))
         count += 1
     return count
+
+
+def state_dir(cfg: dict) -> str:
+    """Ordner für den Stand zwischen zwei Läufen (im Repository gespeichert). Standard: neben dem Zwischenspeicher."""
+    out = cfg["output"]
+    return out.get("state_dir") or os.path.join(os.path.dirname(out["cache_dir"].rstrip("/\\")) or ".", "state")
+
+
+def pack_rows(rows: list[dict]) -> dict[str, Any]:
+    """Zeilen als Tabelle: einmal die Spaltennamen, dann je Aktie nur die Werte. Bei tausenden Aktien halbiert das die Datei."""
+    cols = [c for c in BASE_COLS if any(c in r for r in rows)]
+    seen = set(cols)
+    for r in rows:
+        for k in r:
+            if k not in seen:
+                seen.add(k)
+                cols.append(k)
+    return {"cols": cols, "rows": [[r.get(c) for c in cols] for r in rows]}
+
+
+def unpack_rows(data: dict) -> list[dict]:
+    """Gegenstück zu pack_rows; versteht auch die frühere Form (Liste von Wörterbüchern)."""
+    rows = data.get("rows") or []
+    cols = data.get("cols")
+    if not cols:
+        return rows
+    return [dict(zip(cols, r)) for r in rows]
+
+
+def read_latest(path: str) -> dict[str, Any]:
+    """Liest latest.json und gibt {"meta", "rows"} mit Zeilen als Wörterbüchern zurück."""
+    data = _load_json(path, {})
+    return {"meta": data.get("meta") or {}, "rows": unpack_rows(data)}
 
 
 def write_outputs(rows: list[dict], meta: dict, cfg: dict, details: dict[str, dict] | None = None) -> None:
@@ -238,20 +388,25 @@ def write_outputs(rows: list[dict], meta: dict, cfg: dict, details: dict[str, di
     meta["n_detail"] = write_details(details or {}, out_dir)
     latest = os.path.join(out_dir, "latest.json")
 
-    # Neue Signale gegenüber dem letzten Lauf festhalten
-    prev = _load_json(latest, {})
-    prev_sig = {r["ticker"]: set(r.get("signals") or []) for r in prev.get("rows", [])} if not prev.get("meta", {}).get("demo") else {}
+    # Neue Signale gegenüber dem letzten bekannten Stand jeder Aktie festhalten. Der Stand liegt in einer kleinen
+    # eigenen Datei; latest.json selbst wird veröffentlicht, aber nicht im Repository gespeichert.
+    state_path = os.path.join(state_dir(cfg), "signals.json")
+    state = {} if meta.get("demo") else _load_json(state_path, {})
+    known_all: dict[str, list[str]] = dict(state.get("signals") or {})
+    if not known_all and not meta.get("demo"):                 # Umstieg: Stand aus einer früheren latest.json übernehmen
+        prev = read_latest(latest)
+        if not prev["meta"].get("demo"):
+            known_all = {r["ticker"]: list(r.get("signals") or []) for r in prev["rows"]}
     new_events = []
     for r in rows:
-        # Nur Aktien vergleichen, die im letzten Lauf dabei waren. Sonst gälte nach einem Testlauf
-        # mit wenigen Aktien oder bei einem Neuzugang im Index jedes Signal als neu.
-        known = prev_sig.get(r["ticker"])
-        r["new_sig"] = sorted(set(r.get("signals") or []) - known) if known is not None else []
-        for s in r["new_sig"]:
-            new_events.append({"date": r["date"], "ticker": r["ticker"], "signal": s, "price": r["price"]})
+        # Nur Aktien vergleichen, deren Stand bekannt ist. Sonst gälte bei einem Neuzugang in der Liste jedes Signal als neu.
+        known = known_all.get(r["ticker"])
+        r["new_sig"] = sorted(set(r.get("signals") or []) - set(known)) if known is not None else []
+        for sig in r["new_sig"]:
+            new_events.append({"date": r["date"], "ticker": r["ticker"], "signal": sig, "price": r["price"]})
     meta["n_new_signals"] = len(new_events)
 
-    _save_json(latest, clean({"meta": meta, "rows": rows}))
+    _save_json(latest, clean({"meta": meta, **pack_rows(rows)}))
 
     flat = []
     for r in clean(rows):
@@ -265,9 +420,56 @@ def write_outputs(rows: list[dict], meta: dict, cfg: dict, details: dict[str, di
     cols = [c for c in BASE_COLS if c in df.columns] + [c for c in df.columns if c not in BASE_COLS]
     df[cols].to_csv(os.path.join(out_dir, "latest.csv"), index=False)
 
-    if new_events and not meta.get("demo") and not meta.get("partial"):
+    if meta.get("demo"):
+        return
+    if new_events and not meta.get("partial"):
         hist = os.path.join(out_dir, "signals_history.csv")
         pd.DataFrame(clean(new_events)).to_csv(hist, mode="a", index=False, header=not os.path.exists(hist))
+    for r in rows:
+        known_all[r["ticker"]] = sorted(r.get("signals") or [])
+    _save_json(state_path, {"date": meta.get("data_date"), "signals": dict(sorted(known_all.items()))})
+    # Kurzfassung des Laufs: klein genug fürs Repository, zeigt den Stand auch ohne die große Ergebnisdatei
+    _save_json(os.path.join(out_dir, "status.json"), clean(status_of(meta, rows)), indent=1)
+
+
+def status_of(meta: dict, rows: list[dict]) -> dict[str, Any]:
+    by_ctry: dict[str, list[int]] = {}
+    for r in rows:
+        c = by_ctry.setdefault(r.get("ctry") or "?", [0, 0, 0, 0])
+        c[0] += 1
+        c[1] += 1 if r.get("hist_years") else 0
+        c[2] += 1 if r.get("fpe1") is not None else 0
+        c[3] += 1 if r.get("signals") else 0
+    src: dict[str, int] = {}
+    for r in rows:
+        src[str(r.get("src"))] = src.get(str(r.get("src")), 0) + 1
+    notes: dict[str, int] = {}
+    for r in rows:
+        for n in r.get("notes") or []:
+            key = n[:60]
+            notes[key] = notes.get(key, 0) + 1
+    out = {k: v for k, v in meta.items() if k not in ("signals", "sources")}
+    out["missing"] = (meta.get("missing") or [])[:300]
+    # Stichprobe zum Gegenprüfen: die größten Titel außerhalb der USA und einige US-Titel mit ihren Kennzahlen
+    keys = ("ticker", "ctry", "cur", "price", "mcap", "pe_ttm", "fpe1", "fv", "upside", "quality", "q_n", "hist_years", "src", "n_sig", "div_yield")
+    by_weight = sorted(rows, key=lambda r: -(r.get("w") or 0.0))
+    pick = [r for r in by_weight if r.get("ctry") != "US"][:70] + [r for r in by_weight if r.get("ctry") == "US"][:10]
+    out["sample_cols"] = list(keys)
+    out["sample"] = [[r.get(k) for k in keys] for r in pick]
+    out.update({"countries": dict(sorted(by_ctry.items(), key=lambda kv: -kv[1][0])), "countries_cols": ["Aktien", "mit Bilanzdaten", "mit Schätzungen", "mit Signal"],
+                "fundamentals_source": src, "notes": dict(sorted(notes.items(), key=lambda kv: -kv[1])[:25])})
+    return out
+
+
+def _refresh_text(stats: dict) -> str:
+    parts = []
+    for name, label in (("sec", "SEC"), ("yahoo", "Yahoo")):
+        st = stats.get(name)
+        if st:
+            rest = max(0, int(st.get("fällig", 0)) - int(st.get("ok", 0)) - int(st.get("fehler", 0)))
+            parts.append(f"{label} {st.get('ok', 0)}" + (f", noch fällig {rest}" if rest else "")
+                         + (f", Abschlüsse {st['abschlüsse']}" if st.get("abschlüsse") else ""))
+    return "; ".join(parts) or "nichts"
 
 
 def summary_markdown(meta: dict, rows: list[dict], cand: dict | None = None, mail: str | None = None) -> str:
@@ -276,11 +478,14 @@ def summary_markdown(meta: dict, rows: list[dict], cand: dict | None = None, mai
         for s in r.get("signals") or []:
             counts[s] = counts.get(s, 0) + 1
     labels = {s["code"]: s["label"] for s in meta["signals"]}
+    uni = meta.get("universe") or {}
     lines = [f"## Screener-Lauf {meta['generated_at']}", "",
-             f"- Aktien mit Ergebnis: **{meta['n_rows']}** von {meta['n_universe']}",
+             f"- Aktien mit Ergebnis: **{meta['n_rows']}** von {meta['n_universe']}"
+             + (f" (S&P 500: {uni.get('sp500')}, Vanguard FTSE All-World: {uni.get('etf')}, Bestände vom {uni.get('etf_as_of')})" if uni.get("etf") else ""),
              f"- Kursdatum: {meta['data_date']}",
              f"- Ohne Kursdaten: {len(meta['missing'])}" + (f" ({', '.join(meta['missing'][:20])})" if meta["missing"] else ""),
              f"- Mit Bilanzdaten: {meta['n_with_fundamentals']}, mit Schätzungen: {meta['n_with_estimates']}",
+             f"- Aufgefrischt in diesem Lauf: {_refresh_text(meta.get('refresh') or {})}",
              f"- Aktienseiten mit Zeitreihen: {meta.get('n_detail', 0)}",
              f"- Rechenfehler: {len(meta['errors'])}", "", "| Signal | Aktien |", "|---|---|"]
     for code, _lab, _g in signals.SIGNALS:
@@ -312,11 +517,14 @@ def summary_markdown(meta: dict, rows: list[dict], cand: dict | None = None, mai
 # ─────────────────────────── Ablauf ───────────────────────────
 
 def run(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, yh_cache: dict,
-        demo: bool = False, refresh_stats: dict | None = None, partial: bool = False) -> tuple[dict, list[dict], dict]:
+        demo: bool = False, refresh_stats: dict | None = None, partial: bool = False,
+        stmt_cache: dict | None = None, fx: yfund.Fx | None = None) -> tuple[dict, list[dict], dict]:
     t0 = time.time()
-    rows, missing, errors, details = build_rows(uni, px, sec_cache, yh_cache, cfg)
+    rows, missing, errors, details = build_rows(uni, px, sec_cache, yh_cache, cfg, stmt_cache, fx)
     rows.sort(key=lambda r: (-r.get("n_sig", 0), r["ticker"]))
     dates = sorted({r["date"] for r in rows})
+    idx = [str(x) for x in uni["idx"]] if "idx" in uni.columns else ["S"] * len(uni)
+    etf = _load_json(os.path.join(os.path.dirname(cfg["universe"].get("etf", "") or "x"), "report.json"), {}) if not demo else {}
     meta = {
         "version": VERSION,
         "generated_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
@@ -329,6 +537,8 @@ def run(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: di
         "errors": errors[:50],
         "n_with_fundamentals": sum(1 for r in rows if r.get("hist_years")),
         "n_with_estimates": sum(1 for r in rows if r.get("fpe1") is not None),
+        "universe": {"sp500": sum(1 for x in idx if "S" in x), "etf": sum(1 for x in idx if "W" in x),
+                     "etf_as_of": etf.get("as_of"), "etf_open": etf.get("n_open"), "etf_weight_share": etf.get("weight_share")},
         "signals": signals.signal_list(cfg),
         "thresholds": {
             "recent_days": cfg["signals"]["recent_days"], "recent_weeks": cfg["signals"]["recent_weeks"],
@@ -336,15 +546,37 @@ def run(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: di
             "vh_mode": cfg["vh"]["mode"], "discount_rate": cfg["fundamentals"]["discount_rate"],
         },
         "refresh": refresh_stats or {},
+        "statements": {"direkt": sum(1 for v in (stmt_cache or {}).values() if v.get("via") == "direkt"),
+                       "tabellen": sum(1 for v in (stmt_cache or {}).values() if v.get("via") == "tabellen"),
+                       "leer": sum(1 for v in (stmt_cache or {}).values() if v.get("empty"))},
         "seconds": round(time.time() - t0, 1),
-        "sources": "Kurse und Schätzungen: Yahoo Finance (über yfinance). Bilanzdaten: SEC EDGAR. "
-                   "Indexliste: github.com/datasets/s-and-p-500-companies.",
+        "sources": "Kurse, Schätzungen und Abschlüsse außerhalb der USA: Yahoo Finance (über yfinance). Bilanzdaten USA: SEC EDGAR. "
+                   "Aktienliste: S&P 500 (github.com/datasets/s-and-p-500-companies) und die Bestände des "
+                   "Vanguard FTSE All-World UCITS ETF laut Fondsseite.",
     }
     return meta, rows, details
 
 
+def hot_tickers(cfg: dict, uni: pd.DataFrame) -> set[str]:
+    """Aktien, die gerade Aufmerksamkeit haben: aktive Signale im letzten Lauf oder auf der Kandidatenliste."""
+    state = _load_json(os.path.join(state_dir(cfg), "signals.json"), {})
+    hot = {t for t, sig in (state.get("signals") or {}).items() if sig}
+    cand = _load_json(os.path.join(cfg["output"]["dir"], "candidates.json"), {})
+    hot |= {it.get("ticker") for it in (cand.get("items") or []) + (cand.get("near") or [])}
+    symbol_to_ticker = {r.symbol: r.ticker for r in uni.itertuples()}
+    return {symbol_to_ticker.get(t, t) for t in hot if t}
+
+
+def _env_int(name: str) -> int | None:
+    try:
+        v = int(os.environ.get(name, "").strip() or 0)
+    except ValueError:
+        return None
+    return v if v > 0 else None
+
+
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="S&P-500-Screener")
+    ap = argparse.ArgumentParser(description="Aktien-Screener")
     ap.add_argument("--config", default="config.yaml")
     ap.add_argument("--demo", action="store_true", help="erfundene Beispieldaten, kein Internet")
     ap.add_argument("--limit", type=int, default=0, help="nur die ersten N Aktien")
@@ -357,8 +589,13 @@ def main(argv: list[str] | None = None) -> int:
     cfg = config_mod.load_config(args.config)
     if args.out:
         cfg["output"]["dir"] = args.out
+    for env, key in (("REFRESH_MAX", "max_refresh_per_run"), ("REFRESH_MINUTES", "refresh_minutes")):
+        if _env_int(env):                         # einmalig mehr auffrischen, etwa beim ersten Lauf mit neuer Aktienliste
+            cfg["fundamentals"][key] = _env_int(env)
     cache_dir = cfg["output"]["cache_dir"]
     refresh_stats: dict[str, Any] = {}
+    stmt_cache: dict = {}
+    fx = yfund.Fx()
 
     if args.demo:
         from . import demo
@@ -369,11 +606,11 @@ def main(argv: list[str] | None = None) -> int:
         uni = universe.load(cfg)
         if args.tickers:
             wanted = {t.strip().upper() for t in args.tickers.split(",") if t.strip()}
-            uni = uni[uni["symbol"].str.upper().isin(wanted) | uni["ticker"].isin(wanted)]
+            uni = uni[uni["symbol"].str.upper().isin(wanted) | uni["ticker"].str.upper().isin(wanted)]
         if args.limit:
             uni = uni.head(args.limit)
         uni = uni.reset_index(drop=True)
-        log.info("Universum: %d Aktien", len(uni))
+        log.info("Aktienliste: %d Aktien", len(uni))
 
         px = prices.download(list(uni["ticker"]), cfg)
         coverage = len(px) / max(1, len(uni))
@@ -382,22 +619,25 @@ def main(argv: list[str] | None = None) -> int:
             log.error("Zu wenige Kursdaten (%.0f %%). Das bisherige Ergebnis bleibt unverändert.", coverage * 100)
             return 2
 
-        sec_path = os.path.join(cache_dir, "sec.json")
-        yh_path = os.path.join(cache_dir, "yahoo.json")
-        sec_cache = _load_json(sec_path, {})
-        yh_cache = _load_json(yh_path, {})
+        sec_cache = Cache(os.path.join(cache_dir, "sec"), legacy=os.path.join(cache_dir, "sec.json")).load()
+        yh_cache = Cache(os.path.join(cache_dir, "yahoo"), legacy=os.path.join(cache_dir, "yahoo.json")).load()
+        stmt_cache = Cache(os.path.join(cache_dir, "abschluss")).load()
         if not args.no_refresh:
+            deadline = time.time() + 60.0 * float(cfg["fundamentals"]["refresh_minutes"])
             refresh_stats["sec"] = refresh_sec(uni, sec_cache, cfg)
-            _save_json(sec_path, clean(sec_cache))
-            refresh_stats["yahoo"] = refresh_yahoo(uni, yh_cache, cfg)
-            _save_json(yh_path, clean(yh_cache))
+            need = {r.ticker for r in uni.itertuples() if needs_statements(r, sec_cache)}
+            refresh_stats["yahoo"] = refresh_yahoo(uni, yh_cache, cfg, hot_tickers(cfg, uni), stmt_cache, need, deadline)
             log.info("Auffrischung: %s", refresh_stats)
+        for cache in (sec_cache, yh_cache, stmt_cache):
+            cache.save(clean)
+        fx = load_fx(yh_cache, stmt_cache, cfg)
 
     partial = bool(args.tickers or args.limit) and not args.demo
-    meta, rows, details = run(cfg, uni, px, sec_cache, yh_cache, demo=args.demo, refresh_stats=refresh_stats, partial=partial)
+    meta, rows, details = run(cfg, uni, px, sec_cache, yh_cache, demo=args.demo, refresh_stats=refresh_stats, partial=partial,
+                              stmt_cache=stmt_cache, fx=fx)
     write_outputs(rows, meta, cfg, details)
     cand, mail = None, None
-    if not partial:                              # Kandidaten brauchen den ganzen Index, ein Testlauf hat ihn nicht
+    if not partial:                              # Kandidaten brauchen die ganze Liste, ein Testlauf hat sie nicht
         try:
             from . import candidates, notify
 

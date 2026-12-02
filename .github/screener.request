@@ -1,2 +1,6 @@
-Eine Änderung an dieser Datei startet einen vollen Lauf des Workflows "Screener" (siehe .github/workflows/screener.yml).
-Letzte Anforderung: 2026-12-01, erster Lauf mit der RSI-Divergenz auf Wochenbasis als eigener Regel.
+Eine Änderung an dieser Datei startet einen vollen Lauf des Screeners außer der Reihe (siehe .github/workflows/screener.yml).
+Zusätzliche Zeilen der Form "refresh_max=1500" und "refresh_minutes=90" heben für diesen einen Lauf die Grenzen
+für die Yahoo-Abrufe an (Standard: 600 Aktien und 40 Minuten).
+
+Anforderung vom 2026-12-02: erster Lauf mit der weltweiten Aktienliste, zur Kontrolle mit wenigen Yahoo-Abrufen.
+refresh_max=200

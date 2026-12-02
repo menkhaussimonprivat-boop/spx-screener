@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>S&amp;P 500 Screener</title>
+<title>Aktien-Screener</title>
 <style>
 :root {
   --paper: #F2F4F8; --surface: #FFFFFF; --ink: #15213B; --muted: #5C6882; --line: #D9DFEA; --tint: #E9EDF5;
@@ -102,6 +102,8 @@ tbody tr:hover td.name { background: var(--tint); }
 .tk { font: 700 16px/1.1 var(--din); background: none; border: 0; padding: 0; display: block; }
 .co { display: block; color: var(--muted); font-size: 12px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
 .pos { color: var(--pos); } .neg { color: var(--neg); } .dim { color: var(--muted); }
+.cc { color: var(--muted); font-size: 11px; font-weight: 400; letter-spacing: .02em; margin-left: 6px; }
+.more { margin: 14px 0 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
 
 /* Signal-Leiste: ein Feld je Signal, aktive leuchten in der Farbe ihrer Gruppe */
 .strip { display: inline-flex; align-items: flex-end; gap: 2px; vertical-align: middle; height: 16px; }
@@ -350,7 +352,7 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
 </head>
 <body>
 <header class="top">
-  <h1>S&amp;P 500 Screener</h1>
+  <h1>Aktien-Screener</h1>
   <p class="stand" id="stand">Daten werden geladen</p>
 </header>
 <div class="banner" id="banner" hidden></div>
@@ -360,6 +362,13 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
     <div class="rail-head"><h2>Filter</h2><button class="close" type="button" data-act="closeFilters">Schließen</button></div>
     <form id="filters" onsubmit="return false">
       <label class="field" style="margin:0 0 12px"><span>Ticker oder Name</span><input type="search" name="q" autocomplete="off" placeholder="z. B. NVDA"></label>
+
+      <fieldset id="scopeBox">
+        <legend>Aktienliste</legend>
+        <select name="liste" aria-label="Aktienliste"><option value="">Alle Aktien</option><option value="S">S&amp;P 500</option><option value="W">Vanguard FTSE All-World</option></select>
+        <label class="field"><span>Region der Börse</span><select name="region" id="region"><option value="">Alle Regionen</option></select></label>
+        <label class="field"><span>Land der Börse</span><select name="land" id="land"><option value="">Alle Länder</option></select></label>
+      </fieldset>
 
       <fieldset>
         <legend>Signale</legend>
@@ -433,6 +442,7 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
   var FAM = { 'VH-System': 'fam-vh', 'RSI': 'fam-rsi', 'Durchschnitte': 'fam-sma', 'Volumen': 'fam-vol' };
   var STATE_SIGNALS = { rsi_w_os: 1, u_sma200w: 1, u_sma50w: 1, u_sma100d: 1 };
   var narrow = window.matchMedia('(max-width: 899px)');
+  var PAGE_SIZE = 150, SHOWN = PAGE_SIZE;
 
   /* Spalten: Bezeichnung, kurze Form für die Liste am Handy, Erklärung, Darstellung */
   var COL = {
@@ -609,7 +619,7 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
       return;
     }
     var view = VIEWS[STATE.view], rows = filtered(), s = currentSort(), out = $('out');
-    $('count').innerHTML = '<b>' + rows.length + '</b> von ' + ROWS.length + ' Aktien';
+    $('count').innerHTML = '<b>' + rows.length.toLocaleString('de-AT') + '</b> von ' + ROWS.length.toLocaleString('de-AT') + ' Aktien';
     $('applyBtn').textContent = rows.length + ' Ergebnisse zeigen';
     var nf = L.activeCount(STATE.filter);
     $('filterBtn').textContent = nf ? 'Filter (' + nf + ')' : 'Filter';
@@ -623,8 +633,12 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
       out.innerHTML = '<div class="empty"><p>Keine Aktie erfüllt alle gewählten Filter.</p><button class="btn" type="button" data-act="reset">Filter zurücksetzen</button></div>';
       return;
     }
-    out.innerHTML = narrow.matches ? listHtml(rows, view) : tableHtml(rows, view, s);
+    /* Bei tausenden Aktien nicht alles auf einmal zeichnen: erst ein Stück, der Rest auf Knopfdruck. */
+    var part = rows.slice(0, SHOWN), rest = rows.length - part.length;
+    out.innerHTML = (narrow.matches ? listHtml(part, view) : tableHtml(part, view, s)) +
+      (rest > 0 ? '<p class="more"><button class="btn" type="button" data-act="more">Weitere ' + Math.min(PAGE_SIZE, rest) + ' zeigen</button><span>' + part.length + ' von ' + rows.length + ' gezeigt</span></p>' : '');
   }
+  function ccTag(r) { var c = L.ctryOf(r); return c === 'US' ? '' : '<span class="cc" title="' + esc(L.countryName(c)) + '">' + esc(c) + '</span>'; }
   function tableHtml(rows, view, s) {
     var h = '<div class="tablewrap"><table><thead><tr><th class="name left" scope="col"' + sortAttr('ticker', s) + '><button type="button" data-sort="ticker">Aktie</button></th>';
     view.cols.forEach(function (k) {
@@ -634,7 +648,7 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
     });
     h += '</tr></thead><tbody>';
     rows.forEach(function (r) {
-      h += '<tr data-t="' + esc(r.ticker) + '"><td class="name"><button type="button" class="tk">' + esc(r.ticker) + '</button><span class="co">' + esc(r.name) + '</span></td>';
+      h += '<tr data-t="' + esc(r.ticker) + '"><td class="name"><button type="button" class="tk">' + esc(r.ticker) + ccTag(r) + '</button><span class="co">' + esc(r.name) + '</span></td>';
       view.cols.forEach(function (k) { h += '<td class="' + (COL[k].left ? 'left' : '') + '">' + cell(r, k) + '</td>'; });
       h += '</tr>';
     });
@@ -644,7 +658,7 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
   function listHtml(rows, view) {
     var h = '<div class="rows">';
     rows.forEach(function (r) {
-      h += '<button type="button" class="row" data-t="' + esc(r.ticker) + '"><span class="l1"><span class="tk">' + esc(r.ticker) + '</span><span class="co">' + esc(r.name) + '</span>' + strip(r) + '</span><span class="l2"><span>' + cell(r, 'price') + '</span><span>' + cell(r, 'chg_1d') + '</span>';
+      h += '<button type="button" class="row" data-t="' + esc(r.ticker) + '"><span class="l1"><span class="tk">' + esc(r.ticker) + ccTag(r) + '</span><span class="co">' + esc(r.name) + '</span>' + strip(r) + '</span><span class="l2"><span>' + cell(r, 'price') + '</span><span>' + cell(r, 'chg_1d') + '</span>';
       view.mobile.forEach(function (k) { h += '<span><span>' + esc(COL[k].short || COL[k].label) + '</span>' + cell(r, k, true) + '</span>'; });
       h += '</span></button>';
     });
@@ -691,7 +705,7 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
   function loadDetail(t) {                    /* Zeitreihen einer Aktie: erst beim Öffnen geladen */
     if (window.__DETAIL__) return Promise.resolve(window.__DETAIL__[t] || null);
     if (!META.n_detail) return Promise.resolve(null);
-    return fetch('data/detail/' + encodeURIComponent(t) + '.json', { cache: 'no-store' })
+    return fetch('data/detail/' + encodeURIComponent(L.fileKey(t)) + '.json', { cache: 'no-store' })
       .then(function (res) { return res.ok ? res.json() : null; }).catch(function () { return null; });
   }
 
@@ -702,8 +716,8 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
     var d = $('detail'), f = {}, h = '';
     h += '<div class="d-head"><div class="bar"><button class="close" type="button" data-act="closeDetail">Zurück<span class="only-wide"> zur Liste</span></button>';
     h += '<h2 id="dTitle">' + esc(r.ticker) + '</h2>';
-    h += '<div class="px num">' + L.fmtPrice(r.price) + '<small class="' + tone(r.chg_1d, 0.0001).trim() + '">' + L.fmtPct(r.chg_1d, 1, true) + '</small></div>';
-    h += '<p>' + esc(r.name) + (r.sector ? ', ' + esc(r.sector) : '') + '</p></div>' + S.nav() + '</div>';
+    h += '<div class="px num">' + L.fmtPrice(r.price) + (L.curOf(r) ? '\u00a0' + esc(L.curOf(r)) : '') + '<small class="' + tone(r.chg_1d, 0.0001).trim() + '">' + L.fmtPct(r.chg_1d, 1, true) + '</small></div>';
+    h += '<p>' + esc(r.name) + (r.sector ? ', ' + esc(r.sector) : '') + (L.ctryOf(r) !== 'US' ? ', Börse: ' + esc(L.countryName(L.ctryOf(r))) : '') + '</p></div>' + S.nav() + '</div>';
 
     if ((r.signals || []).length) {
       f.signals = '<ul class="siglist">';
@@ -769,9 +783,8 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
       r.notes.forEach(function (n) { f.notes += '<li><span>' + esc(n) + '</span></li>'; });
       f.notes += '</ul>';
     }
-    f.notes += '<p class="note">Kurse vom ' + esc(deDate(r.date)) + (r.fy_end ? ', letzter Jahresabschluss zum ' + esc(deDate(r.fy_end)) : '') + (r.est_date ? ', Schätzungen abgerufen am ' + esc(deDate(r.est_date)) : '') + '. Bilanzdaten: SEC EDGAR. Kurse, Dividenden, Schätzungen und Kursziele: Yahoo Finance.</p>';
-    var sym = String(r.ticker).replace('.', '-');
-    if (!META.demo) f.notes += '<div class="links"><a href="https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(String(r.ticker)) + '" target="_blank" rel="noopener">Chart in TradingView öffnen</a><a href="https://finance.yahoo.com/quote/' + encodeURIComponent(sym) + '" target="_blank" rel="noopener">Yahoo Finance öffnen</a></div>';
+    f.notes += '<p class="note">Kurse vom ' + esc(deDate(r.date)) + (r.fy_end ? ', letzter Jahresabschluss zum ' + esc(deDate(r.fy_end)) : '') + (r.est_date ? ', Schätzungen abgerufen am ' + esc(deDate(r.est_date)) : '') + '. Bilanzdaten: ' + (r.src === 'yahoo' ? 'Yahoo Finance (höchstens vier Jahre)' : r.src === 'sec' || !r.src && L.ctryOf(r) === 'US' ? 'SEC EDGAR' : 'noch keine') + '. Kurse, Dividenden, Schätzungen und Kursziele: Yahoo Finance.</p>';
+    if (!META.demo) f.notes += '<div class="links"><a href="https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(L.tvSymbol(r.ticker)) + '" target="_blank" rel="noopener">Chart in TradingView öffnen</a><a href="https://finance.yahoo.com/quote/' + encodeURIComponent(L.yahooSymbol(r.ticker)) + '" target="_blank" rel="noopener">Yahoo Finance öffnen</a></div>';
 
     var ctx = { L: L, META: META, esc: esc, deDate: deDate };
     d.className = 'nodata';
@@ -796,12 +809,21 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
     var sectors = {};
     ROWS.forEach(function (r) { if (r.sector) sectors[r.sector] = 1; });
     $('sector').innerHTML = '<option value="">Alle Sektoren</option>' + Object.keys(sectors).sort().map(function (s) { return '<option>' + esc(s) + '</option>'; }).join('');
+    var lands = {}, regs = {}, lists = {};
+    ROWS.forEach(function (r) { lands[L.ctryOf(r)] = (lands[L.ctryOf(r)] || 0) + 1; regs[L.regionOf(r)] = 1; lists[r.idx || 'S'] = 1; });
+    $('region').innerHTML = '<option value="">Alle Regionen</option>' + L.REGIONS.filter(function (x) { return regs[x[0]]; }).map(function (x) { return '<option>' + esc(x[0]) + '</option>'; }).join('');
+    $('land').innerHTML = '<option value="">Alle Länder</option>' + Object.keys(lands).sort(function (a, b) { return L.countryName(a).localeCompare(L.countryName(b), 'de'); })
+      .map(function (c) { return '<option value="' + esc(c) + '">' + esc(L.countryName(c)) + ' (' + lands[c] + ')</option>'; }).join('');
+    $('scopeBox').hidden = Object.keys(lands).length < 2 && Object.keys(lists).length < 2;      /* nur eine Liste, ein Land: nichts zu wählen */
     function tabBtn(k, label) { return '<button type="button" role="tab" data-view="' + k + '">' + esc(label) + '</button>'; }
     $('tabs').innerHTML = tabBtn('kandidaten', PAGES.kandidaten.label) + Object.keys(VIEWS).map(function (k) { return tabBtn(k, VIEWS[k].label); }).join('') + tabBtn('backtest', PAGES.backtest.label);
   }
   function formToState() {
     var fm = $('filters'), f = STATE.filter;
     f.q = fm.q.value;
+    f.liste = fm.liste.value;
+    f.region = fm.region.value;
+    f.land = fm.land.value;
     f.sector = fm.sector.value;
     f.sigMode = fm.sigMode.value === 'all' ? 'all' : 'any';
     f.onlyNew = fm.onlyNew.checked;
@@ -817,6 +839,9 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
   function stateToForm() {
     var fm = $('filters'), f = STATE.filter;
     fm.q.value = f.q;
+    fm.liste.value = f.liste;
+    fm.region.value = f.region;
+    fm.land.value = f.land;
     fm.sector.value = f.sector;
     fm.sigMode.value = f.sigMode;
     fm.onlyNew.checked = f.onlyNew;
@@ -831,7 +856,7 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
     try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch (e) { /* z. B. in einer Vorschau ohne Adresszeile */ }
     try { localStorage.setItem('screener-state', h); } catch (e) { /* Speicher nicht verfügbar */ }
   }
-  function update() { formToState(); saveState(); render(); }
+  function update() { formToState(); saveState(); SHOWN = PAGE_SIZE; render(); }
 
   /* ── Ereignisse ── */
   document.addEventListener('click', function (ev) {
@@ -842,13 +867,14 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
       if (a === 'openFilters') document.body.classList.add('filters-open');
       else if (a === 'closeFilters') document.body.classList.remove('filters-open');
       else if (a === 'closeDetail') $('detail').close();
-      else if (a === 'reset') { STATE.filter = JSON.parse(JSON.stringify(L.DEFAULT_FILTER)); stateToForm(); saveState(); render(); }
+      else if (a === 'reset') { STATE.filter = JSON.parse(JSON.stringify(L.DEFAULT_FILTER)); stateToForm(); saveState(); SHOWN = PAGE_SIZE; render(); }
+      else if (a === 'more') { SHOWN += PAGE_SIZE; render(); }
       else if (a === 'csv') exportCsv();
       return;
     }
     var tab = t.closest('[data-view]');
     if (tab) {
-      STATE.view = tab.dataset.view; STATE.sortKey = null; saveState(); render();
+      STATE.view = tab.dataset.view; STATE.sortKey = null; saveState(); SHOWN = PAGE_SIZE; render();
       if (PAGES[STATE.view] && !tab.closest('#tabs')) window.scrollTo(0, 0);   /* Sprung aus einer Seite heraus: oben anfangen */
       return;
     }
@@ -857,14 +883,14 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
       var cur = currentSort(), key = sort.dataset.sort;
       STATE.sortDir = cur[0] === key ? (cur[1] === 'desc' ? 'asc' : 'desc') : (key === 'ticker' ? 'asc' : 'desc');
       STATE.sortKey = key;
-      saveState(); render(); return;
+      saveState(); SHOWN = PAGE_SIZE; render(); return;
     }
     var row = t.closest('[data-t]');
     if (row) openDetail(row.dataset.t);
   });
   $('filters').addEventListener('input', update);
   $('filters').addEventListener('change', update);
-  $('sortSel').addEventListener('change', function () { var p = this.value.split(':'); STATE.sortKey = p[0]; STATE.sortDir = p[1]; saveState(); render(); });
+  $('sortSel').addEventListener('change', function () { var p = this.value.split(':'); STATE.sortKey = p[0]; STATE.sortDir = p[1]; saveState(); SHOWN = PAGE_SIZE; render(); });
   $('detail').addEventListener('close', function () { openTicker = null; });
   /* Tabelle und Liste wechseln an der Breitengrenze. Die Seiten passen sich allein per CSS an: neu zeichnen würde aufgeklappte Regeln schließen. */
   if (narrow.addEventListener) narrow.addEventListener('change', function () { if (!PAGES[STATE.view]) render(); });
@@ -883,14 +909,16 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
 
   /* ── Start ── */
   function start(data) {
-    META = data.meta || {}; ROWS = data.rows || [];
+    META = data.meta || {}; ROWS = L.unpack(data);
     META.signals = META.signals || [];
     if (!location.hash) {
       try { var saved = localStorage.getItem('screener-state'); if (saved) STATE = L.decodeState(saved); } catch (e) { /* ohne gespeicherten Zustand starten */ }
     }
-    $('stand').innerHTML = 'Kurse vom <b>' + esc(deDate(META.data_date)) + '</b>, berechnet am ' + esc(deStamp(META.generated_at));
+    var uni = META.universe || {}, scope = uni.etf ? 'S&amp;P 500 und Vanguard FTSE All-World' : 'S&amp;P 500';
+    $('stand').innerHTML = 'Kurse vom <b>' + esc(deDate(META.data_date)) + '</b>, berechnet am ' + esc(deStamp(META.generated_at)) +
+      (META.demo || !ROWS.length ? '' : '. ' + ROWS.length.toLocaleString('de-AT') + ' Aktien aus ' + scope + '.');
     var notes = [];
-    if (META.demo) notes.push('<b>Beispieldaten.</b> Die Aktien DEMO01 bis DEMO40 sind erfunden. Nach dem ersten echten Lauf stehen hier die S&amp;P-500-Werte.');
+    if (META.demo) notes.push('<b>Beispieldaten.</b> Die Aktien DEMO01 bis DEMO40 sind erfunden. Nach dem ersten echten Lauf stehen hier die echten Aktien.');
     if (META.partial) notes.push('<b>Testlauf.</b> Diese Daten enthalten nur ' + ROWS.length + ' ausgewählte Aktien. Der nächste volle Lauf zeigt wieder alle.');
     var ageDays = META.demo || !META.data_date ? 0 : Math.floor((Date.now() - new Date(META.data_date + 'T00:00:00Z').getTime()) / 864e5);
     if (ageDays > 5) notes.push('<b>Die Kurse sind ' + ageDays + ' Tage alt.</b> Der tägliche Lauf ist vermutlich ausgefallen. Im Repository unter „Actions“ steht, woran es lag.');

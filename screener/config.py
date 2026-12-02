@@ -10,6 +10,9 @@ DEFAULTS: dict[str, Any] = {
         # Öffentlicher Datensatz mit den aktuellen S&P-500-Mitgliedern (inkl. SEC-Kennung CIK).
         "url": "https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv",
         "snapshot": "data/sp500_snapshot.csv",
+        # Bestände des Vanguard FTSE All-World UCITS ETF, erzeugt vom Ablauf »Aktienliste« (screener/holdings.py).
+        "etf": "data/universe/ftse_all_world.csv",
+        "sources": ["sp500", "etf"],  # sp500, etf oder beides
     },
     "prices": {
         "period": "10y",       # Kurshistorie je Aktie
@@ -17,6 +20,7 @@ DEFAULTS: dict[str, Any] = {
         "pause": 2.0,          # Sekunden Pause zwischen Abrufen
         "retries": 3,
         "min_bars": 120,       # darunter gilt eine Aktie als »ohne Kursdaten«
+        "stale_days": 10,      # letzter Kurs älter als so viele Tage: Handel ausgesetzt, die Aktie fällt aus dem Lauf
         "min_coverage": 0.8,   # unter 80 % Abdeckung wird das alte Ergebnis nicht überschrieben
     },
     "signals": {
@@ -51,7 +55,10 @@ DEFAULTS: dict[str, Any] = {
     # Entspricht den Standard-Eingaben im Abschnitt »Elliott-Wellen und Fibonacci« des TradingView-Indikators.
     "elliott": {"len_l": 13, "len_s": 5, "strict": True},
     "fundamentals": {
-        "max_age_days": 7,       # Bilanzen und Schätzungen höchstens so alt
+        "max_age_days": 7,       # Bilanzen und Schätzungen höchstens so alt (SEC-Daten und Aktien mit aktiven Signalen)
+        "max_age_days_quiet": 21,  # Yahoo-Kennzahlen von Aktien ohne Signal: seltener auffrischen
+        "statement_age_days": 45,  # Jahresabschlüsse von Yahoo (Aktien ohne SEC-Daten)
+        "refresh_minutes": 40,     # nach so vielen Minuten endet das Auffrischen, der Rest folgt im nächsten Lauf
         "history_years": 10,
         "discount_rate": 0.09,   # DCF
         "terminal_growth": 0.025,

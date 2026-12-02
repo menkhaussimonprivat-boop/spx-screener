@@ -85,3 +85,64 @@ test('CSV-Export maskiert Trennzeichen und Listen', () => {
   const csv = L.toCsv([{ a: 'x,y', b: ['s1', 's2'], c: null, d: 1.5 }], ['a', 'b', 'c', 'd']);
   assert.equal(csv, 'a,b,c,d\n"x,y","s1;s2",,1.5');
 });
+
+// ── Weltweite Aktienliste ──
+const world = [
+  { ticker: 'AAPL', name: 'Apple', idx: 'SW', ctry: 'US', cur: 'USD', signals: [] },
+  { ticker: 'AOS', name: 'A. O. Smith', idx: 'S', signals: [] },                            // ältere Zeile ohne Land: gilt als USA
+  { ticker: '7203.T', name: 'Toyota', idx: 'W', ctry: 'JP', cur: 'JPY', signals: [] },
+  { ticker: 'SHEL.L', name: 'Shell', idx: 'W', ctry: 'GB', cur: 'GBp', cur_m: 'GBP', signals: [] },
+  { ticker: 'SAP.DE', name: 'SAP', idx: 'W', ctry: 'DE', cur: 'EUR', signals: [] },
+];
+const pickW = (f) => world.filter((r) => L.matches(r, f)).map((r) => r.ticker);
+
+test('Filter nach Liste, Region und Land der Börse', () => {
+  assert.deepEqual(pickW(F({ liste: 'S' })), ['AAPL', 'AOS']);
+  assert.deepEqual(pickW(F({ liste: 'W' })), ['AAPL', '7203.T', 'SHEL.L', 'SAP.DE']);
+  assert.deepEqual(pickW(F({ region: 'Europa' })), ['SHEL.L', 'SAP.DE']);
+  assert.deepEqual(pickW(F({ region: 'Nordamerika' })), ['AAPL', 'AOS']);
+  assert.deepEqual(pickW(F({ land: 'JP' })), ['7203.T']);
+  assert.deepEqual(pickW(F({ liste: 'S', region: 'Europa' })), []);
+  assert.equal(L.activeCount(F({ liste: 'W', land: 'JP' })), 2);
+  assert.equal(L.regionOf({ ctry: 'XX' }), 'Übrige');
+  assert.equal(L.countryName('AT'), 'Österreich');
+});
+
+test('Liste, Region und Land stehen in der Adresszeile', () => {
+  const s = { filter: F({ liste: 'W', region: 'Asien-Pazifik', land: 'IN' }), view: 'signale', sortKey: null, sortDir: 'desc' };
+  const back = L.decodeState(L.encodeState(s));
+  assert.deepEqual([back.filter.liste, back.filter.region, back.filter.land], ['W', 'Asien-Pazifik', 'IN']);
+  assert.equal(L.decodeState('liste=X').filter.liste, '');                                  // unbekannter Wert wird ignoriert
+});
+
+test('Ergebnisdatei als Tabelle wird zu Zeilen, die alte Form bleibt lesbar', () => {
+  assert.deepEqual(L.unpack({ cols: ['ticker', 'price', 'signals'], rows: [['A', 1.5, ['x']], ['B', null, []]] }),
+    [{ ticker: 'A', price: 1.5, signals: ['x'] }, { ticker: 'B', price: null, signals: [] }]);
+  assert.deepEqual(L.unpack({ rows: [{ ticker: 'A' }] }), [{ ticker: 'A' }]);
+  assert.deepEqual(L.unpack({}), []);
+});
+
+test('Währung: Zeichen je Aktie und für Beträge', () => {
+  assert.equal(L.curOf(world[0]), '$');
+  assert.equal(L.curOf(world[1]), '$');                                                     // ohne Angabe: US-Aktie in Dollar
+  assert.equal(L.curOf(world[2]), '¥');
+  assert.equal(L.curOf(world[3]), 'p');                                                     // Kurs in Pence …
+  assert.equal(L.curOf(world[3], true), '£');                                               // … Beträge in Pfund
+  assert.equal(L.curOf({ ctry: 'IN', cur: 'INR' }), 'INR');
+  assert.equal(L.curOf({ ctry: 'IN' }), '');                                                // Währung noch unbekannt: nichts behaupten
+});
+
+test('Kürzel für Yahoo, TradingView und Dateinamen', () => {
+  assert.equal(L.yahooSymbol('BRK.B'), 'BRK-B');
+  assert.equal(L.yahooSymbol('7203.T'), '7203.T');
+  assert.equal(L.yahooSymbol('NOVO-B.CO'), 'NOVO-B.CO');
+  assert.equal(L.tvSymbol('AAPL'), 'AAPL');
+  assert.equal(L.tvSymbol('BRK.B'), 'BRK.B');
+  assert.equal(L.tvSymbol('7203.T'), 'TSE:7203');
+  assert.equal(L.tvSymbol('0700.HK'), 'HKEX:700');
+  assert.equal(L.tvSymbol('SAP.DE'), 'XETR:SAP');
+  assert.equal(L.tvSymbol('NOVO-B.CO'), 'OMXCOP:NOVO_B');
+  assert.equal(L.tvSymbol('600519.SS'), 'SSE:600519');
+  assert.equal(L.fileKey('M&M.NS'), 'M_M.NS');
+  assert.equal(L.fileKey('BRK.B'), 'BRK.B');
+});

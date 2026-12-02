@@ -49,8 +49,15 @@ def repo(tmp_path):
 
     def after_run():
         (work / "docs/data/latest.json").write_text('{"neu": 2}', encoding="utf-8")
+        (work / "docs/data/latest.csv").write_text("ticker\nAAPL\n", encoding="utf-8")
         (work / "docs/data/candidates.json").write_text('{"v": 1}', encoding="utf-8")
-        (work / "data/cache/sec.json").write_text('{"x": 1}', encoding="utf-8")
+        (work / "docs/data/status.json").write_text('{"n_rows": 1}', encoding="utf-8")
+        (work / "data/cache/sec.json").unlink()                         # die Sammeldatei wird beim Umstieg aufgelöst …
+        (work / "data/cache/sec").mkdir(exist_ok=True)
+        (work / "data/cache/sec/AAPL.json").write_text('{"x": 1}', encoding="utf-8")   # … in eine Datei je Aktie
+        (work / "data/cache/sec/M_M.NS.json").write_text('{"x": 2}', encoding="utf-8")
+        (work / "data/state").mkdir(exist_ok=True)
+        (work / "data/state/signals.json").write_text('{"signals": {}}', encoding="utf-8")
         (work / "docs/data/detail").mkdir(exist_ok=True)
         (work / "docs/data/detail/AAPL.json").write_text("{}", encoding="utf-8")
 
@@ -76,14 +83,19 @@ def test_commit_step_stores_data_but_not_the_detail_files(repo, with_gitignore):
     res = commit_step()
     assert res.returncode == 0, res.stderr
     files = stored()
-    assert {"docs/data/latest.json", "docs/data/candidates.json", "data/cache/sec.json"} <= files
-    assert not any(f.startswith("docs/data/detail") for f in files)
-    assert (work / "docs/data/detail/AAPL.json").exists()              # bleibt für die Veröffentlichung liegen
-    assert '"neu"' in git(work, "show", "origin/main:docs/data/latest.json", env=env)
+    assert {"docs/data/candidates.json", "docs/data/status.json", "data/cache/sec/AAPL.json", "data/cache/sec/M_M.NS.json",
+            "data/state/signals.json"} <= files
+    assert "data/cache/sec.json" not in files                          # die alte Sammeldatei ist auch im Repository weg
+    # Große Ergebnisdatei und Zeitreihen: veröffentlicht, aber nicht gespeichert (auch die früher gespeicherte Fassung verschwindet)
+    assert not any(f.startswith("docs/data/detail") or f in ("docs/data/latest.json", "docs/data/latest.csv") for f in files)
+    for rel in ("docs/data/detail/AAPL.json", "docs/data/latest.json", "docs/data/latest.csv"):
+        assert (work / rel).exists(), rel                              # bleibt für die Veröffentlichung liegen
 
 
 def test_commit_step_without_changes_is_not_an_error(repo):
-    work, env, _after_run, commit_step, _stored = repo
+    work, env, _after_run, commit_step, stored = repo
+    assert commit_step().returncode == 0                               # Umstieg: nimmt die früher gespeicherte latest.json aus dem Repository
+    assert "docs/data/latest.json" not in stored() and (work / "docs/data/latest.json").exists()
     before = git(work, "rev-parse", "HEAD", env=env)
     res = commit_step()
     assert res.returncode == 0 and "Keine Änderungen" in res.stdout
@@ -93,9 +105,32 @@ def test_commit_step_without_changes_is_not_an_error(repo):
 def test_repository_ignores_what_the_run_must_not_store():
     """Die Regel in .gitignore und der Speicherschritt müssen dasselbe meinen."""
     with open(os.path.join(ROOT, ".gitignore"), encoding="utf-8") as fh:
-        assert "docs/data/detail/" in fh.read().split()
+        ignored = fh.read().split()
     script = step_script("Ergebnis im Repository speichern")
-    assert ":(exclude)" not in script and "--ignore-unmatch -- docs/data/detail" in script
+    assert ":(exclude)" not in script
+    for rel in ("docs/data/detail", "docs/data/latest.json", "docs/data/latest.csv"):
+        assert rel in ignored or rel + "/" in ignored, rel
+        assert rel in script.split("--ignore-unmatch --")[1], rel
+
+
+def test_request_file_can_ask_for_more_yahoo_lookups(tmp_path):
+    """Die Zeilen, mit denen der Lauf die Obergrenze aus der Anforderungsdatei liest, so ausgeführt wie auf GitHub."""
+    script = step_script("Screener ausführen")
+    head = script.split("python -m screener.run")[0] + 'echo "max=${REFRESH_MAX:-} min=${REFRESH_MINUTES:-} args=$*"\n'
+    work = tmp_path / "w"
+    (work / ".github").mkdir(parents=True)
+    (work / ".github" / "screener.request").write_text("Anforderung 7\nrefresh_max=1500\nrefresh_minutes=90\n", encoding="utf-8")
+
+    def run_head(event, extra=None):
+        env = {"PATH": os.environ["PATH"], "GITHUB_EVENT_NAME": event, "TICKERS": "", "LIMIT": "0", "REFRESH_MAX": "", "RUNNER_TEMP": str(tmp_path), **(extra or {})}
+        return subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", head], cwd=work, env=env, capture_output=True, text=True)
+
+    res = run_head("push")
+    assert res.returncode == 0 and "max=1500 min=90 args=" in res.stdout, res.stdout + res.stderr
+    res = run_head("schedule")                                         # der nächtliche Lauf bleibt beim Standard
+    assert "max= min= args=" in res.stdout
+    res = run_head("workflow_dispatch", {"REFRESH_MAX": "800", "LIMIT": "5"})
+    assert "max=800 min= args=--limit 5 --out" in res.stdout
 
 
 def test_request_file_starts_a_full_run():

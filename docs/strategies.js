@@ -63,16 +63,19 @@
   }
 
   /* ── Kandidaten ── */
+  var CUR_SYM = { USD: '$', EUR: '€', GBP: '£', GBp: 'p', GBX: 'p', JPY: '¥' };
+  function curSym(it) { var c = it.cur || (!it.ctry || it.ctry === 'US' ? 'USD' : ''); return CUR_SYM[c] || c; }
+  function ccTag(it) { return it.ctry && it.ctry !== 'US' ? '<span class="cc">' + esc(it.ctry) + '</span>' : ''; }
   function candRow(it, setups) {
     var names = (it.setups || []).map(function (s) { return setups[s.key] ? setups[s.key].name : s.key; });
     var best = (it.setups || []).map(function (s) { return setups[s.key]; }).filter(Boolean).sort(function (a, b) { return (a.verdict === 'gestuetzt' ? 0 : 1) - (b.verdict === 'gestuetzt' ? 0 : 1); })[0];
     var first = (it.setups || [])[0] || {};
     var when = it['new'] ? 'Auslöser am ' + deDate(it.date, true) : daysText(it.days_ago) + (isNum(it.since) ? ', seither ' + pct(it.since, 0, true) : '');
-    var h = '<button class="row" type="button" data-t="' + esc(it.ticker) + '"><span class="l1"><span class="tk">' + esc(it.ticker) + '</span><span class="co">' + esc(it.name) + '</span>' +
+    var h = '<button class="row" type="button" data-t="' + esc(it.ticker) + '"><span class="l1"><span class="tk">' + esc(it.ticker) + ccTag(it) + '</span><span class="co">' + esc(it.name) + '</span>' +
       (it['new'] ? '<span class="tag v-neu">neu</span>' : '') + '</span>';
     h += '<span class="why">' + esc(list(names)) + ' · ' + esc(when) + '</span><span class="l2">';
     function kvp(k, v) { if (v) h += '<span><span>' + k + '</span>' + v + '</span>'; }
-    kvp('Kurs', isNum(it.price) ? de(it.price, 2) + '\u00a0$' : '');
+    kvp('Kurs', isNum(it.price) ? de(it.price, 2) + '\u00a0' + curSym(it) : '');
     kvp(esc(first.what || '200-Wochen-Schnitt'), isNum(first.dist) ? pct(first.dist, 0, true) : isNum(it.dist200) ? pct(it.dist200, 0, true) : '');
     /* Regeln ohne Abstand zu einem Durchschnitt (etwa die RSI-Divergenz): den Wochen-RSI dazuschreiben */
     if ((it.setups || []).some(function (s) { return !isNum(s.dist); })) kvp('Wochen-RSI', isNum(it.rsi_w) ? de(it.rsi_w, 0) : '');
@@ -96,6 +99,11 @@
     h += '<dl class="kpis"><div><dt>Neu</dt><dd>' + neu.length + '</dd></div><div><dt>Weiter aktiv</dt><dd>' + act.length + '</dd></div><div><dt>Nah am Auslöser</dt><dd>' + near.length +
       '</dd></div><div><dt>Marktlage</dt><dd>' + esc(marketWord(c.market)) + '</dd>' + (c.market && isNum(c.market.dd_avg) ? '<small>Durchschnittsaktie ' + pct(c.market.dd_avg) + ' unter 1-Jahres-Hoch</small>' : '') + '</div></dl>';
     if (c.note) h += '<p class="callout">' + esc(c.note) + '</p>';
+    var bt = c.backtest || {};
+    if (isNum(c.n_stocks) && isNum(bt.n_tickers) && c.n_stocks > bt.n_tickers * 1.5) {
+      h += '<p class="callout">Gesucht wird in ' + c.n_stocks.toLocaleString('de-AT') + ' Aktien weltweit, geprüft wurden die Regeln an ' + bt.n_tickers.toLocaleString('de-AT') + ' Aktien des S&amp;P 500. ' +
+        'Ob sie an anderen Börsen genauso wirken, hat der Backtest nicht untersucht. Regeln mit Qualitätskriterien greifen nur bei Firmen mit zehn Jahren Bilanzhistorie, also bei US-Aktien.</p>';
+    }
     if (dataDate && c.date && c.date !== dataDate) h += '<p class="callout">Die Kandidaten stammen vom ' + esc(deDate(c.date)) + ', die Kurse im Screener vom ' + esc(deDate(dataDate)) + '. Der nächste volle Lauf gleicht das aus.</p>';
     function group(title, arr) {
       if (!arr.length) return '';
@@ -105,7 +113,7 @@
     if (!items.length && !c.note) h += '<div class="empty"><p>Heute erfüllt keine Aktie eine der gestützten Regeln. Das ist der Normalfall: Tiefe Abschläge sind selten.</p></div>';
     if (near.length) {
       h += '<h3>Nah am Auslöser</h3><div class="rows cand">' + near.map(function (n) {
-        return '<button class="row" type="button" data-t="' + esc(n.ticker) + '"><span class="l1"><span class="tk">' + esc(n.ticker) + '</span><span class="co">' + esc(n.name) + '</span></span>' +
+        return '<button class="row" type="button" data-t="' + esc(n.ticker) + '"><span class="l1"><span class="tk">' + esc(n.ticker) + ccTag(n) + '</span><span class="co">' + esc(n.name) + '</span></span>' +
           '<span class="why">' + pct(n.dist, 1) + ' unter dem ' + esc(n.what) + ', Auslöser bei ' + pct(n.trigger) + '</span><span class="kind">' +
           (setups[n.key] ? 'Regel: ' + esc(setups[n.key].name) : '') + (n.quality !== null && n.quality !== undefined && n.q_n ? ' · Qualität ' + n.quality + '/' + n.q_n : '') + '</span></button>';
       }).join('') + '</div>';

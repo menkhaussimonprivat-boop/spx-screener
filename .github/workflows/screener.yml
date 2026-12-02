@@ -13,6 +13,10 @@ on:
         description: "Testlauf: nur die ersten N Aktien (0 = alle)"
         required: false
         default: "0"
+      refresh_max:
+        description: "Kennzahlen von Yahoo: höchstens so viele Aktien in diesem Lauf auffrischen (leer = Standard)"
+        required: false
+        default: ""
   # Eine Änderung an dieser Datei startet einen vollen Lauf außer der Reihe, etwa nach einer Reparatur.
   push:
     branches: [main]
@@ -27,7 +31,7 @@ jobs:
   run:
     name: Daten holen und rechnen
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 240
     permissions:
       contents: write
     outputs:
@@ -53,9 +57,17 @@ jobs:
           MAIL_TO: ${{ secrets.MAIL_TO }}
           TICKERS: ${{ inputs.tickers }}
           LIMIT: ${{ inputs.limit }}
+          REFRESH_MAX: ${{ inputs.refresh_max }}
         run: |
           set --
           publish=true
+          # Ein Lauf über die Anforderungsdatei kann dort mehr Yahoo-Abrufe verlangen (Zeilen "refresh_max=…", "refresh_minutes=…").
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ -f .github/screener.request ]; then
+            v=$(sed -n 's/^refresh_max=\([0-9][0-9]*\)$/\1/p' .github/screener.request | head -n 1)
+            m=$(sed -n 's/^refresh_minutes=\([0-9][0-9]*\)$/\1/p' .github/screener.request | head -n 1)
+            if [ -n "$v" ]; then export REFRESH_MAX="$v"; fi
+            if [ -n "$m" ]; then export REFRESH_MINUTES="$m"; fi
+          fi
           if [ -n "$TICKERS" ]; then set -- "$@" --tickers "$TICKERS"; publish=false; fi
           if [ -n "$LIMIT" ] && [ "$LIMIT" != "0" ]; then set -- "$@" --limit "$LIMIT"; publish=false; fi
           if [ "$publish" = false ]; then set -- "$@" --out "$RUNNER_TEMP/testlauf"; fi
@@ -67,11 +79,12 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Die Zeitreihen je Aktie (docs/data/detail) werden veröffentlicht, aber nicht gespeichert. .gitignore hält sie
-          # draußen; die zweite Zeile tut dasselbe, falls .gitignore einmal fehlt. Ein Ausschluss im Pfad von
-          # "git add" verträgt sich nicht mit .gitignore: git bricht dann mit einem Fehler ab.
+          # Die große Ergebnisdatei (latest.json, latest.csv) und die Zeitreihen je Aktie (docs/data/detail) werden
+          # veröffentlicht, aber nicht gespeichert: Bei tausenden Aktien wüchse das Repository sonst jede Nacht um
+          # mehrere Megabyte. .gitignore hält sie draußen; die zweite Zeile tut dasselbe, falls .gitignore einmal fehlt.
+          # Ein Ausschluss im Pfad von "git add" verträgt sich nicht mit .gitignore: git bricht dann mit einem Fehler ab.
           git add -- data docs/data
-          git rm -r -q --cached --ignore-unmatch -- docs/data/detail
+          git rm -r -q --cached --ignore-unmatch -- docs/data/detail docs/data/latest.json docs/data/latest.csv
           if git diff --cached --quiet; then
             echo "Keine Änderungen"
             exit 0

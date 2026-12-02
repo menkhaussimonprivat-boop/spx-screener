@@ -15,7 +15,7 @@ FIX = os.path.join(os.path.dirname(__file__), "fixtures")
 def test_demo_run_writes_one_detail_file_per_stock(tmp_path):
     out = tmp_path / "out"
     assert run.main(["--demo", "--out", str(out)]) == 0
-    data = json.loads((out / "latest.json").read_text(encoding="utf-8"))
+    data = run.read_latest(str(out / "latest.json"))
     files = sorted(os.listdir(out / "detail"))
     assert len(files) == len(data["rows"]) == data["meta"]["n_detail"] and files[0] == "DEMO01.json"
     assert all("_series" not in r and "_hist" not in r for r in data["rows"])      # Zeitreihen stehen nicht in der Tabelle

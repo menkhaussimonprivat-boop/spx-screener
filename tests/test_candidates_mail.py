@@ -313,3 +313,37 @@ def test_candidate_failure_does_not_break_the_run(tmp_path, monkeypatch):
     out = tmp_path / "out"
     assert run.main(["--demo", "--config", str(tmp_path / "fehlt.yaml"), "--out", str(out)]) == 0
     assert os.path.exists(out / "latest.json") and "Fehler bei den Kandidaten" in summary.read_text(encoding="utf-8")
+
+
+# ── Aktien von Börsen mit anderen Handelstagen ──
+
+def test_each_stock_counts_its_own_trading_days(world):
+    """Zwei Börsen mit verschiedenen Feiertagen und eine, die auch sonntags handelt: Der Absturz zählt am letzten
+    eigenen Handelstag der Aktie, und die Tage seit dem Auslöser sind ihre eigenen Handelstage."""
+    import pandas as pd
+
+    uni, px, sec_cache, yh, rows = world
+    px = dict(px)
+    crash = px["DEMO02"]
+    px["DEMO02"] = crash.iloc[:-1]                                    # diese Börse hatte am letzten Tag zu
+    sunday = px["DEMO05"].copy()                                      # diese handelt zusätzlich an einem Sonntag danach
+    extra = sunday.iloc[[-1]].copy()
+    extra.index = [sunday.index[-1] + pd.Timedelta(days=(6 - sunday.index[-1].weekday()) % 7 or 7)]
+    px["DEMO05"] = pd.concat([sunday, extra])
+    got = candidates.find(config.load_config(None), uni, px, sec_cache, yh, rows, REPORT, None)
+    assert got["date"] == str(extra.index[0].date())                  # letzter Tag über alle Börsen
+    it = next(i for i in got["items"] if i["ticker"] == "DEMO02")
+    hit = it["setups"][0]
+    assert hit["date"] <= str(px["DEMO02"].index[-1].date())
+    own_days_since = int((px["DEMO02"].index > pd.Timestamp(hit["date"])).sum())
+    assert hit["days_ago"] == own_days_since == 0                     # nicht die Tage des gemeinsamen Kalenders (dort wären es zwei)
+    assert it["dist100"] is not None and it["dist100"] < -30          # Abstand vom eigenen letzten Handelstag, nicht leer
+    assert got["market"]["dd_avg"] is not None and got["n_stocks"] == 8
+
+
+def test_stocks_without_recent_prices_are_left_out(world):
+    uni, px, sec_cache, yh, rows = world
+    px = dict(px)
+    px["DEMO02"] = px["DEMO02"].iloc[:-12]                            # seit über einer Woche kein Kurs: Handel ausgesetzt
+    got = candidates.find(config.load_config(None), uni, px, sec_cache, yh, rows, REPORT, None)
+    assert all(i["ticker"] != "DEMO02" for i in got["items"]) and got["n_stocks"] == 7

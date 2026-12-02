@@ -99,10 +99,39 @@ def test_parse_ticker_survives_missing_tables():
 
 def test_universe_snapshot_and_offline_load():
     cfg = load_config(None)
+    cfg["universe"]["sources"] = ["sp500"]
     df = universe.load(cfg, offline=True)
-    assert len(df) >= 480 and {"symbol", "ticker", "name", "sector", "cik"} <= set(df.columns)
+    assert 480 <= len(df) <= 520 and {"symbol", "ticker", "name", "sector", "cik", "country", "idx"} <= set(df.columns)
     assert df.loc[df["symbol"] == "BRK.B", "ticker"].iloc[0] == "BRK-B"
-    assert df["cik"].notna().all()
+    assert df["cik"].notna().all() and set(df["idx"]) == {"S"} and set(df["country"]) == {"US"}
+
+
+def test_universe_merges_sp500_and_etf_holdings():
+    import pandas as pd
+
+    sp = pd.DataFrame({"symbol": ["AAPL", "BRK.B", "AOS"], "name": ["Apple Inc.", "Berkshire Hathaway", "A. O. Smith"], "sector": ["Information Technology", "Financials", "Industrials"],
+                       "sub_industry": ["x", "y", "z"], "cik": [320193, 1067983, 91142], "added": ["1982-11-30", "2010-02-16", "2017-07-26"],
+                       "ticker": ["AAPL", "BRK-B", "AOS"]})
+    etf = pd.DataFrame({"ticker": ["7203.T", "AAPL", "SAP.DE", "BRK-B"], "symbol": ["7203.T", "AAPL", "SAP.DE", "BRK.B"],
+                        "name": ["Toyota Motor Corp", "Apple Inc", "SAP SE", "Berkshire Hathaway Inc"], "sector": ["Consumer Discretionary", "Information Technology", "Information Technology", "Financials"],
+                        "sub_industry": ["Automobiles & Parts", "a", "b", "c"], "country": ["JP", "US", "DE", "US"], "weight": [0.6, 4.7, 0.9, 1.0],
+                        "isin": ["JP3633400001", "US0378331005", "DE0007164600", "US0846707026"], "cik": [float("nan"), 320193, float("nan"), 1067983]})
+    df = universe.merge(sp, etf)
+    assert df["ticker"].tolist() == ["AAPL", "BRK-B", "AOS", "SAP.DE", "7203.T"]           # erst der S&P 500, dann der Rest nach Gewicht
+    by = {r.ticker: r for r in df.itertuples()}
+    assert by["AAPL"].idx == "SW" and by["AOS"].idx == "S" and by["7203.T"].idx == "W"
+    assert by["AAPL"].weight == 4.7 and by["AAPL"].name == "Apple Inc." and by["AAPL"].isin == "US0378331005"
+    assert by["SAP.DE"].country == "DE" and pd.isna(by["SAP.DE"].cik) and by["BRK-B"].cik == 1067983
+    assert universe.REGION_OF["JP"] == "Japan" and universe.REGION_OF["DE"] == "Europa"
+    only_etf = universe.merge(None, etf)
+    assert only_etf["ticker"].tolist() == ["AAPL", "BRK-B", "SAP.DE", "7203.T"] and set(only_etf["idx"]) == {"W"}
+
+
+def test_universe_falls_back_to_sp500_while_the_etf_list_is_missing(tmp_path):
+    cfg = load_config(None)
+    cfg["universe"]["etf"] = str(tmp_path / "fehlt.csv")
+    df = universe.load(cfg, offline=True)
+    assert 480 <= len(df) <= 520 and set(df["idx"]) == {"S"}
 
 
 def test_clean_makes_json_safe():
@@ -124,7 +153,7 @@ def test_stale_logic():
 def test_demo_pipeline_end_to_end(tmp_path):
     out = tmp_path / "data"
     assert run.main(["--demo", "--out", str(out), "--config", "none.yaml"]) == 0
-    data = json.loads((out / "latest.json").read_text(encoding="utf-8"))
+    data = run.read_latest(str(out / "latest.json"))
     meta, rows = data["meta"], data["rows"]
     assert meta["demo"] is True and meta["n_rows"] == len(rows) == 40
     codes = {s["code"] for s in meta["signals"]}

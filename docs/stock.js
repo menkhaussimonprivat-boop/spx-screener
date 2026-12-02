@@ -35,6 +35,7 @@
   }
 
   function page(r, f, ctx) {
+    ctx.PS = ctx.L.curOf(r); ctx.BG = ctx.L.curOf(r, true); ctx.PW = ctx.L.curWord(r);   /* Währung je Aktie (Kurs-Einheit) und für Beträge */
     var L = ctx.L, esc = ctx.esc, n = ctx.META.n_rows || 0, h = '';
     function pct(v, d, signed) { return L.fmtPct(v, d, signed); }
 
@@ -72,7 +73,7 @@
     ]) + '<div class="cgrid two">' + fig('margins', 'Margen', 'in Prozent vom Umsatz') + fig('returns', 'Kapitalrenditen', 'in Prozent') + '</div></section>';
 
     h += '<section id="s-bilanz"><h3>Bilanz</h3>' + kpis([
-      ['Nettoschulden', L.fmtBig(r.net_debt) + ' $'], ['Nettoschulden / EBIT', isNum(r.nd_ebit) ? (r.nd_ebit <= 0 ? 'keine' : L.fmt(r.nd_ebit) + '-fach') : '–', isNum(r.nd_ebit) && r.nd_ebit <= 0 ? 'mehr Liquidität als Schulden' : ''], ['Eigenkapitalquote', pct(r.eq_ratio, 0)], ['Börsenwert', L.fmtBig(r.mcap) + ' $']
+      ['Nettoschulden', L.fmtBig(r.net_debt) + ' ' + L.curOf(r, true)], ['Nettoschulden / EBIT', isNum(r.nd_ebit) ? (r.nd_ebit <= 0 ? 'keine' : L.fmt(r.nd_ebit) + '-fach') : '–', isNum(r.nd_ebit) && r.nd_ebit <= 0 ? 'mehr Liquidität als Schulden' : ''], ['Eigenkapitalquote', pct(r.eq_ratio, 0)], ['Börsenwert', L.fmtBig(r.mcap) + ' ' + L.curOf(r, true)]
     ]) + '<div class="cgrid two">' + fig('balance', 'Eigenkapital, Schulden, liquide Mittel', '') + fig('ndebit', 'Nettoschulden im Verhältnis zum EBIT', 'Vielfaches des Jahres-EBIT') + '</div></section>';
 
     h += '<section id="s-aus"><h3>Ausschüttung</h3>' + kpis([
@@ -80,7 +81,7 @@
       ['Dividendenwachstum', pct(r.div_cagr5, 1, true), 'pro Jahr über 5 Jahre'],
       ['Erhöhungen in Folge', isNum(r.div_streak) ? r.div_streak + (r.div_streak === 1 ? ' Jahr' : ' Jahre') : '–'],
       ['Rückkaufrendite', pct(r.bb_yield, 1), 'Rückkäufe vom Börsenwert']
-    ]) + '<div class="cgrid">' + fig('dps', 'Dividende je Aktie', 'in $ je Geschäftsjahr') + fig('payout', 'Ausschüttungen und Free Cashflow', '') + fig('shares', 'Aktien im Umlauf', '') + '</div></section>';
+    ]) + '<div class="cgrid">' + fig('dps', 'Dividende je Aktie', 'in ' + L.curWord(r) + ' je Geschäftsjahr') + fig('payout', 'Ausschüttungen und Free Cashflow', '') + fig('shares', 'Aktien im Umlauf', '') + '</div></section>';
 
     h += '<section id="s-analysten"><h3>Analysten</h3>';
     if (isNum(r.tgt_mean)) {
@@ -140,7 +141,7 @@
       series.push({ name: 'Durchschnitt 50 Wochen', type: 'line', y: cut(smaA), color: CTX2, ctx: 2 });
       series.push({ name: 'Durchschnitt 200 Wochen', type: 'line', y: cut(smaB), color: CTX, ctx: 1 });
     } else series.push({ name: 'Durchschnitt 100 Tage', type: 'line', y: cut(smaA), color: CTX, ctx: 1 });
-    var refs = [], sub = weekly ? 'in $' : 'in $';
+    var refs = [], sub = 'in ' + L.curWord(r);
     if (isNum(r.fv)) {
       if (r.fv >= lo * 0.65 && r.fv <= hi * 1.35) refs.push({ y: r.fv, label: 'Fair Value ' + L.fmtPrice(r.fv) });
       else sub += ', Fair Value ' + L.fmtPrice(r.fv) + ' liegt außerhalb des Bildes';
@@ -225,18 +226,19 @@
     var L = ctx.L, hist = fy[key], y = hist.concat(est || []), n0 = hist.length;
     var x = yearsAxis(fy, (est || []).map(function (_, k) { return '+' + (k + 1); }));
     var u = perShare ? { div: 1, name: '' } : C.unit(C.maxAbs([y]));
-    var g10 = C.growth(hist, Math.min(10, C.lastIndex(hist))), g3 = C.growth(hist, 3), parts = [perShare ? 'in $' : 'in ' + u.name + ' $'];
+    var g10 = C.growth(hist, Math.min(10, C.lastIndex(hist))), g3 = C.growth(hist, 3), parts = [perShare ? 'in ' + ctx.PW : 'in ' + u.name + ' ' + ctx.BG];
     if (isNum(g10)) parts.push(L.fmtPct(g10, 1, true) + ' pro Jahr über ' + Math.min(10, C.lastIndex(hist)) + ' Jahre');
     if (isNum(g3)) parts.push(L.fmtPct(g3, 1, true) + ' über 3 Jahre');
     setSub(rootEl, id, parts.join(', '));
     C.xy(slot(rootEl, id), {
       title: 'Jahreswerte', h: 190, band: true, x: x, div: u.div, minPoints: 2, xanchor: n0 - 1,
       series: [{ name: perShare ? 'je Aktie' : 'Jahreswert', type: 'bar', y: y, color: S1, est: y.map(function (_, i) { return i >= n0; }) }],
-      vfmt: function (v) { return perShare ? L.fmt(v, 2) + ' $' : C.de(v / u.div, 1) + ' ' + u.name + ' $'; }
+      vfmt: function (v) { return perShare ? L.fmt(v, 2) + ' ' + ctx.PS : C.de(v / u.div, 1) + ' ' + u.name + ' ' + ctx.BG; }
     });
   }
 
   function mount(rootEl, r, det, ctx) {
+    ctx.PS = ctx.L.curOf(r); ctx.BG = ctx.L.curOf(r, true); ctx.PW = ctx.L.curWord(r);
     var L = ctx.L, nodata = rootEl.querySelector('[data-nodata]');
     if (!rootEl.__nav) {
       rootEl.__nav = true;
@@ -275,8 +277,8 @@
       refs: [{ y: 15, label: 'Schwelle im Qualitätsscore: 15 %' }], series: [
         { name: 'Eigenkapitalrendite', type: 'line', y: fy.roe, color: S1, end: true }, { name: 'ROCE', type: 'line', y: fy.roce, color: S2, end: true }] });
 
-    var ub = C.unit(C.maxAbs([fy.eq, fy.debt, fy.cash])), bfmt = function (v) { return C.de(v / ub.div, 1) + ' ' + ub.name + ' $'; };
-    setSub(rootEl, 'balance', 'in ' + ub.name + ' $, jeweils zum Ende des Geschäftsjahres');
+    var ub = C.unit(C.maxAbs([fy.eq, fy.debt, fy.cash])), bfmt = function (v) { return C.de(v / ub.div, 1) + ' ' + ub.name + ' ' + ctx.BG; };
+    setSub(rootEl, 'balance', 'in ' + ub.name + ' ' + ctx.BG + ', jeweils zum Ende des Geschäftsjahres');
     C.xy(slot(rootEl, 'balance'), { title: 'Bilanz', h: 220, band: true, x: yrs, div: ub.div, minPoints: 2, vfmt: bfmt, zero: true, series: [
       { name: 'Eigenkapital', type: 'line', y: fy.eq, color: S1, end: true }, { name: 'Finanzschulden', type: 'line', y: fy.debt, color: S2, end: true },
       { name: 'Liquide Mittel', type: 'line', y: fy.cash, color: S3, end: true }] });
@@ -285,13 +287,13 @@
       empty: 'Nicht berechenbar: kein positives EBIT oder keine Angaben zu Schulden.' });
 
     var paid = C.countValid(fy.dps.filter(function (v) { return v > 0; }));
-    if (paid) C.xy(slot(rootEl, 'dps'), { title: 'Dividende je Aktie', h: 190, band: true, x: yrs, minPoints: 1, vfmt: function (v) { return L.fmt(v, 2) + ' $'; },
+    if (paid) C.xy(slot(rootEl, 'dps'), { title: 'Dividende je Aktie', h: 190, band: true, x: yrs, minPoints: 1, vfmt: function (v) { return L.fmt(v, 2) + ' ' + ctx.PS; },
       series: [{ name: 'Dividende je Aktie', type: 'bar', y: fy.dps, color: S1 }] });
     else slot(rootEl, 'dps').innerHTML = '<p class="note">Keine Dividende in den letzten Jahren.</p>';
     var up = C.unit(C.maxAbs([fy.div, fy.bb, fy.fcf]));
-    setSub(rootEl, 'payout', 'in ' + up.name + ' $. Liegt die Linie über den Balken, ist die Ausschüttung aus dem Cashflow gedeckt.');
+    setSub(rootEl, 'payout', 'in ' + up.name + ' ' + ctx.BG + '. Liegt die Linie über den Balken, ist die Ausschüttung aus dem Cashflow gedeckt.');
     C.xy(slot(rootEl, 'payout'), { title: 'Ausschüttungen und Free Cashflow', h: 210, band: true, x: yrs, div: up.div, minPoints: 2,
-      vfmt: function (v) { return C.de(v / up.div, 1) + ' ' + up.name + ' $'; }, series: [
+      vfmt: function (v) { return C.de(v / up.div, 1) + ' ' + up.name + ' ' + ctx.BG; }, series: [
         { name: 'Dividenden', type: 'bar', stack: 'a', y: fy.div, color: S1 }, { name: 'Aktienrückkäufe', type: 'bar', stack: 'a', y: fy.bb, color: S2 },
         { name: 'Free Cashflow', type: 'line', y: fy.fcf, color: S3 }] });
     var us = C.unit(C.maxAbs([fy.sh])), sh0 = fy.sh[fy.sh.length - 6], sh1 = fy.sh[fy.sh.length - 1];
@@ -305,8 +307,8 @@
       var uu = C.unit(C.maxAbs([e.rev, [lastRev]])), rows = '', prevR = lastRev, prevE = lastEps;
       for (var k = 0; k < 2; k++) {
         var ev = e.eps[k], rv = e.rev[k];
-        rows += '<div class="k">Jahr +' + (k + 1) + '</div><div class="num">' + (isNum(rv) ? C.de(rv / uu.div, 1) + ' ' + uu.name + ' $' + (isNum(prevR) && prevR > 0 ? ' <span class="dim">(' + L.fmtPct((rv / prevR - 1) * 100, 1, true) + ')</span>' : '') : '–') +
-          '</div><div class="num">' + (isNum(ev) ? L.fmt(ev, 2) + ' $' + (isNum(prevE) && prevE > 0 ? ' <span class="dim">(' + L.fmtPct((ev / prevE - 1) * 100, 1, true) + ')</span>' : '') : '–') + '</div>';
+        rows += '<div class="k">Jahr +' + (k + 1) + '</div><div class="num">' + (isNum(rv) ? C.de(rv / uu.div, 1) + ' ' + uu.name + ' ' + ctx.BG + (isNum(prevR) && prevR > 0 ? ' <span class="dim">(' + L.fmtPct((rv / prevR - 1) * 100, 1, true) + ')</span>' : '') : '–') +
+          '</div><div class="num">' + (isNum(ev) ? L.fmt(ev, 2) + ' ' + ctx.PS + (isNum(prevE) && prevE > 0 ? ' <span class="dim">(' + L.fmtPct((ev / prevE - 1) * 100, 1, true) + ')</span>' : '') : '–') + '</div>';
         prevR = rv; prevE = ev;
       }
       est.innerHTML = '<h4>Schätzungen</h4><div class="kv"><div class="h"></div><div class="h">Umsatz</div><div class="h">Gewinn je Aktie</div>' + rows + '</div><p class="note">In Klammern: Veränderung zum Vorjahr. Jahr +1 ist das laufende Geschäftsjahr.</p>';

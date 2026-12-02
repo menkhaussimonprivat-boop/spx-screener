@@ -2,5 +2,8 @@ __pycache__/
 .pytest_cache/
 *.tmp
 .venv/
-# Zeitreihen je Aktie: bei jedem Lauf neu erzeugt und veröffentlicht, aber nicht im Repository gespeichert
+# Bei jedem Lauf neu erzeugt und veröffentlicht, aber nicht im Repository gespeichert:
+# die Zeitreihen je Aktie und die große Ergebnisdatei (ihr Stand in Kurzform steht in docs/data/status.json)
 docs/data/detail/
+docs/data/latest.json
+docs/data/latest.csv

@@ -84,7 +84,13 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
     T = len(D.dates)
     if T == 0:
         return out
-    last, first = T - 1, max(0, T - window)
+    # Börsen haben verschiedene Feiertage und Handelswochen. Deshalb zählt je Aktie ihr eigener letzter Handelstag,
+    # und das Fenster nach dem Auslöser wird in ihren eigenen Handelstagen gemessen.
+    finite = np.isfinite(D.C)
+    count = np.cumsum(finite, axis=0)
+    last = T - 1
+    last_of = np.where(finite.any(axis=0), T - 1 - np.argmax(finite[::-1], axis=0), -1)
+    fresh = (last_of >= 0) & ((D.dates[last] - D.dates[np.clip(last_of, 0, None)]).astype("timedelta64[D]").astype(int) <= 7)
     row_of = {r["ticker"]: r for r in rows}
     prev_keys = None
     if prev and prev.get("date"):
@@ -95,19 +101,23 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
         r = row_of.get(sym)
         if r is None:
             return None
+        lj = int(last_of[j])
         up = _num(r.get("upside"))
-        return {"ticker": sym, "name": r.get("name") or sym, "sector": r.get("sector") or "", "price": _num(r.get("price")) or _num(D.Cff[last, j]),
-                "dist200": _num(F["sma200w_dist"][last, j]), "dist50": _num(F["sma50w_dist"][last, j]), "dist100": _num(F["sma100d_dist"][last, j]),
-                "qh": _num(F["qh"][last, j]), "qh_n": _num(F["qh_n"][last, j]), "quality": r.get("quality"), "q_n": r.get("q_n"),
-                "fpe1": _num(r.get("fpe1")), "n_sig": r.get("n_sig"), "rsi_w": _num(F["rsi_w"][last, j]),
+        return {"ticker": sym, "name": r.get("name") or sym, "sector": r.get("sector") or "", "price": _num(r.get("price")) or _num(D.Cff[lj, j]),
+                "ctry": r.get("ctry"), "cur": r.get("cur"), "idx": r.get("idx"),
+                "dist200": _num(F["sma200w_dist"][lj, j]), "dist50": _num(F["sma50w_dist"][lj, j]), "dist100": _num(F["sma100d_dist"][lj, j]),
+                "qh": _num(F["qh"][lj, j]), "qh_n": _num(F["qh_n"][lj, j]), "quality": r.get("quality"), "q_n": r.get("q_n"),
+                "fpe1": _num(r.get("fpe1")), "n_sig": r.get("n_sig"), "rsi_w": _num(F["rsi_w"][lj, j]),
                 # Fair Value nur zeigen, wenn er auf mindestens zwei Methoden ruht und nicht aus dem Rahmen fällt
                 "upside": up if up is not None and (r.get("fv_n") or 0) >= 2 and -80 <= up <= 150 else None}
 
     def deepest(st: bt.Strategy, j: int) -> tuple[float | None, str]:
         """Der größte Abstand unter den Durchschnitten, auf die sich die Regel bezieht."""
-        vals = [(v, name) for name, m in st.info.get("dists") or [] if (v := _num(m[last, j])) is not None]
+        lj = int(last_of[j])
+        vals = [(v, name) for name, m in st.info.get("dists") or [] if (v := _num(m[lj, j])) is not None]
         return min(vals) if vals else (None, "")
 
+    first = max(0, T - 3 * window)                 # grobe Vorauswahl; die genaue Grenze zählt eigene Handelstage
     items: dict[str, dict] = {}
     for meta in setups:
         st = by_key.get(meta["key"])
@@ -118,13 +128,18 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
         for t_rel, j in zip(tt, jj):
             latest[int(j)] = first + int(t_rel)
         for j, t in latest.items():
+            if not fresh[j]:
+                continue
+            days_ago = int(count[last_of[j], j] - count[t, j])
+            if days_ago >= window:
+                continue
             it = items.get(symbol_of[D.tickers[j]]) or base(j)
             if it is None:
                 continue
             items[it["ticker"]] = it
-            c0, c1 = _num(D.C[t, j]), _num(D.Cff[last, j])
+            c0, c1 = _num(D.C[t, j]), _num(D.Cff[last_of[j], j])
             d, what = deepest(st, j)
-            it.setdefault("setups", []).append({"key": meta["key"], "date": str(D.dates[t]), "days_ago": last - t, "px": c0,
+            it.setdefault("setups", []).append({"key": meta["key"], "date": str(D.dates[t]), "days_ago": days_ago, "px": c0,
                                                 "since": (c1 / c0 - 1.0) * 100.0 if c0 and c1 else None, "dist": d, "what": what})
     for it in items.values():
         it["setups"].sort(key=lambda s: s["days_ago"])
@@ -142,10 +157,10 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
         if st is None or not st.info.get("dists"):
             continue
         need = st.info.get("need")
-        for j in np.flatnonzero(D.member[last]):
+        for j in np.flatnonzero(fresh):
             sym = symbol_of[D.tickers[int(j)]]
             d, what = deepest(st, int(j))
-            if d is None or sym in items or (need is not None and not need[last, j]):
+            if d is None or sym in items or (need is not None and not need[last_of[j], j]):
                 continue
             gap = d - float(st.info["trigger"])
             if not 0 < gap <= float(cc["near_points"]) or (sym in near and near[sym]["gap"] <= gap):
@@ -153,12 +168,18 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
             b = base(int(j))
             if b is not None:
                 near[sym] = {"ticker": sym, "name": b["name"], "sector": b["sector"], "price": b["price"], "key": meta["key"], "gap": gap,
+                             "ctry": b["ctry"], "cur": b["cur"],
                              "dist": d, "what": what, "trigger": float(st.info["trigger"]), "quality": b["quality"], "q_n": b["q_n"], "qh": b["qh"]}
     out["near"] = sorted(near.values(), key=lambda n: n["gap"])[: int(cc["near_max"])]
-    dd = _num(X["dd_avg"][last])
-    out.update({"date": str(D.dates[last]), "market": {"dd_avg": dd, "panic": bool(X["panic"][last]), "panic_dd": strategies.PANIC_DD},
-                "n_new": sum(1 for it in out["items"] if it["new"]), "n_active": len(out["items"]),
-                "backtest": {"from": (report.get("meta") or {}).get("from"), "to": (report.get("meta") or {}).get("to")}})
+    # Marktlage am letzten Tag, an dem die meisten Börsen gehandelt haben (sonst zählte an einem Sonntag nur der Nahe Osten)
+    traded = finite.sum(axis=1)
+    full = np.flatnonzero(traded >= 0.5 * traded[max(0, T - 10):].max())
+    ref = int(full[-1]) if len(full) else last
+    dd = _num(X["dd_avg"][ref])
+    out.update({"date": str(D.dates[last]), "market": {"dd_avg": dd, "panic": bool(X["panic"][ref]), "panic_dd": strategies.PANIC_DD},
+                "n_new": sum(1 for it in out["items"] if it["new"]), "n_active": len(out["items"]), "n_stocks": int(fresh.sum()),
+                "backtest": {"from": (report.get("meta") or {}).get("from"), "to": (report.get("meta") or {}).get("to"),
+                             "n_tickers": (report.get("meta") or {}).get("n_tickers")}})
     return out
 
 

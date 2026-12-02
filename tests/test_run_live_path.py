@@ -48,35 +48,41 @@ def fake_world(monkeypatch, tmp_path):
 def test_live_path_writes_caches_and_outputs(fake_world):
     w = fake_world
     assert run.main(["--config", w["cfg"]]) == 0
-    data = json.loads((w["tmp"] / "out" / "latest.json").read_text(encoding="utf-8"))
+    data = run.read_latest(str(w["tmp"] / "out" / "latest.json"))
     meta, rows = data["meta"], data["rows"]
     assert meta["demo"] is False and meta["missing"] == ["DEMO03"] and meta["n_rows"] == 11
     assert meta["refresh"]["sec"] == {"fällig": 12, "ok": 11, "fehler": 1}
-    assert meta["refresh"]["yahoo"] == {"fällig": 12, "ok": 11, "fehler": 1}
-    sec_cache = json.loads((w["tmp"] / "cache" / "sec.json").read_text(encoding="utf-8"))
-    assert len(sec_cache) == 11 and all(v["fetched_at"] for v in sec_cache.values())
+    assert meta["refresh"]["yahoo"] == {"fällig": 12, "ok": 11, "fehler": 1, "abschlüsse": 0}
+    index = json.loads((w["tmp"] / "cache" / "sec" / "_index.json").read_text(encoding="utf-8"))
+    assert len(index) == 11 and all(index.values())                           # eine Datei je Aktie, Abrufdatum im Verzeichnis
+    one = json.loads((w["tmp"] / "cache" / "sec" / "DEMO01.json").read_text(encoding="utf-8"))
+    assert "fetched_at" not in one and one["years"]
     by = {r["ticker"]: r for r in rows}
     assert by["DEMO06"]["fpe1"] is None                                      # ohne Schätzungen kein erwartetes KGV
     assert by["DEMO05"]["quality"] is None or by["DEMO05"]["hist_years"] == 0  # ohne SEC-Daten kein Score
     assert all(r["new_sig"] == [] for r in rows)                             # erster Lauf: keine Vergleichsbasis
 
-    # Zweiter Lauf am selben Tag: nichts ist veraltet, nur die zwei Fehlschläge werden erneut versucht
+    # Zweiter Lauf am selben Tag: nichts ist veraltet. Der SEC-Fehlschlag wird erneut versucht; dass Yahoo für eine
+    # Aktie nichts hatte, ist vermerkt und wird erst nach einigen Tagen wieder geprüft.
     before = dict(w["calls"])
     assert run.main(["--config", w["cfg"]]) == 0
-    assert w["calls"]["sec"] - before["sec"] == 1 and w["calls"]["yahoo"] - before["yahoo"] == 1
+    assert w["calls"]["sec"] - before["sec"] == 1 and w["calls"]["yahoo"] - before["yahoo"] == 0
 
 
 def test_new_signals_are_logged_on_later_runs(fake_world):
     w = fake_world
     assert run.main(["--config", w["cfg"]]) == 0
     latest = w["tmp"] / "out" / "latest.json"
-    data = json.loads(latest.read_text(encoding="utf-8"))
+    data = run.read_latest(str(latest))
     target = next(r for r in data["rows"] if r["signals"])
     removed = target["signals"][0]
-    target["signals"] = target["signals"][1:]                                # so tun, als wäre das Signal gestern noch nicht aktiv gewesen
-    latest.write_text(json.dumps(data), encoding="utf-8")
+    state_path = w["tmp"] / "state" / "signals.json"                         # der Stand je Aktie liegt neben dem Zwischenspeicher
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    assert state["signals"][target["ticker"]] == sorted(target["signals"])
+    state["signals"][target["ticker"]] = [x for x in state["signals"][target["ticker"]] if x != removed]   # gestern noch nicht aktiv
+    state_path.write_text(json.dumps(state), encoding="utf-8")
     assert run.main(["--config", w["cfg"], "--no-refresh"]) == 0
-    data2 = json.loads(latest.read_text(encoding="utf-8"))
+    data2 = run.read_latest(str(latest))
     row = next(r for r in data2["rows"] if r["ticker"] == target["ticker"])
     assert row["new_sig"] == [removed]
     hist = pd.read_csv(w["tmp"] / "out" / "signals_history.csv")
@@ -96,7 +102,7 @@ def test_low_coverage_keeps_previous_result(fake_world, monkeypatch):
 def test_ticker_selection(fake_world):
     w = fake_world
     assert run.main(["--config", w["cfg"], "--tickers", "demo01,DEMO02"]) == 0
-    data = json.loads((w["tmp"] / "out" / "latest.json").read_text(encoding="utf-8"))
+    data = run.read_latest(str(w["tmp"] / "out" / "latest.json"))
     assert sorted(r["ticker"] for r in data["rows"]) == ["DEMO01", "DEMO02"]
 
 
@@ -113,12 +119,12 @@ def test_partial_run_is_marked_and_does_not_flood_new_signals(fake_world):
     w = fake_world
     latest = w["tmp"] / "out" / "latest.json"
     assert run.main(["--config", w["cfg"]]) == 0
-    assert json.loads(latest.read_text(encoding="utf-8"))["meta"]["partial"] is False
+    assert run.read_latest(str(latest))["meta"]["partial"] is False
     assert run.main(["--config", w["cfg"], "--tickers", "DEMO01,DEMO02", "--no-refresh"]) == 0
-    assert json.loads(latest.read_text(encoding="utf-8"))["meta"]["partial"] is True
+    assert run.read_latest(str(latest))["meta"]["partial"] is True
     # Voller Lauf nach dem Testlauf: die zehn anderen Aktien fehlten im Vergleich und gelten nicht als neu
     assert run.main(["--config", w["cfg"], "--no-refresh"]) == 0
-    data = json.loads(latest.read_text(encoding="utf-8"))
+    data = run.read_latest(str(latest))
     assert data["meta"]["partial"] is False and len(data["rows"]) == 11
     assert any(r["signals"] for r in data["rows"])
     assert all(r["new_sig"] == [] for r in data["rows"])
@@ -136,7 +142,7 @@ def test_contact_address_stays_out_of_the_log(fake_world, monkeypatch, caplog):
 def test_summary_shows_values_per_stock_for_small_runs(fake_world):
     w = fake_world
     assert run.main(["--config", w["cfg"], "--tickers", "DEMO01,DEMO02"]) == 0
-    data = json.loads((w["tmp"] / "out" / "latest.json").read_text(encoding="utf-8"))
+    data = run.read_latest(str(w["tmp"] / "out" / "latest.json"))
     md = run.summary_markdown(data["meta"], data["rows"])
     assert "**Testlauf**" in md and "| DEMO01 |" in md and "| DEMO02 |" in md
     assert md.count("\n| DEMO") == 2
