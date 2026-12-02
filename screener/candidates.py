@@ -135,6 +135,7 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
 
     first = max(0, T - 3 * window)                 # grobe Vorauswahl; die genaue Grenze zählt eigene Handelstage
     items: dict[str, dict] = {}
+    col_of: dict[str, int] = {}
     for meta in setups:
         st = by_key.get(meta["key"])
         if st is None:
@@ -153,6 +154,7 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
             if it is None:
                 continue
             items[it["ticker"]] = it
+            col_of[it["ticker"]] = int(j)
             c0, c1 = _num(D.C[t, j]), _num(D.Cff[last_of[j], j])
             d, what = deepest(st, j)
             it.setdefault("setups", []).append({"key": meta["key"], "date": str(D.dates[t]), "days_ago": days_ago, "px": c0,
@@ -172,8 +174,21 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
     for it in items.values():
         it["setups"].sort(key=lambda s: s["days_ago"])
         it["days_ago"], it["date"], it["since"] = it["setups"][0]["days_ago"], it["setups"][0]["date"], it["setups"][0]["since"]
-        # Mehrere Auslöser zugleich: jede Regel zählt, bei Regeln über mehrere Durchschnitte jeder, der unter der Schwelle liegt
-        it["n_hits"] = sum(max(1, len(s["hits"])) for s in it["setups"])
+        # Weitere Regeln, deren Bedingung heute ebenfalls erfüllt ist, obwohl ihr Auslöser länger zurückliegt als das Fenster:
+        # etwa eine neue RSI-Divergenz bei einer Aktie, die seit Wochen 30 % unter ihrem 200-Wochen-Schnitt steht.
+        j, fired = col_of[it["ticker"]], {s["key"] for s in it["setups"]}
+        it["also"] = []
+        for meta in setups:
+            st = by_key.get(meta["key"])
+            need = st.info.get("need") if st is not None else None
+            if st is None or meta["key"] in fired or (need is not None and not need[last_of[j], j]):
+                continue
+            hits = hits_of(st, j)
+            if hits:
+                it["also"].append({"key": meta["key"], "dist": hits[0][1], "what": hits[0][0], "hits": hits})
+        # Mehrere Gründe zugleich: jede ausgelöste Regel zählt (bei Regeln über mehrere Durchschnitte jeder, der unter der
+        # Schwelle liegt), dazu jede weitere Regel, deren Bedingung heute erfüllt ist
+        it["n_hits"] = sum(max(1, len(s["hits"])) for s in it["setups"]) + len(it["also"])
         if prev_keys is None:
             it["new"] = it["days_ago"] == 0
         else:

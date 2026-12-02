@@ -81,9 +81,9 @@ def join_and(parts: list[str]) -> str:
 
 
 def multi_text(it: dict) -> str:
-    """Hinweis, wenn mehrere Auslöser zugleich zutreffen. Leer bei einem einzigen."""
+    """Hinweis, wenn mehrere Gründe zugleich zutreffen. Leer bei einem einzigen."""
     n = it.get("n_hits")
-    return f"Mehrfach-Treffer: {n} Auslöser zugleich." if isinstance(n, int) and n >= 2 else ""
+    return f"Mehrfach-Treffer: {n} Gründe zugleich." if isinstance(n, int) and n >= 2 else ""
 
 
 def quality_text(cand: dict) -> str:
@@ -93,11 +93,19 @@ def quality_text(cand: dict) -> str:
         return ""
     b = cand.get("below_quality") or {}
     txt = f"Gelistet sind nur Aktien mit mindestens {q} Punkten im Qualitätsscore."
-    if b.get("n"):
-        rest = b["n"] - (b.get("no_score") or 0)
-        parts = ([f"{rest} mit weniger Punkten"] if rest else []) + ([f"{b['no_score']} ohne Score, weil Bilanzdaten fehlen"] if b.get("no_score") else [])
-        txt += f" {b['n']} weitere {'erfüllt' if b['n'] == 1 else 'erfüllen'} eine Regel und {'bleibt' if b['n'] == 1 else 'bleiben'} deshalb draußen ({join_and(parts)})."
-    return txt
+    n, none = b.get("n") or 0, b.get("no_score") or 0
+    if not n:
+        return txt
+    rest, one = n - none, n == 1
+    lead = f" {n} weitere {'erfüllt' if one else 'erfüllen'} eine Regel"
+    # Nur ein Grund: gleich im Satz nennen. Die Klammer mit der Aufteilung braucht es erst bei zwei Gründen.
+    if not none:
+        return txt + lead + f", {'hat' if one else 'haben'} aber weniger Punkte und {'bleibt' if one else 'bleiben'} deshalb draußen."
+    if not rest:
+        return txt + lead + f", {'hat' if one else 'haben'} aber keinen Score, weil Bilanzdaten fehlen, und {'bleibt' if one else 'bleiben'} deshalb draußen."
+    parts = [f"{rest} mit weniger Punkten", f"{none} ohne Score, weil Bilanzdaten fehlen"]
+    return txt + lead + f" und {'bleibt' if one else 'bleiben'} deshalb draußen ({join_and(parts)})."
+
 
 
 def facts(it: dict) -> list[str]:
@@ -186,6 +194,11 @@ def compose(cand: dict, meta: dict, cfg: dict) -> tuple[str, str, str]:
             parts.append(part)
         return "Auslöser: " + "; ".join(parts)
 
+    def also_line(it: dict) -> str:
+        """Regeln, deren Bedingung heute ebenfalls erfüllt ist, obwohl ihr Auslöser länger zurückliegt."""
+        names = [setups[a["key"]]["name"] for a in it.get("also") or [] if a["key"] in setups]
+        return "Weiter erfüllt: " + join_and(names) + "." if names else ""
+
     def type_line(it: dict) -> str:
         ss = sorted((setups[s["key"]] for s in it["setups"] if s["key"] in setups), key=lambda s: rank.get(s["verdict"], 9))
         if not ss:
@@ -234,9 +247,9 @@ def compose(cand: dict, meta: dict, cfg: dict) -> tuple[str, str, str]:
             if compact:                          # schon bekannte Kandidaten: zwei Zeilen genügen
                 names = "; ".join(setups[s["key"]]["name"] for s in it["setups"] if s["key"] in setups)
                 when = days_text(it["days_ago"]) + (f", seither {pct(it['since'], 0, True)}" if isinstance(it.get("since"), (int, float)) else "")
-                lines = [x for x in (multi_text(it), f"{names}, {when}", " · ".join(facts(it))) if x]
+                lines = [x for x in (multi_text(it), f"{names}, {when}", also_line(it), " · ".join(facts(it))) if x]
             else:
-                lines = [x for x in (multi_text(it), setup_line(it), " · ".join(facts(it)), type_line(it)) if x]
+                lines = [x for x in (multi_text(it), setup_line(it), also_line(it), " · ".join(facts(it)), type_line(it)) if x]
             T.extend([f"{it['ticker']} · {it['name']}", sub, *lines] + ([link(it["ticker"])] if url else []) + [""])
             H.append(f'<div {ROW}><p style="margin:0;font-size:18px;line-height:1.3;"><b>{a(link(it["ticker"]), it["ticker"])}</b> · {e(it["name"])}</p>'
                      f'<p style="margin:2px 0 0;font-size:14px;opacity:.8;">{e(sub)}</p>'

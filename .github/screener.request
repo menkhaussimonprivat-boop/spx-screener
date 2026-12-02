@@ -2,4 +2,4 @@ Eine Änderung an dieser Datei startet einen vollen Lauf des Screeners außer de
 Zusätzliche Zeilen der Form "refresh_max=1500" und "refresh_minutes=90" heben für diesen einen Lauf die Grenzen
 für die Yahoo-Abrufe an (Standard: 600 Aktien und 40 Minuten).
 
-Anforderung vom 2026-12-02 (fünfte): Balken nach vorn auch bei Kapitalrenditen, Nettoschulden/EBIT und Ausschüttungen.
+Anforderung vom 2026-12-02 (sechste): Mehrfach-Treffer zählen auch Regeln, deren Bedingung weiter erfüllt ist.

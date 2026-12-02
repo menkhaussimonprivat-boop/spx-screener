@@ -129,7 +129,7 @@
     cand_active: ['Weiter aktiv', 'Aktien, die schon beim letzten Lauf auf der Liste standen und deren Auslöser höchstens 10 Handelstage zurückliegt.'],
     cand_near: ['Nah am Auslöser', 'Aktien, denen höchstens 5 Prozentpunkte bis zur Schwelle einer Regel fehlen.'],
     market: ['Marktlage', 'Wie weit die Durchschnittsaktie im S&P 500 unter ihrem höchsten Schlusskurs der letzten 252 Handelstage steht. Bis 12 % ruhig, ab 20 % Panik, dazwischen angespannt.'],
-    multi: ['Mehrfach-Treffer', 'Zahl der Auslöser, die zugleich zutreffen. Jede Regel zählt einmal. Bei der Regel über mehrere Durchschnitte zählt jeder Durchschnitt, unter dessen Schwelle der Kurs heute liegt.'],
+    multi: ['Mehrfach-Treffer', 'Aktien, bei denen mehrere Gründe zugleich zutreffen. Gezählt wird jede Regel, die in den letzten 10 Handelstagen ausgelöst hat; bei der Regel über mehrere Durchschnitte jeder Durchschnitt, unter dessen Schwelle der Kurs heute liegt. Dazu kommt jede weitere Regel, deren Bedingung heute erfüllt ist, obwohl ihr Auslöser länger zurückliegt („weiter erfüllt“).'],
     cand_quality: ['Qualitätsschwelle', 'Gelistet werden nur Aktien mit mindestens so vielen Punkten im Qualitätsscore. Aktien ohne Score fallen heraus. Die Schwelle steht in config.yaml unter candidates.min_quality. Der Backtest hat die Regeln ohne sie geprüft.'],
     cand_dist: ['Abstand zum Durchschnitt', 'Kurs im Verhältnis zu dem Durchschnitt, auf den sich die Regel bezieht, minus 1. Bei mehreren Durchschnitten der tiefste Wert.'],
     since: ['Seither', 'Kursveränderung seit dem Schlusskurs am Tag des Auslösers.'],

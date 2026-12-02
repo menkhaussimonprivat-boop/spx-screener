@@ -357,7 +357,7 @@ def test_several_triggers_at_once_are_counted_and_listed_first(world_div):
     any50 = next(s for s in it["setups"] if s["key"] == "lt_any50")
     assert [h[0] for h in any50["hits"]] == ["100-Tage-Schnitt", "50-Wochen-Schnitt", "200-Wochen-Schnitt"]      # der tiefste zuerst
     assert all(h[1] <= -50 for h in any50["hits"]) and any50["hits"][0][1] == any50["dist"]
-    assert it["n_hits"] == sum(max(1, len(s["hits"])) for s in it["setups"]) >= 3
+    assert it["n_hits"] == sum(max(1, len(s["hits"])) for s in it["setups"]) >= 3 and it["also"] == []
     assert by["DEMO05"]["n_hits"] == 1 and by["DEMO05"]["setups"][0]["hits"] == []   # die Divergenz allein: ein Auslöser, kein Durchschnitt
     same_group = [i for i in cand["items"] if i["new"] == it["new"]]
     assert same_group[0]["ticker"] == "DEMO02" and cand["n_multi"] == 1             # Mehrfach-Treffer stehen in ihrer Gruppe vorn
@@ -366,15 +366,17 @@ def test_several_triggers_at_once_are_counted_and_listed_first(world_div):
     low_rows = [dict(r, quality=4) if r["ticker"] == "DEMO05" else r for r in rows]
     cand = run.clean(candidates.find(cfg, uni, px, sec_cache, yh, low_rows, DIV_REPORT, prev={"date": "2000-01-01", "items": []}))
     _subject, text, body = notify.compose(cand, {}, cfg)
-    assert "Gelistet sind nur Aktien mit mindestens 6 Punkten im Qualitätsscore. 1 weitere erfüllt eine Regel und bleibt deshalb draußen (1 mit weniger Punkten)." in text
+    assert "Gelistet sind nur Aktien mit mindestens 6 Punkten im Qualitätsscore. 1 weitere erfüllt eine Regel, hat aber weniger Punkte und bleibt deshalb draußen." in text
     block = text[text.index("DEMO02 ·"):]
     block = block[:block.index("\n\n")]
-    assert f"Mehrfach-Treffer: {it['n_hits']} Auslöser zugleich." in block
+    assert f"Mehrfach-Treffer: {it['n_hits']} Gründe zugleich." in block and "Weiter erfüllt" not in block
     assert "unter dem 100-Tage-Schnitt, " in block and " und " in block and "unter dem 200-Wochen-Schnitt" in block
     assert "<b>Mehrfach-Treffer:" in body and "DEMO05" not in text
     assert "Die Schwelle beim Qualitätsscore ist deine Vorgabe. Geprüft wurden die Regeln ohne sie." in text
     assert notify.multi_text({"n_hits": 1}) == "" and notify.quality_text({"min_quality": None}) == ""
     assert notify.quality_text({"min_quality": 6, "below_quality": {"n": 7, "no_score": 5}}).endswith("(2 mit weniger Punkten und 5 ohne Score, weil Bilanzdaten fehlen).")
+    assert notify.quality_text({"min_quality": 6, "below_quality": {"n": 95, "no_score": 0}}).endswith(" 95 weitere erfüllen eine Regel, haben aber weniger Punkte und bleiben deshalb draußen.")
+    assert notify.quality_text({"min_quality": 6, "below_quality": {"n": 3, "no_score": 3}}).endswith(" 3 weitere erfüllen eine Regel, haben aber keinen Score, weil Bilanzdaten fehlen, und bleiben deshalb draußen.")
 
 
 # ── Aktien von Börsen mit anderen Handelstagen ──
@@ -438,3 +440,33 @@ def test_stocks_without_recent_prices_are_left_out(world):
     px["DEMO02"] = px["DEMO02"].iloc[:-12]                            # seit über einer Woche kein Kurs: Handel ausgesetzt
     got = candidates.find(config.load_config(None), uni, px, sec_cache, yh, rows, REPORT, None)
     assert all(i["ticker"] != "DEMO02" for i in got["items"]) and got["n_stocks"] == 7
+
+
+def test_rules_whose_condition_still_holds_count_as_further_hits(world_div):
+    """Neue RSI-Divergenz bei einer Aktie, die seit Monaten tief unter ihrem 200-Wochen-Schnitt steht: Der Auslöser der
+    Abstandsregeln liegt weit außerhalb des Fensters, ihre Bedingung ist aber heute erfüllt."""
+    uni, px, sec_cache, yh, rows = world_div
+    low = px["DEMO05"].copy()
+    for col in ("Open", "High", "Low", "Close"):
+        low.iloc[-200:, low.columns.get_loc(col)] = low[col].iloc[-200:] * 0.3
+    cfg = config.load_config(None)
+    cfg["candidates"]["extra"] = ["lt_div_w"]
+    cand = candidates.find(cfg, uni, {**px, "DEMO05": low}, sec_cache, yh, rows, DIV_REPORT, prev={"date": "2000-01-01", "items": []})
+    it = {i["ticker"]: i for i in cand["items"]}["DEMO05"]
+    assert [s["key"] for s in it["setups"]] == ["lt_div_w"]                         # nur die Divergenz hat im Fenster ausgelöst
+    assert [a["key"] for a in it["also"]] == ["lt_any50", "lt_200w40"]               # beide Abstandsregeln gelten weiter
+    assert all(a["what"] == "200-Wochen-Schnitt" and a["dist"] <= -50 and a["hits"] for a in it["also"])
+    assert it["n_hits"] == 3 and cand["n_multi"] == 1
+
+    _subject, text, body = notify.compose(run.clean(cand), {}, cfg)
+    block = text[text.index("DEMO05 ·"):]
+    block = block[:block.index("\n\n")]
+    assert "Mehrfach-Treffer: 3 Gründe zugleich." in block
+    assert "Auslöser: RSI-Divergenz (Woche)" in block
+    assert "Weiter erfüllt: Regel lt_any50 und Regel lt_200w40." in block          # die Namen der Regeln aus dem Bericht
+    assert "<b>Mehrfach-Treffer: 3 Gründe zugleich.</b>" in body
+
+    # Ohne die Divergenz ist die Aktie kein Kandidat: Eine Bedingung, die nur weiter gilt, löst nichts aus.
+    cfg["candidates"]["extra"] = []
+    plain = candidates.find(cfg, uni, {**px, "DEMO05": low}, sec_cache, yh, rows, REPORT, None)
+    assert "DEMO05" not in {i["ticker"] for i in plain["items"]}

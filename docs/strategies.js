@@ -69,13 +69,17 @@
   function curSym(it) { var c = it.cur || (!it.ctry || it.ctry === 'US' ? 'USD' : ''); return CUR_SYM[c] || c; }
   function ccTag(it) { return it.ctry && it.ctry !== 'US' ? '<span class="cc">' + esc(it.ctry) + '</span>' : ''; }
   /* Was bei einer Aktie zugleich zutrifft: je Regel ein Eintrag, bei Regeln über mehrere Durchschnitte jeder, der unter der Schwelle liegt. */
+  /* Was bei einem Mehrfach-Treffer zugleich zutrifft: jede ausgelöste Regel, und jede weitere, deren Bedingung heute gilt. */
   function hitList(it, setups) {
     var out = [];
+    function nameOf(key) { return setups[key] ? setups[key].name : key; }
     (it.setups || []).forEach(function (s) {
-      var name = setups[s.key] ? setups[s.key].name : s.key, hits = (s.hits || []).filter(function (h) { return isNum(h[1]); });
-      if (hits.length) hits.forEach(function (h) { out.push(pct(h[1], 0) + ' unter dem ' + h[0]); });
-      else out.push(name);
+      var hits = (s.hits || []).filter(function (h) { return isNum(h[1]); });
+      /* Regel über mehrere Durchschnitte, und der Kurs liegt unter mehr als einem: jeden nennen. Sonst genügt der Name der Regel. */
+      if (hits.length >= 2) hits.forEach(function (h) { out.push(pct(h[1], 0) + ' unter dem ' + h[0]); });
+      else out.push(nameOf(s.key));
     });
+    (it.also || []).forEach(function (a) { out.push(nameOf(a.key) + ' (weiter erfüllt)'); });
     return out;
   }
   function qualityNote(c) {
@@ -84,8 +88,12 @@
     var t = 'Gelistet sind nur Aktien mit mindestens ' + c.min_quality + ' Punkten im Qualitätsscore.';
     if (rest) parts.push(rest + ' mit weniger Punkten');
     if (none) parts.push(none + ' ohne Score, weil Bilanzdaten fehlen');
-    if (n) t += ' ' + n.toLocaleString('de-AT') + (n === 1 ? ' weitere erfüllt eine Regel und bleibt' : ' weitere erfüllen eine Regel und bleiben') + ' deshalb draußen (' + list(parts) + ').';
-    return t;
+    if (!n) return t;
+    var lead = ' ' + n.toLocaleString('de-AT') + (n === 1 ? ' weitere erfüllt eine Regel' : ' weitere erfüllen eine Regel');
+    /* Nur ein Grund: gleich im Satz nennen. Die Klammer mit der Aufteilung braucht es erst bei zwei Gründen. */
+    if (!none) return t + lead + (n === 1 ? ', hat aber weniger Punkte und bleibt' : ', haben aber weniger Punkte und bleiben') + ' deshalb draußen.';
+    if (!rest) return t + lead + (n === 1 ? ', hat aber keinen Score, weil Bilanzdaten fehlen, und bleibt' : ', haben aber keinen Score, weil Bilanzdaten fehlen, und bleiben') + ' deshalb draußen.';
+    return t + lead + (n === 1 ? ' und bleibt' : ' und bleiben') + ' deshalb draußen (' + list(parts) + ').';
   }
   function candRow(it, setups) {
     var names = (it.setups || []).map(function (s) { return setups[s.key] ? setups[s.key].name : s.key; });
@@ -94,7 +102,7 @@
     var first = (it.setups || [])[0] || {};
     var when = it['new'] ? 'Auslöser am ' + deDate(it.date, true) : daysText(it.days_ago) + (isNum(it.since) ? ', seither ' + pct(it.since, 0, true) : '');
     var h = '<button class="row' + (multi ? ' multi' : '') + '" type="button" data-t="' + esc(it.ticker) + '"><span class="l1"><span class="tk">' + esc(it.ticker) + ccTag(it) + '</span><span class="co">' + esc(it.name) + '</span>' +
-      (multi ? '<span class="tag v-multi">' + it.n_hits + ' Auslöser</span>' : '') + (it['new'] ? '<span class="tag v-neu">neu</span>' : '') + '</span>';
+      (multi ? '<span class="tag v-multi">' + it.n_hits + ' Treffer</span>' : '') + (it['new'] ? '<span class="tag v-neu">neu</span>' : '') + '</span>';
     h += '<span class="why">' + esc(list(names)) + ' · ' + esc(when) + '</span>';
     if (multi) h += '<span class="hits"><b>Zugleich:</b> ' + esc(list(hitList(it, setups))) + '</span>';
     h += '<span class="l2">';
@@ -122,7 +130,7 @@
       ' Handelstage auf der Liste. Jeden Abend nach dem Lauf geht dieselbe Liste per E-Mail raus.</p>';
     var nMulti = items.filter(function (i) { return isNum(i.n_hits) && i.n_hits >= 2; }).length;
     h += '<dl class="kpis"><div><dt>' + lab('Neu', 'cand_new') + '</dt><dd>' + neu.length + '</dd></div><div><dt>' + lab('Weiter aktiv', 'cand_active') + '</dt><dd>' + act.length + '</dd></div>' +
-      '<div><dt>' + lab('Mehrfach-Treffer', 'multi') + '</dt><dd>' + nMulti + '</dd><small>mehrere Auslöser zugleich</small></div>' +
+      '<div><dt>' + lab('Mehrfach-Treffer', 'multi') + '</dt><dd>' + nMulti + '</dd><small>mehrere Gründe zugleich</small></div>' +
       '<div><dt>' + lab('Nah am Auslöser', 'cand_near') + '</dt><dd>' + near.length +
       '</dd></div><div><dt>' + lab('Marktlage', 'market') + '</dt><dd>' + esc(marketWord(c.market)) + '</dd>' + (c.market && isNum(c.market.dd_avg) ? '<small>Durchschnittsaktie ' + (c.market.basis === 'sp500' ? 'im S&amp;P 500 ' : '') + pct(c.market.dd_avg) + ' unter 1-Jahres-Hoch</small>' : '') + '</div></dl>';
     if (c.note) h += '<p class="callout">' + esc(c.note) + '</p>';

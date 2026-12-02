@@ -145,10 +145,16 @@ test('mehrere Auslöser zugleich: Zeile hervorgehoben, alle genannt', () => {
   const one = Object.assign({}, item, { ticker: 'EINS', n_hits: 1, setups: [{ key: 'lt_any50', date: '2026-11-20', days_ago: 4, dist: -51, what: '200-Wochen-Schnitt', hits: [['200-Wochen-Schnitt', -51]] }] });
   const setups = { lt_any50: setup, lt_div_w: div };
   assert.deepStrictEqual(X.hitList(many, setups), ['59' + NB + '% unter dem 100-Tage-Schnitt', '55' + NB + '% unter dem 50-Wochen-Schnitt', 'RSI-Divergenz (Woche)']);
-  assert.deepStrictEqual(X.hitList(one, setups), ['51' + NB + '% unter dem 200-Wochen-Schnitt']);
+  assert.deepStrictEqual(X.hitList(one, setups), [setup.name]);                      // ein Durchschnitt: der Name der Regel genügt
+  /* Eine Regel hat ausgelöst, die Bedingung einer zweiten gilt seit Längerem: zwei Gründe */
+  const still = Object.assign({}, item, { ticker: 'NOCH', n_hits: 2, setups: [{ key: 'lt_div_w', date: '2026-11-20', days_ago: 4, dist: null, what: '', hits: [] }],
+    also: [{ key: 'lt_any50', dist: -67.4, what: '200-Wochen-Schnitt', hits: [['200-Wochen-Schnitt', -67.4]] }] });
+  assert.deepStrictEqual(X.hitList(still, setups), ['RSI-Divergenz (Woche)', setup.name + ' (weiter erfüllt)']);
+  const rowStill = X.candidatesHtml({ date: '2026-11-27', window: 10, market: null, setups: [setup, div], items: [still], near: [] }, '2026-11-27');
+  assert.ok(rowStill.includes('class="row multi"') && rowStill.includes('<span class="tag v-multi">2 Treffer</span>') && rowStill.includes('(weiter erfüllt)</span>'));
   const html = X.candidatesHtml({ date: '2026-11-27', window: 10, market: null, setups: [setup, div], items: [many, one], near: [] }, '2026-11-27');
   const rowMany = html.slice(html.indexOf('data-t="VIEL"') - 40, html.indexOf('data-t="EINS"'));
-  assert.ok(rowMany.includes('class="row multi"') && rowMany.includes('<span class="tag v-multi">3 Auslöser</span>'));
+  assert.ok(rowMany.includes('class="row multi"') && rowMany.includes('<span class="tag v-multi">3 Treffer</span>'));
   assert.ok(rowMany.includes('<b>Zugleich:</b> 59' + NB + '% unter dem 100-Tage-Schnitt, 55' + NB + '% unter dem 50-Wochen-Schnitt und RSI-Divergenz (Woche)'));
   const rowOne = html.slice(html.indexOf('data-t="EINS"') - 40);
   assert.ok(rowOne.startsWith('<button class="row" ') || rowOne.includes('<button class="row" type="button" data-t="EINS"'));
@@ -160,7 +166,9 @@ test('Qualitätsschwelle: ein Satz dazu, wie viele Aktien an ihr scheitern', () 
   assert.strictEqual(X.qualityNote({ min_quality: null }), '');
   assert.strictEqual(X.qualityNote({ min_quality: 6, below_quality: { n: 0, no_score: 0 } }), 'Gelistet sind nur Aktien mit mindestens 6 Punkten im Qualitätsscore.');
   assert.strictEqual(X.qualityNote({ min_quality: 6, below_quality: { n: 1, no_score: 0 } }),
-    'Gelistet sind nur Aktien mit mindestens 6 Punkten im Qualitätsscore. 1 weitere erfüllt eine Regel und bleibt deshalb draußen (1 mit weniger Punkten).');
+    'Gelistet sind nur Aktien mit mindestens 6 Punkten im Qualitätsscore. 1 weitere erfüllt eine Regel, hat aber weniger Punkte und bleibt deshalb draußen.');
+  assert.ok(X.qualityNote({ min_quality: 6, below_quality: { n: 95, no_score: 0 } }).endsWith(' 95 weitere erfüllen eine Regel, haben aber weniger Punkte und bleiben deshalb draußen.'));
+  assert.ok(X.qualityNote({ min_quality: 6, below_quality: { n: 4, no_score: 4 } }).endsWith(' 4 weitere erfüllen eine Regel, haben aber keinen Score, weil Bilanzdaten fehlen, und bleiben deshalb draußen.'));
   assert.ok(X.qualityNote({ min_quality: 6, below_quality: { n: 95, no_score: 3 } }).endsWith('95 weitere erfüllen eine Regel und bleiben deshalb draußen (92 mit weniger Punkten und 3 ohne Score, weil Bilanzdaten fehlen).'));
   const html = X.candidatesHtml(Object.assign({}, cand, { min_quality: 6, below_quality: { n: 2, no_score: 1 } }), '2026-11-27');
   assert.ok(html.includes('<p class="callout">Gelistet sind nur Aktien mit mindestens 6 Punkten') && html.includes('data-info="cand_quality"'));

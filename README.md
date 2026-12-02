@@ -263,9 +263,11 @@ Das Ergebnis steht im Reiter **Kandidaten** und geht auf Wunsch per E-Mail raus.
   Schwelle scheitern, steht dabei. Außerhalb der USA liegen nur vier Jahre Bilanzdaten vor, dort sind höchstens
   6 Punkte erreichbar: Eine Aktie von dort braucht also alle sechs. Der Backtest hat die Regeln ohne die Schwelle
   geprüft.
-- **Mehrfach-Treffer**: Treffen mehrere Auslöser zugleich zu, ist die Zeile markiert und nennt sie alle. Jede Regel
-  zählt einmal; bei der Regel über mehrere Durchschnitte zählt jeder Durchschnitt, unter dessen Schwelle der Kurs
-  heute liegt. Mehrfach-Treffer stehen in ihrer Gruppe oben.
+- **Mehrfach-Treffer**: Treffen mehrere Gründe zugleich zu, ist die Zeile markiert und nennt sie alle. Gezählt wird
+  jede Regel, die im Fenster ausgelöst hat; bei der Regel über mehrere Durchschnitte jeder Durchschnitt, unter dessen
+  Schwelle der Kurs heute liegt. Dazu kommt jede weitere Regel, deren Bedingung heute erfüllt ist, obwohl ihr Auslöser
+  länger zurückliegt („weiter erfüllt“): etwa eine neue RSI-Divergenz bei einer Aktie, die seit Wochen 30 % unter
+  ihrem 200-Wochen-Schnitt steht. Mehrfach-Treffer stehen in ihrer Gruppe oben.
 
 Welche Regeln Kandidaten liefern, entscheidet der Backtest-Bericht (`docs/data/backtest.json`): alle mit dem Urteil
 „Gestützt“ oder „Hinweis“, deren Vorteil auch nach Abzug des Marktrisikos mindestens 2 Prozentpunkte je Kauf beträgt.
