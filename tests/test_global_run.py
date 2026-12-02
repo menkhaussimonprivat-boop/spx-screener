@@ -82,7 +82,7 @@ def test_yahoo_refresh_fetches_statements_respects_cap_and_time_limit(monkeypatc
                    ("D.T", "JP", 0.6, "W", float("nan")), ("AAPL", "US", 4.7, "SW", 320193))
     calls = {"info": [], "stmt": []}
 
-    def fake_info(symbol, pause=0.0, retries=0):
+    def fake_info(symbol, pause=0.0, retries=0, diag=None):
         calls["info"].append(symbol)
         return None if symbol == "B.T" else {"marketCap": 1.0, "financialCurrency": "JPY", "fetched_at": "2026-12-02"}
 
@@ -97,10 +97,93 @@ def test_yahoo_refresh_fetches_statements_respects_cap_and_time_limit(monkeypatc
     assert calls["info"] == ["AAPL", "A.T", "B.T"]                      # Obergrenze drei, S&P-Aktie zuerst
     assert calls["stmt"] == [("A.T", "JPY")]                            # Abschluss nur, wo es Kennzahlen gab und SEC-Daten fehlen
     assert stats == {"fällig": 5, "ok": 2, "fehler": 1, "abschlüsse": 1}
-    assert cache["B.T"]["empty"] is True and "A.T" in stmt
+    assert cache["B.T"] == {"empty": True, "tries": 1, "retry": 3, "fetched_at": dt.date.today().isoformat()} and "A.T" in stmt
     calls["info"].clear()
     late = run.refresh_yahoo(uni, cache, cfg, set(), stmt, set(), deadline=0.0)       # Zeitgrenze schon überschritten
     assert calls["info"] == [] and late["ok"] == 0 and late["fällig"] == 2
+
+
+def refresh_world(monkeypatch, answers, n=12, cap=50):
+    """Zwölf Aktien, Yahoo antwortet nach Drehbuch: `answers(symbol, wievielter Abruf dieser Aktie)` → Datensatz oder None."""
+    cfg = config.load_config(None)
+    cfg["fundamentals"]["max_refresh_per_run"] = cap
+    uni = uni_rows(*[(f"S{i:02d}.T", "JP", 1.0 - i * 0.01, "W", float("nan")) for i in range(n)])
+    calls, waits, seen = [], [], {}
+
+    def fake_info(symbol, pause=0.0, retries=0, diag=None):
+        calls.append(symbol)
+        seen[symbol] = seen.get(symbol, 0) + 1
+        rec = answers(symbol, seen[symbol])
+        if rec is None and diag is not None:
+            diag["ohne Kennzahlen"] = diag.get("ohne Kennzahlen", 0) + 1
+        return rec
+
+    monkeypatch.setattr(estimates, "fetch", fake_info)
+    monkeypatch.setattr(run.time, "sleep", lambda s: waits.append(s))
+    return cfg, uni, calls, waits
+
+
+OK = {"marketCap": 1.0, "currency": "JPY", "financialCurrency": "JPY", "eps_cur": "JPY", "fetched_at": dt.date.today().isoformat()}
+
+
+def test_failures_right_after_the_price_download_are_retried_not_marked_empty(monkeypatch):
+    """Wie im ersten Lauf über die ganze Liste: Die ersten Abrufe nach dem Laden der Kurse liefern nichts, danach läuft es.
+    Diese Aktien (die größten der Liste) dürfen nicht für Tage als leer gelten."""
+    first = {f"S{i:02d}.T" for i in range(5)}
+    cfg, uni, calls, waits = refresh_world(monkeypatch, lambda sym, k: None if sym in first and k == 1 else dict(OK))
+    cache = {}
+    stats = run.refresh_yahoo(uni, cache, cfg, set(), None, None, None)
+    assert calls[:5] == sorted(first) and calls[-5:] == sorted(first)        # am Ende des Laufs noch einmal
+    assert waits == [45.0]                                                   # eine Pause, sobald drei in Folge scheitern
+    assert stats == {"fällig": 12, "ok": 12, "fehler": 0, "wiederholt": 5, "gründe": {"ohne Kennzahlen": 5}}
+    assert not any(rec.get("empty") for rec in cache.values()) and len(cache) == 12
+    assert run._refresh_text({"yahoo": stats}) == "Yahoo 12, wiederholt 5"
+    assert run._refresh_text({"yahoo": {"fällig": 40, "ok": 1, "fehler": 25}}) == "Yahoo 1, ohne Ergebnis 25, noch fällig 14"
+
+
+def test_single_misses_are_marked_empty_with_growing_distance(monkeypatch):
+    cfg, uni, calls, waits = refresh_world(monkeypatch, lambda sym, k: None if sym in ("S03.T", "S07.T") else dict(OK))
+    today = dt.date.today()
+    cache = {"S07.T": {"empty": True, "tries": 2, "retry": 6, "fetched_at": (today - dt.timedelta(days=6)).isoformat()}}
+    stats = run.refresh_yahoo(uni, cache, cfg, set(), None, None, None)
+    assert waits == [] and calls.count("S03.T") == 1                        # kein zweiter Versuch im selben Lauf
+    assert stats["ok"] == 10 and stats["fehler"] == 2 and "wiederholt" not in stats
+    assert cache["S03.T"] == {"empty": True, "tries": 1, "retry": 3, "fetched_at": today.isoformat()}
+    assert cache["S07.T"]["tries"] == 3 and cache["S07.T"]["retry"] == 9     # dritter Fehlschlag: erst in neun Tagen wieder
+    assert run.empty_mark({"empty": True, "tries": 9}, today)["retry"] == 21  # nie seltener als alle drei Wochen
+
+
+def test_a_lasting_block_ends_the_refresh_and_keeps_the_stocks_first_in_line(monkeypatch):
+    cfg, uni, calls, waits = refresh_world(monkeypatch, lambda sym, k: dict(OK) if sym == "S00.T" else None, n=40)
+    cache = {}
+    stats = run.refresh_yahoo(uni, cache, cfg, set(), None, None, None)
+    assert len(calls) == 26 and waits == [45.0, 135.0]                       # nach 25 Fehlschlägen in Folge ist Schluss
+    assert stats["ok"] == 1 and stats["fehler"] == 25 and stats["fällig"] == 40
+    marks = [cache[f"S{i:02d}.T"] for i in range(1, 26)]
+    assert all(m["empty"] and m["retry"] == 1 for m in marks)                # beim nächsten Lauf wieder dran …
+    tomorrow = dt.date.today() + dt.timedelta(days=1)
+    order = run.refresh_order(uni, cache, set(), tomorrow, 7, 21)
+    assert order[:3] == ["S01.T", "S02.T", "S03.T"] and len(order) == 39     # … und zwar vorn, nach Gewicht
+    again = run.empty_mark(run.empty_mark(marks[0], tomorrow, True), tomorrow, True)
+    assert again["tries"] == 3 and again["retry"] == 9                       # bleibt es dabei, gilt es doch als leer
+
+
+def test_cooldown_respects_the_time_limit(monkeypatch):
+    cfg, uni, calls, waits = refresh_world(monkeypatch, lambda sym, k: None)
+    stats = run.refresh_yahoo(uni, {}, cfg, set(), None, None, deadline=run.time.time() + 20.0)
+    assert len(calls) == 3 and waits == []                                   # die Pause würde über die Zeitgrenze reichen
+    assert stats["fehler"] == 3
+
+
+def test_old_records_without_estimate_currency_are_fetched_again_first():
+    today = dt.date(2026, 12, 3)
+    uni = uni_rows(("AIA.HK", "HK", 0.3, "W", float("nan")), ("SAP.DE", "DE", 0.9, "W", float("nan")), ("NEW.T", "JP", 0.1, "W", float("nan")),
+                   ("UBS.SW", "CH", 0.2, "W", float("nan")), ("BARC.L", "GB", 0.2, "W", float("nan")))
+    cache = {"AIA.HK": {"currency": "HKD", "financialCurrency": "USD", "eps_0y": 0.78, "fetched_at": "2026-12-02"},
+             "SAP.DE": {"currency": "EUR", "financialCurrency": "EUR", "eps_0y": 7.0, "fetched_at": "2026-12-02"},
+             "UBS.SW": {"currency": "CHF", "financialCurrency": "USD", "eps_0y": 3.1, "eps_cur": "USD", "fetched_at": "2026-12-02"},
+             "BARC.L": {"currency": "GBp", "financialCurrency": "GBP", "eps_0y": 0.5, "fetched_at": "2026-12-02"}}
+    assert run.refresh_order(uni, cache, set(), today, 7, 21) == ["AIA.HK", "NEW.T"]
 
 
 # ── Zeilen für Aktien mit fremder Währung ──
@@ -117,10 +200,11 @@ def world(tmp_path):
         {"end": f"{y}-12-31", "revenue": 1000.0 + 50 * i, "ebit": 150.0 + 10 * i, "ebit_est": False, "net_income": 100.0 + 10 * i, "ocf": 160.0, "capex": 60.0,
          "dividends": 40.0, "buybacks": 10.0, "equity": 600.0, "assets": 2000.0, "liab_current": 400.0, "goodwill": 50.0, "cash": 100.0, "debt": 300.0,
          "shares": 10.0, "filed": None, "first_filed": None, "shares_filed": None} for i, y in enumerate((2022, 2023, 2024, 2025))]}}
-    # Kurs in Pence, Abschluss in Dollar, 1 Dollar = 0,8 Pfund. Börsenwert von Yahoo in Pfund.
+    # Kurs in Pence, Abschluss in Dollar, 1 Dollar = 0,8 Pfund. Börsenwert und Gewinn je Aktie nennt Yahoo in Pfund,
+    # die Schätzungen der Analysten in Dollar.
     yh = {us: yh_cache[us], "SHEL.L": {"currency": "GBp", "financialCurrency": "USD", "marketCap": price / 100.0 * 10.0, "currentPrice": price,
-                                       "trailingPE": price / (13.0 * 0.8 * 100.0), "trailingEps": 13.0 * 0.8, "eps_0y": 14.0 * 0.8, "eps_1y": 15.0 * 0.8,
-                                       "totalDebt": 300.0, "totalCash": 100.0, "fetched_at": "2026-12-01"},
+                                       "trailingPE": price / (13.0 * 0.8 * 100.0), "trailingEps": 13.0 * 0.8, "eps_0y": 14.0, "eps_1y": 15.0,
+                                       "eps_cur": "USD", "totalDebt": 300.0, "totalCash": 100.0, "fetched_at": "2026-12-01"},
           "7203.T": {}}
     idx = pd.bdate_range("2019-01-01", "2026-12-31")
     fx = yfund.Fx({"GBP": pd.Series(0.8, index=idx)})
@@ -178,3 +262,89 @@ def test_status_carries_coverage_per_country_and_a_sample(tmp_path):
     sample = [dict(zip(st["sample_cols"], v)) for v in st["sample"]]
     assert sample[0]["ticker"] == "SHEL.L" and sample[0]["cur"] == "GBp" and "signals" not in st
     json.dumps(run.clean(st))
+
+
+# ── Handelstage: angefangener Folgetag, Wochen ohne Freitag ──
+
+def frame(dates, close=10.0):
+    return pd.DataFrame({"Open": close, "High": close, "Low": close, "Close": close, "Volume": 1.0, "Stock Splits": 0.0, "Dividends": 0.0},
+                        index=pd.DatetimeIndex(dates))
+
+
+def test_only_finished_trading_days_count_per_exchange():
+    from screener import prices
+
+    wed, thu = pd.Timestamp("2026-12-02"), pd.Timestamp("2026-12-03")
+    # Geplanter Lauf, von GitHub verspätet gestartet: 00:14 UTC am Donnerstag. In Tokio läuft schon der Donnerstag.
+    night = "2026-12-03 00:14"
+    assert prices.last_closed("AAPL", night) == wed and prices.last_closed("7203.T", night) == wed
+    assert prices.last_closed("AAPL", "2026-12-02 22:37") == wed            # pünktlicher Lauf nach US-Schluss
+    assert prices.last_closed("AAPL", pd.Timestamp("2026-12-03 01:14", tz="Europe/Vienna")) == wed
+    # Von Hand gestarteter Lauf am Donnerstagvormittag: Asien ist fertig (ab 11:30 UTC), Europa und Amerika handeln noch.
+    noon = "2026-12-03 12:00"
+    assert prices.last_closed("7203.T", noon) == thu and prices.last_closed("0700.HK", noon) == thu
+    assert prices.last_closed("SAP.DE", noon) == wed and prices.last_closed("SHEL.L", noon) == wed
+    assert prices.last_closed("2222.SR", noon) == wed and prices.last_closed("2222.SR", "2026-12-03 16:00") == thu
+    assert prices.last_closed("SAP.DE", "2026-12-03 17:15") == thu and prices.last_closed("BRK-B", "2026-12-03 17:15") == wed
+    assert prices.last_closed("7203.T", "2026-12-03 09:05") == wed          # Tokio hat zwar geschlossen, Indien aber noch nicht: eine Grenze für Asien
+    assert prices.last_closed("ABC.XX", noon) == wed                         # unbekannte Börse: wie die späteste
+
+    days = pd.bdate_range("2026-11-02", "2026-12-03")
+    px = {"AAPL": frame(days[:-1]), "7203.T": frame(days), "SAP.DE": frame(days), "2222.SR": frame(days[:-2])}
+    assert prices.trim_unfinished(px, night) == 2                            # Tokio und Frankfurt lieferten schon eine Donnerstagskerze
+    assert px["7203.T"].index[-1] == wed and px["SAP.DE"].index[-1] == wed and px["2222.SR"].index[-1] == pd.Timestamp("2026-12-01")
+    px = {"7203.T": frame(days), "SAP.DE": frame(days)}
+    assert prices.trim_unfinished(px, noon) == 1 and px["7203.T"].index[-1] == thu and px["SAP.DE"].index[-1] == wed
+
+
+def test_a_week_counts_as_closed_from_friday_night_on():
+    from screener import prices
+
+    friday = pd.Timestamp("2026-12-04")
+    assert prices.week_asof("2026-12-04 15:00") < friday                 # Freitagnachmittag: US-Handel läuft noch
+    assert prices.week_asof("2026-12-04 22:37") == friday                # der Lauf am Freitagabend
+    assert prices.week_asof("2026-12-05 00:20") == friday                # derselbe Lauf, verspätet nach Mitternacht
+    assert prices.week_asof("2026-12-03 23:50") < friday                 # Donnerstagabend
+
+
+def test_week_without_friday_trading_counts_as_finished_once_friday_is_reached():
+    """Handelswoche Sonntag bis Donnerstag: Das Wochensignal steht am Donnerstag, sobald der Lauf den Freitag erreicht hat."""
+    import numpy as np
+    from screener import signals
+    from tests.test_candidates_mail import with_divergence
+
+    _uni, px, _sec, _yh = demo.build(n_tickers=2, seed=4)
+    df = with_divergence(next(iter(px.values())))                        # Divergenz, bestätigt in der letzten vollen Woche (endet freitags)
+    last_friday = max(d for d in df.index if d.weekday() == 4)
+    thu = df.loc[:last_friday].iloc[:-1]                                 # dieselbe Aktie an einer Börse, die freitags geschlossen hat
+    cfg = config.load_config(None)
+    late = signals.history(thu, None, cfg, with_vh=False, with_ew=False)
+    assert not late["rsi_div_w"][-5:].any()                              # ohne Stichtag: Woche gilt noch als offen
+    on_time = signals.history(thu, None, cfg, with_vh=False, with_ew=False, asof=last_friday)
+    assert on_time["rsi_div_w"][-1] and on_time["rsi_div_w"].sum() == late["rsi_div_w"].sum() + 1     # am Donnerstag, dem letzten Handelstag der Woche
+    midweek = signals.history(thu.iloc[:-1], None, cfg, with_vh=False, with_ew=False, asof=thu.index[-1])
+    assert not midweek["rsi_div_w"][-4:].any()                           # Mittwoch gerechnet, Stichtag Donnerstag: Woche läuft noch
+    full = signals.history(df.loc[:last_friday], None, cfg, with_vh=False, with_ew=False)
+    assert full["rsi_div_w"][-1]                                         # zum Vergleich: Börse mit Freitagshandel
+
+
+def test_backtest_export_stays_on_the_sp500(monkeypatch, tmp_path):
+    """Die weltweite Liste gilt für den täglichen Lauf. Der Backtest lädt weiter nur den S&P 500."""
+    from screener import export_prices, prices, universe
+
+    asked = {}
+    _uni, px, _sec, _yh = demo.build(n_tickers=2, seed=4)
+    frames = list(px.values())
+    sp = pd.DataFrame({"symbol": ["AAA", "BBB"], "name": ["A", "B"], "sector": ["Energy", "Energy"], "sub_industry": ["", ""], "cik": [1, 2],
+                       "added": ["2001-01-01", "2002-01-01"], "ticker": ["AAA", "BBB"]})
+    monkeypatch.setattr(universe, "load_sp500", lambda cfg, offline=False: sp.copy())
+    monkeypatch.setattr(universe, "load_etf", lambda path: (_ for _ in ()).throw(AssertionError("ETF-Liste darf hier nicht geladen werden")))
+
+    def fake_download(symbols, cfg):
+        asked["symbols"] = list(symbols)
+        return {s: frames[i % 2] for i, s in enumerate(symbols)}
+
+    monkeypatch.setattr(prices, "download", fake_download)
+    assert export_prices.main(["--config", "none.yaml", "--out", str(tmp_path / "export")]) == 0
+    assert asked["symbols"] == ["AAA", "BBB", "SPY"]
+    assert pd.read_csv(tmp_path / "export" / "universe.csv")["symbol"].tolist() == ["AAA", "BBB"]

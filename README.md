@@ -155,7 +155,9 @@ Wochen, Yahoo-Abschlüsse alle sechs Wochen.
 stützt sich auf vier statt zehn Jahre. Steht der Abschluss in einer anderen Währung als der Kurs (Shell meldet in
 Dollar und notiert in Pence), rechnet der Screener zum Wechselkurs um: Erträge zum Jahresdurchschnitt, Bilanzposten
 zum Stichtag. Kurse in Pence, Cent oder Agorot bleiben, wie die Börse sie nennt; Beträge stehen in der Währung.
-Lässt sich etwas nicht sicher umrechnen, bleibt das Feld leer.
+Die Schätzungen der Analysten stehen je nach Aktie in der Währung des Abschlusses oder in der des Kurses (bei AIA in
+US-Dollar, der Kurs in Hongkong-Dollar; bei AngloGold in Rand wie der Kurs). Yahoo nennt die Währung dazu, der
+Screener rechnet danach um. Lässt sich etwas nicht sicher umrechnen, bleibt das Feld leer.
 
 ### Qualitätsscore (0 bis 10)
 
@@ -221,7 +223,9 @@ Das Ergebnis steht im Reiter **Kandidaten** und geht auf Wunsch per E-Mail raus.
 
 Welche Regeln Kandidaten liefern, entscheidet der Backtest-Bericht (`docs/data/backtest.json`): alle mit dem Urteil
 „Gestützt“ oder „Hinweis“, deren Vorteil auch nach Abzug des Marktrisikos mindestens 2 Prozentpunkte je Kauf beträgt.
-Wochen-Regeln lösen am letzten Handelstag einer Woche aus, weil sie mit Wochenschlusskursen rechnen.
+Wochen-Regeln lösen am letzten Handelstag einer Woche aus, weil sie mit Wochenschlusskursen rechnen. Eine Woche gilt
+ab dem Lauf am Freitagabend als abgeschlossen, auch für Börsen, die freitags nicht handeln.
+Gesucht wird in allen Aktien der Liste. Geprüft wurden die Regeln nur am S&P 500 (siehe Grenzen).
 
 **Eigene Regeln**: In `config.yaml` unter `candidates.extra` stehen Regeln, die zusätzlich Kandidaten liefern,
 unabhängig vom Urteil des Backtests. Eingestellt ist `lt_div_w`, die bullische RSI-Divergenz auf Wochenbasis:
@@ -380,7 +384,10 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
   Qualitätskriterien greifen nur bei Firmen mit zehn Jahren Bilanzhistorie, also bei Firmen mit SEC-Meldungen.
 - **Handelskalender.** Börsen haben verschiedene Feiertage, im Nahen Osten läuft die Handelswoche von Sonntag bis
   Donnerstag. Jede Aktie wird auf ihren eigenen Handelstagen gerechnet. Der Lauf nach US-Schluss sieht für Asien
-  und Europa den Schlusskurs desselben Kalendertags.
+  und Europa den Schlusskurs desselben Kalendertags. Es zählen nur abgeschlossene Handelstage: Läuft der Handel an
+  einer Börse noch (Asien bis 11:30 UTC, Europa bis 17:15 UTC, Amerika bis 21:30 UTC), endet die Rechnung für ihre
+  Aktien am Vortag. Ein von Hand gestarteter Lauf am Vormittag zeigt deshalb für Europa und Amerika den Stand von
+  gestern.
 - **Öffentlich.** Repository und Dashboard sind für jeden sichtbar, der die Adresse kennt. Suchmaschinen werden
   gebeten, die Seite nicht aufzunehmen.
 - **Das Repository wächst** mit jedem Lauf um die geänderten Daten. Damit das bei tausenden Aktien klein bleibt,
@@ -407,6 +414,7 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | Der Teil *Dashboard veröffentlichen* scheitert | GitHub Pages steht nicht auf *GitHub Actions* (Schritt 5). Einstellen und den Lauf wiederholen. |
 | „Zu wenige Kursdaten“ im Protokoll, Lauf rot | Yahoo hat die Abrufe gebremst. Das alte Ergebnis bleibt stehen. Später über *Run workflow* neu starten. |
 | Banner „Bilanzdaten liegen erst für … vor“ | Normal in der ersten Woche: Yahoo-Daten kommen in Raten von rund 600 Aktien je Lauf. Die fehlenden Aktien folgen von selbst. Schneller geht es mit *Run workflow* und einem Wert im Feld für die Yahoo-Abrufe, etwa 1500. |
+| Zusammenfassung nennt bei Yahoo „wiederholt“ oder viele Fehler | Yahoo hat zeitweise nicht geantwortet, meist direkt nach dem Laden der Kurse. Der Lauf wartet dann und versucht die betroffenen Aktien am Ende noch einmal. Was offen bleibt, ist beim nächsten Lauf zuerst dran. `docs/data/status.json` nennt unter `refresh.yahoo.gründe`, woran es lag. |
 | Nur rund 500 Aktien im Dashboard | Die ETF-Aktienliste fehlt. Den Workflow *Aktienliste* einmal laufen lassen, danach den Screener. |
 | Eine Aktie des ETF fehlt | Sie steht in `data/universe/unmapped.csv` mit dem Grund: kein Kürzel bei Yahoo gefunden oder keine Kurse. |
 | Viele Aktien ohne Qualitätsscore, SEC-Fehler im Protokoll | Secret `SEC_USER_AGENT` prüfen (Schritt 4). |

@@ -85,6 +85,9 @@ def main(argv: list[str] | None = None) -> int:
 
     cfg = load_config(args.config)
     cfg["prices"]["period"] = "max"
+    # Der Backtest läuft auf dem S&P 500: Nur dort gibt es Aufnahmedaten in den Index und Bilanzen mit Meldedatum.
+    # Die weltweite Aktienliste des täglichen Laufs bleibt hier außen vor.
+    cfg["universe"]["sources"] = ["sp500"]
     uni = universe.load(cfg)
     symbols = list(uni["symbol"])
     if args.limit:

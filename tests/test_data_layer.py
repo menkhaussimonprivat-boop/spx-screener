@@ -82,6 +82,41 @@ def test_parse_ticker_reads_estimates():
     assert estimates.parse_ticker(_FakeTicker(with_ltg=False))["ltg"] is None
 
 
+def test_parse_ticker_reads_the_currency_of_the_estimates():
+    tk = _FakeTicker()
+    tk.earnings_estimate["currency"] = "USD"                      # so liefert yfinance die Angabe: eine Spalte, in jeder Zeile gleich
+    tk.revenue_estimate["currency"] = "USD"
+    rec = estimates.parse_ticker(tk)
+    assert rec["eps_cur"] == "USD" and rec["rev_cur"] == "USD" and rec["eps_0y"] == 4.5
+    old = estimates.parse_ticker(_FakeTicker())                   # ohne die Spalte bleibt die Angabe leer, der Schlüssel ist da
+    assert old["eps_cur"] is None and "rev_cur" in old
+
+
+def test_fetch_counts_one_reason_per_stock_without_data(monkeypatch):
+    import yfinance
+
+    class Nothing:
+        info = {"trailingPegRatio": None}
+        earnings_estimate = revenue_estimate = growth_estimates = None
+
+    class Boom:
+        earnings_estimate = revenue_estimate = growth_estimates = None
+
+        @property
+        def info(self):
+            raise ConnectionError("Adresse und Einzelheiten gehören nicht in die Zusammenfassung")
+
+    monkeypatch.setattr(estimates.time, "sleep", lambda s: None)
+    diag: dict = {}
+    monkeypatch.setattr(yfinance, "Ticker", lambda symbol: Nothing())
+    assert estimates.fetch("X", pause=0.0, retries=2, diag=diag) is None
+    monkeypatch.setattr(yfinance, "Ticker", lambda symbol: Boom())
+    assert estimates.fetch("Y", pause=0.0, retries=2, diag=diag) is None
+    assert diag == {"ohne Kennzahlen": 1, "ConnectionError": 1}   # nur die Art des Fehlers, je Aktie einmal
+    monkeypatch.setattr(yfinance, "Ticker", lambda symbol: _FakeTicker())
+    assert estimates.fetch("Z", pause=0.0, diag=diag)["eps_0y"] == 4.5 and len(diag) == 2
+
+
 def test_parse_ticker_survives_missing_tables():
     class Broken:
         info = {}

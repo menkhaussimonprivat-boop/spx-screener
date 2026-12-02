@@ -224,3 +224,34 @@ def test_elliott_rules_are_part_of_the_fixed_list():
     assert all(by[k].info.get("ew") for k in keys if k.startswith(("ew_", "fib_")))
     bare, _ = strategies.build(D, bt.build_features(D, {}, {}, cfg, with_vh=False, with_ew=False), cfg, control=False)
     assert not {s.key: s for s in bare}["ew_w3"].entry.any()                        # ohne Elliott-Rechnung: Regel vorhanden, aber stumm
+
+
+def test_abc_correction_fires_when_wave_c_is_as_long_as_wave_a():
+    # Impuls 10 → 20 → 15 → 35 → 27 → 45, dann A auf 38, B auf 43, C fällt weiter
+    h, l, c = path([30, 10, 20, 15, 35, 27, 45, 38, 43, 33, 36])
+    e = ew.events(h, l, c, CFG)
+    hits = np.flatnonzero(e["ewc_l"]).tolist()
+    assert len(hits) == 1
+    t = hits[0]
+    target = 43.05 - (45.05 - 37.95)                                               # C so lang wie A, vom Hoch der Welle B abgetragen
+    assert c[t] <= target < c[t - 1]
+    assert not e["ewd_l"].any()
+
+
+def test_correction_that_breaks_the_start_of_the_impulse_is_no_abc():
+    h, l, c = path([30, 10, 20, 15, 35, 27, 45, 38, 43, 8])                        # fällt unter den Start bei 10
+    e = ew.events(h, l, c, CFG)
+    last = np.flatnonzero(e["ewc_l"])
+    assert len(last) <= 1 and (len(last) == 0 or c[last[0]] > 10)                  # höchstens einmal, solange die Zählung galt
+
+
+def test_down_impulse_fires_when_wave_5_matches_wave_1():
+    # Abwärtsimpuls 100 → 80 → 90 → 55 → 68, Welle 5 läuft unter 55
+    h, l, c = path([70, 100, 80, 90, 55, 68, 44, 50])
+    e = ew.events(h, l, c, CFG)
+    hits = np.flatnonzero(e["ewd_l"]).tolist()
+    assert len(hits) == 1
+    t = hits[0]
+    target = 68.05 - (100.05 - 79.95)                                              # Welle 5 so lang wie Welle 1
+    assert c[t] <= target < c[t - 1]
+    assert not e["ew3_l"].any() and not e["ew4_l"].any()                           # kein Aufwärtsimpuls in dieser Reihe

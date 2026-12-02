@@ -9,6 +9,7 @@ Aufruf:
 from __future__ import annotations
 
 import argparse
+import collections
 import datetime as dt
 import json
 import logging
@@ -29,6 +30,8 @@ from .symbols import file_key
 log = logging.getLogger("screener")
 VERSION = "2.0"
 EMPTY_AGE = 3                                    # Tage, nach denen ein leerer Yahoo-Abruf erneut versucht wird
+EMPTY_MAX = 21                                   # … und die Obergrenze, wenn er wiederholt leer bleibt
+STREAK = 3                                       # so viele Fehlschläge in Folge gelten als Bremse von Yahoo, nicht als »nichts da«
 
 BASE_COLS = ["ticker", "name", "sector", "price", "date", "n_sig", "signals", "quality", "q_n", "fv", "upside",
              "fpe1", "fpe2", "fpe3", "fpe4", "fpe5", "pe_ttm"]
@@ -89,8 +92,17 @@ def _stale(rec: dict | None, max_age: int, ticker: str, today: dt.date) -> bool:
     if age is None:
         return True
     if rec.get("empty"):                         # Yahoo hatte nichts: bald wieder versuchen, aber nicht bei jedem Lauf
-        return age >= EMPTY_AGE
+        return age >= int(rec.get("retry") or EMPTY_AGE)
     return age > max_age + (sum(ticker.encode()) % 3)   # leicht versetzt, damit nicht alles am selben Tag fällig wird
+
+
+def empty_mark(prev: dict | None, today: dt.date, throttled: bool = False) -> dict[str, Any]:
+    """Vermerk »Yahoo hatte nichts«. Bleibt es dabei, wächst der Abstand bis zum nächsten Versuch von drei Tagen auf
+    drei Wochen. Fiel der Abruf in eine Serie von Fehlschlägen, hat vermutlich Yahoo gebremst: Dann folgt der nächste
+    Versuch schon beim nächsten Lauf, höchstens zweimal hintereinander."""
+    tries = int((prev or {}).get("tries") or 1) + 1 if prev and prev.get("empty") else 1
+    soft = throttled and tries <= 2
+    return {"empty": True, "tries": tries, "retry": 1 if soft else min(EMPTY_MAX, EMPTY_AGE * tries), "fetched_at": today.isoformat()}
 
 
 def _weight(r: Any) -> float:
@@ -102,13 +114,27 @@ def _weight(r: Any) -> float:
     return w if math.isfinite(w) else 0.0
 
 
+def _incomplete(rec: dict | None) -> bool:
+    """Datensatz aus der Zeit, als die Währung der Analystenschätzungen noch nicht mitgespeichert wurde, bei einer
+    Aktie, deren Abschluss in einer anderen Währung steht als ihr Kurs: Dort wird die Angabe gebraucht."""
+    if not rec or rec.get("empty") or "eps_cur" in rec or all(rec.get(k) is None for k in yfund.EST_EPS + yfund.EST_REV):
+        return False
+    q, f = yfund.major(rec.get("currency")), rec.get("financialCurrency")
+    return bool(q and isinstance(f, str) and f and q != f)
+
+
 def refresh_order(uni: pd.DataFrame, cache: dict, hot: set[str], today: dt.date, age_hot: int, age_quiet: int) -> list[str]:
-    """Reihenfolge der Abrufe: zuerst Aktien ohne Daten (große zuerst), dann veraltete mit aktiven Signalen, dann der Rest."""
+    """Reihenfolge der Abrufe: zuerst Aktien ohne Daten (große zuerst), dann veraltete mit aktiven Signalen, dann der Rest.
+
+    Wie »ohne Daten« zählen Aktien, deren letzter Abruf in eine Bremse von Yahoo fiel, und alte Datensätze, denen eine
+    inzwischen benötigte Angabe fehlt.
+    """
     never, due_hot, due_quiet = [], [], []
     for r in uni.itertuples():
         rec = cache.get(r.ticker)
         age = _age(rec, today)
-        if age is None:
+        first = age is None or _incomplete(rec) or (bool(rec.get("empty")) and rec.get("retry") == 1 and age >= 1)
+        if first:
             never.append((0 if str(getattr(r, "idx", "S")).startswith("S") else 1, -_weight(r), r.ticker))
         elif _stale(rec, age_hot if r.ticker in hot else age_quiet, r.ticker, today):
             (due_hot if r.ticker in hot else due_quiet).append((-age, r.ticker))
@@ -172,49 +198,92 @@ def refresh_sec(uni: pd.DataFrame, cache: dict, cfg: dict) -> dict[str, int]:
 
 
 def refresh_yahoo(uni: pd.DataFrame, cache: dict, cfg: dict, hot: set[str] | None = None, stmt_cache: dict | None = None,
-                  need_stmt: set[str] | None = None, deadline: float | None = None) -> dict[str, int]:
+                  need_stmt: set[str] | None = None, deadline: float | None = None) -> dict[str, Any]:
     """Kennzahlen und Schätzungen von Yahoo auffrischen, für Aktien ohne SEC-Daten auch die Jahresabschlüsse.
 
     Yahoo bremst bei vielen Abrufen. Deshalb gilt eine Obergrenze je Lauf und eine Zeitgrenze; der Rest folgt in den
     nächsten Läufen. Aktien mit aktiven Signalen werden öfter aufgefrischt als der Rest.
+
+    Ein Abruf ohne Ergebnis heißt nicht immer »Yahoo hat nichts«: Direkt nach dem Laden der Kurse antwortet Yahoo
+    eine Weile gar nicht. Mehrere Fehlschläge in Folge gelten deshalb als Bremse. Dann wird gewartet, und die
+    betroffenen Aktien kommen am Ende des Laufs noch einmal an die Reihe, statt für Tage als leer vermerkt zu werden.
     """
     fc = cfg["fundamentals"]
     today = dt.date.today()
     order = refresh_order(uni, cache, hot or set(), today, int(fc["max_age_days"]), int(fc.get("max_age_days_quiet", fc["max_age_days"])))
-    stats = {"fällig": len(order), "ok": 0, "fehler": 0}
+    stats: dict[str, Any] = {"fällig": len(order), "ok": 0, "fehler": 0}
     todo = order[: int(fc["max_refresh_per_run"])]
     if stmt_cache is not None:
         stats["abschlüsse"] = 0
     if not todo:
         return stats
     log.info("Yahoo: Kennzahlen und Schätzungen für %d Aktien auffrischen (%d sind fällig)", len(todo), len(order))
-    fails_in_row = 0
-    for i, t in enumerate(todo):
+    pause, cooldown = float(fc["yahoo_pause"]), float(fc.get("yahoo_cooldown", 45.0))
+    queue = collections.deque((t, False) for t in todo)       # (Kürzel, schon der zweite Versuch in diesem Lauf?)
+    streak: list[tuple[str, bool]] = []                        # Fehlschläge in Folge, noch nicht bewertet
+    reasons: dict[str, int] = {}
+    postponed = handled = 0
+
+    def settle() -> None:
+        """Bewertet die aufgelaufenen Fehlschläge: einzelne als »Yahoo hat nichts«, eine Serie als Bremse."""
+        nonlocal postponed
+        throttled = len(streak) >= STREAK
+        for t, second in streak:
+            if throttled and not second:
+                queue.append((t, True))
+                postponed += 1
+            else:
+                cache[t] = empty_mark(cache.get(t), today, throttled)
+                stats["fehler"] += 1
+        streak.clear()
+
+    def wait(seconds: float) -> bool:
+        if seconds <= 0:
+            return True
+        if deadline is not None and time.time() + seconds > deadline:
+            return False
+        log.info("Yahoo: %d Abrufe in Folge ohne Ergebnis, warte %d Sekunden", len(streak), int(seconds))
+        time.sleep(seconds)
+        return True
+
+    while queue:
         if deadline is not None and time.time() > deadline:
-            log.info("Yahoo: Zeitgrenze erreicht, %d Aktien bleiben für den nächsten Lauf", len(todo) - i)
+            log.info("Yahoo: Zeitgrenze erreicht, %d Aktien bleiben für den nächsten Lauf", len(queue))
             break
+        t, second = queue.popleft()
         try:
-            rec = estimates.fetch(t, pause=float(fc["yahoo_pause"]))
+            rec = estimates.fetch(t, pause=pause, diag=reasons)
             if rec:
                 cache[t] = rec
                 stats["ok"] += 1
-                fails_in_row = 0
+                settle()
             else:
-                cache[t] = {"empty": True, "fetched_at": today.isoformat()}
-                stats["fehler"] += 1
-                fails_in_row += 1
-                if fails_in_row >= 25:
-                    log.warning("Yahoo: 25 Fehler in Folge, breche das Auffrischen für diesen Lauf ab")
+                streak.append((t, second))
+                if len(streak) >= 25:
+                    log.warning("Yahoo: 25 Abrufe in Folge ohne Ergebnis, breche das Auffrischen für diesen Lauf ab")
+                    break
+                if len(streak) == STREAK and not wait(cooldown) or len(streak) == 10 and not wait(cooldown * 3):
                     break
             if rec and stmt_cache is not None and need_stmt and t in need_stmt and _stale(stmt_cache.get(t), int(fc["statement_age_days"]), t, today):
-                st = yfund.fetch(t, pause=float(fc["yahoo_pause"]) / 2.0, fallback_currency=rec.get("financialCurrency"))
+                st = yfund.fetch(t, pause=pause / 2.0, fallback_currency=rec.get("financialCurrency"))
                 stmt_cache[t] = st or {"empty": True, "fetched_at": today.isoformat()}
                 stats["abschlüsse"] += 1 if st else 0
         except Exception as exc:                 # Rate-Limit: Rest beim nächsten Lauf
-            log.warning("Yahoo-Abruf abgebrochen (%s); %d Aktien bleiben für den nächsten Lauf", exc.__class__.__name__, len(todo) - i)
+            log.warning("Yahoo-Abruf abgebrochen (%s); %d Aktien bleiben für den nächsten Lauf", exc.__class__.__name__, len(queue) + 1)
+            reasons[exc.__class__.__name__] = reasons.get(exc.__class__.__name__, 0) + 1
             break
-        if (i + 1) % 100 == 0:
-            log.info("Yahoo: %d/%d", i + 1, len(todo))
+        handled += 1
+        if handled % 100 == 0:
+            log.info("Yahoo: %d/%d", handled, len(todo) + postponed)
+    # Was am Ende noch als Serie aufgelaufen ist, war eine Bremse: Diese Aktien sind beim nächsten Lauf zuerst dran.
+    throttled = len(streak) >= STREAK
+    for t, second in streak:
+        cache[t] = empty_mark(cache.get(t), today, throttled)
+        stats["fehler"] += 1
+    if postponed:
+        stats["wiederholt"] = postponed
+    if reasons:
+        stats["gründe"] = dict(sorted(reasons.items(), key=lambda kv: -kv[1]))
     return stats
 
 
@@ -222,7 +291,7 @@ def load_fx(yh_cache: dict, stmt_cache: dict, cfg: dict) -> yfund.Fx:
     """Wechselkurse für alle Währungen, in denen Kurse oder Abschlüsse der Liste stehen."""
     curs: set[str] = set()
     for rec in yh_cache.values():
-        for key in ("currency", "financialCurrency"):
+        for key in ("currency", "financialCurrency", "eps_cur", "rev_cur"):
             v = rec.get(key)
             if isinstance(v, str) and v:
                 curs.add(yfund.quote_unit(v)[0] or "")
@@ -451,7 +520,7 @@ def status_of(meta: dict, rows: list[dict]) -> dict[str, Any]:
     out = {k: v for k, v in meta.items() if k not in ("signals", "sources")}
     out["missing"] = (meta.get("missing") or [])[:300]
     # Stichprobe zum Gegenprüfen: die größten Titel außerhalb der USA und einige US-Titel mit ihren Kennzahlen
-    keys = ("ticker", "ctry", "cur", "price", "mcap", "pe_ttm", "fpe1", "fv", "upside", "quality", "q_n", "hist_years", "src", "n_sig", "div_yield")
+    keys = ("ticker", "ctry", "cur", "price", "mcap", "pe_ttm", "fpe1", "fpe2", "fv", "upside", "quality", "q_n", "hist_years", "src", "n_sig", "div_yield")
     by_weight = sorted(rows, key=lambda r: -(r.get("w") or 0.0))
     pick = [r for r in by_weight if r.get("ctry") != "US"][:70] + [r for r in by_weight if r.get("ctry") == "US"][:10]
     out["sample_cols"] = list(keys)
@@ -467,7 +536,9 @@ def _refresh_text(stats: dict) -> str:
         st = stats.get(name)
         if st:
             rest = max(0, int(st.get("fällig", 0)) - int(st.get("ok", 0)) - int(st.get("fehler", 0)))
-            parts.append(f"{label} {st.get('ok', 0)}" + (f", noch fällig {rest}" if rest else "")
+            parts.append(f"{label} {st.get('ok', 0)}" + (f", ohne Ergebnis {st['fehler']}" if st.get("fehler") else "")
+                         + (f", wiederholt {st['wiederholt']}" if st.get("wiederholt") else "")
+                         + (f", noch fällig {rest}" if rest else "")
                          + (f", Abschlüsse {st['abschlüsse']}" if st.get("abschlüsse") else ""))
     return "; ".join(parts) or "nichts"
 
@@ -613,6 +684,9 @@ def main(argv: list[str] | None = None) -> int:
         log.info("Aktienliste: %d Aktien", len(uni))
 
         px = prices.download(list(uni["ticker"]), cfg)
+        cut = prices.trim_unfinished(px)
+        if cut:
+            log.info("Bei %d Aktien die Kerze des laufenden Handelstags abgeschnitten (dort ist die Börse noch offen)", cut)
         coverage = len(px) / max(1, len(uni))
         log.info("Kurse für %d von %d Aktien (%.0f %%)", len(px), len(uni), coverage * 100)
         if coverage < float(cfg["prices"]["min_coverage"]):
@@ -641,7 +715,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             from . import candidates, notify
 
-            cand = candidates.run(cfg, uni, px, sec_cache, yh_cache, rows)
+            cand = candidates.run(cfg, uni, px, sec_cache, yh_cache, rows, asof=None if args.demo else prices.week_asof())
             mail = notify.daily(cand, meta, cfg)
             candidates.note_mail(cfg, cand, mail)
         except Exception:                        # die Daten des Laufs sind geschrieben und bleiben gültig

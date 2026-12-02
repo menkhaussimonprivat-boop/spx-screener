@@ -60,7 +60,9 @@ def _setup_meta(s: dict) -> dict[str, Any]:
 
 
 def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, yh_cache: dict, rows: list[dict],
-         report: dict | None, prev: dict | None = None) -> dict[str, Any]:
+         report: dict | None, prev: dict | None = None, asof: Any = None) -> dict[str, Any]:
+    """`asof`: Tag, bis zu dem Wochen als abgeschlossen gelten (prices.week_asof). Ohne Angabe zählt eine Woche erst,
+    wenn ihr Freitag in den Kursen der Aktie selbst liegt."""
     cc = cfg["candidates"]
     window = int(cc["window_days"])
     setups = feeding(report, cfg)
@@ -78,7 +80,8 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
     if not frames:
         return out
     D = bt.from_arrays(export_prices.to_arrays(frames, "1900-01-01"), sector_of)
-    F = bt.build_features(D, sec_cache, yh_cache, cfg, with_vh=any(s.get("vh") for s in setups), with_ew=any(s.get("ew") for s in setups))
+    F = bt.build_features(D, sec_cache, yh_cache, cfg, with_vh=any(s.get("vh") for s in setups), with_ew=any(s.get("ew") for s in setups),
+                          asof=asof)
     L, X = strategies.build(D, F, cfg, control=False)
     by_key = {s.key: s for s in L}
     T = len(D.dates)
@@ -183,13 +186,14 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
     return out
 
 
-def run(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, yh_cache: dict, rows: list[dict]) -> dict[str, Any]:
+def run(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, yh_cache: dict, rows: list[dict],
+        asof: Any = None) -> dict[str, Any]:
     """Kandidaten bestimmen und als candidates.json neben latest.json schreiben."""
     from .run import _load_json, _save_json, clean
 
     path = os.path.join(cfg["output"]["dir"], "candidates.json")
     report = _load_json(cfg["candidates"]["backtest"], None)
-    cand = find(cfg, uni, px, sec_cache, yh_cache, rows, report, _load_json(path, None))
+    cand = find(cfg, uni, px, sec_cache, yh_cache, rows, report, _load_json(path, None), asof=asof)
     cand["generated_at"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     _save_json(path, clean(cand))
     log.info("Kandidaten: %d neu, %d aktiv, %d nah am Auslöser", cand["n_new"], cand["n_active"], len(cand["near"]))

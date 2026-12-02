@@ -31,8 +31,10 @@ def fake_world(monkeypatch, tmp_path):
         assert "@" in ua                                                     # Kennung mit Kontaktadresse
         return None if cik == 1004 else facts                                # ein Unternehmen ohne SEC-Daten
 
-    def fake_estimates(symbol, pause=0.0, retries=0):
+    def fake_estimates(symbol, pause=0.0, retries=0, diag=None):
         calls["yahoo"] += 1
+        if symbol == "DEMO06" and diag is not None:
+            diag["ohne Kennzahlen"] = diag.get("ohne Kennzahlen", 0) + 1
         return None if symbol == "DEMO06" else dict(yh_cache[symbol])
 
     monkeypatch.setattr(universe, "load", lambda cfg, offline=False: uni.copy())
@@ -52,7 +54,7 @@ def test_live_path_writes_caches_and_outputs(fake_world):
     meta, rows = data["meta"], data["rows"]
     assert meta["demo"] is False and meta["missing"] == ["DEMO03"] and meta["n_rows"] == 11
     assert meta["refresh"]["sec"] == {"fällig": 12, "ok": 11, "fehler": 1}
-    assert meta["refresh"]["yahoo"] == {"fällig": 12, "ok": 11, "fehler": 1, "abschlüsse": 0}
+    assert meta["refresh"]["yahoo"] == {"fällig": 12, "ok": 11, "fehler": 1, "abschlüsse": 0, "gründe": {"ohne Kennzahlen": 1}}
     index = json.loads((w["tmp"] / "cache" / "sec" / "_index.json").read_text(encoding="utf-8"))
     assert len(index) == 11 and all(index.values())                           # eine Datei je Aktie, Abrufdatum im Verzeichnis
     one = json.loads((w["tmp"] / "cache" / "sec" / "DEMO01.json").read_text(encoding="utf-8"))

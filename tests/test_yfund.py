@@ -173,3 +173,94 @@ def test_analyse_works_on_localised_yahoo_statements():
     assert out["roe"] == pytest.approx(130.0 / 625.0 * 100.0)
     assert out["fv_pe"] == pytest.approx(out["pe_med"] * 125.0)
     assert any("Yahoo" in n for n in out["notes"])
+
+
+# ── Währung der Analystenschätzungen: Fälle aus dem ersten Lauf über die ganze Liste ──
+
+AIA = {"currency": "HKD", "financialCurrency": "USD", "currentPrice": 73.85, "trailingPE": 73.85 / 5.93, "trailingEps": 5.93,
+       "forwardPE": 73.85 / 6.839, "forwardEps": 6.839, "eps_0y": 0.780, "eps_1y": 0.872, "eps_year_ago": 0.675,
+       "rev_0y": 21e9, "rev_1y": 23e9, "rev_year_ago": 20e9, "totalRevenue": 20e9}
+ANGLO = {"currency": "ZAc", "financialCurrency": "USD", "currentPrice": 138943.0, "trailingPE": 1389.43 / 127.52, "trailingEps": 127.52,
+         "forwardPE": 1389.43 / 163.09, "forwardEps": 163.09, "eps_0y": 133.14, "eps_1y": 163.09, "eps_year_ago": 86.9}
+UBS = {"currency": "CHF", "financialCurrency": "USD", "currentPrice": 38.56, "trailingPE": 38.56 / 2.45, "trailingEps": 2.45,
+       "forwardPE": 38.56 / 3.604, "forwardEps": 3.604, "eps_0y": 3.096, "eps_1y": 3.604, "eps_year_ago": 2.336}
+RATES = dict(HKD=7.85, ZAR=17.0, CHF=0.824, GBP=0.75, JPY=150.0, EUR=0.89)
+
+
+def test_estimates_in_the_statement_currency_are_converted_at_the_exchange_rate():
+    """AIA: Kurs in Hongkong-Dollar, Schätzungen in US-Dollar. Yahoo nennt die Währung der Schätzungen."""
+    _rec, out, notes = yfund.localise(None, dict(AIA, eps_cur="USD", rev_cur="USD"), fx(**RATES))
+    assert out["trailingEps"] == pytest.approx(5.93)                         # von Yahoo schon in Hongkong-Dollar
+    assert out["eps_0y"] == pytest.approx(0.780 * 7.85) and out["eps_1y"] == pytest.approx(0.872 * 7.85)
+    assert 73.85 / out["eps_1y"] == pytest.approx(73.85 / 6.839, rel=0.01)   # dasselbe KGV wie bei Yahoo
+    assert out["rev_1y"] == pytest.approx(23e9 * 7.85) and out["totalRevenue"] == pytest.approx(20e9 * 7.85)
+    assert not any("Schätzungen" in n for n in notes)
+
+
+def test_old_records_without_the_currency_are_read_from_the_forward_eps():
+    """Ältere Datensätze nennen die Währung der Schätzungen nicht: »Forward EPS« liegt genau um den Wechselkurs daneben."""
+    _rec, out, notes = yfund.localise(None, AIA, fx(**RATES))
+    assert out["eps_0y"] == pytest.approx(0.780 * 7.85) and out["rev_0y"] == pytest.approx(21e9 * 7.85)
+    assert yfund.estimate_currency(AIA, "HKD", "USD", fx(**RATES)) == "USD"
+    drifted = dict(AIA, forwardEps=6.0)                                      # weder gleich noch um den Wechselkurs versetzt
+    assert yfund.estimate_currency(drifted, "HKD", "USD", fx(**RATES)) == "USD"   # der Gewinn der letzten zwölf Monate entscheidet
+    assert yfund.estimate_currency(dict(drifted, trailingEps=None), "HKD", "USD", fx(**RATES)) is None
+
+
+@pytest.mark.parametrize("label", ["ZAR", "ZAc", None])
+def test_estimates_in_the_quote_currency_only_get_the_unit(label):
+    """AngloGold in Johannesburg: Abschluss in Dollar, Kurs in Cent, Schätzungen in Rand."""
+    yh = dict(ANGLO, eps_cur=label) if label else ANGLO
+    _rec, out, notes = yfund.localise(None, yh, fx(**RATES))
+    assert out["trailingEps"] == pytest.approx(12752.0) and out["eps_1y"] == pytest.approx(16309.0)
+    assert 138943.0 / out["eps_1y"] == pytest.approx(8.52, abs=0.01)
+    assert not any("Schätzungen" in n for n in notes)
+
+
+def test_close_currencies_stay_open_without_yahoos_label():
+    """UBS: »Forward EPS« gleich der Schätzung, Franken und Dollar liegen zu nah beieinander, um es an den Zahlen zu erkennen."""
+    _rec, out, notes = yfund.localise(None, UBS, fx(**RATES))
+    assert out["eps_0y"] is None and out["eps_1y"] is None and out["trailingEps"] == pytest.approx(2.45)
+    assert any("Währung der Analystenschätzungen" in n for n in notes)
+    _rec, out, notes = yfund.localise(None, dict(UBS, eps_cur="USD"), fx(**RATES))
+    assert out["eps_1y"] == pytest.approx(3.604 * 0.824)                     # Yahoos eigenes »Forward KGV« mischt hier die Währungen
+    assert not any("Schätzungen" in n for n in notes)
+
+
+@pytest.mark.parametrize("label", ["GBP", "GBp"])
+def test_pound_estimates_for_pence_quotes(label):
+    yh = {"currency": "GBp", "financialCurrency": "GBP", "currentPrice": 414.15, "trailingPE": 4.1415 / 0.5, "trailingEps": 0.5,
+          "eps_0y": 0.515, "eps_1y": 0.624, "eps_year_ago": 0.44, "eps_cur": label}
+    _rec, out, _notes = yfund.localise(None, yh, fx(**RATES))
+    assert out["trailingEps"] == pytest.approx(50.0) and out["eps_0y"] == pytest.approx(51.5)
+
+
+def test_estimates_of_the_wrong_magnitude_are_dropped():
+    """Tokio-Aktie: Die Schätzungen sollen in Dollar stehen, die Zahlen sind aber offensichtlich Yen."""
+    yh = {"currency": "JPY", "financialCurrency": "USD", "currentPrice": 3000.0, "trailingPE": 15.0, "trailingEps": 200.0,
+          "eps_0y": 210.0, "eps_1y": 225.0, "eps_year_ago": 190.0, "rev_0y": 5e11, "eps_cur": "USD", "rev_cur": "USD"}
+    _rec, out, notes = yfund.localise(None, yh, fx(**RATES))
+    assert out["trailingEps"] == pytest.approx(200.0)
+    assert out["eps_0y"] is None and out["eps_1y"] is None and out["rev_0y"] is None
+    assert any("Größenordnung" in n for n in notes)
+    _rec, out, notes = yfund.localise(None, dict(yh, eps_cur="JPY", rev_cur="JPY"), fx(**RATES))
+    assert out["eps_0y"] == pytest.approx(210.0) and out["rev_0y"] == pytest.approx(5e11) and not any("Größenordnung" in n for n in notes)
+
+
+def test_estimates_in_a_third_currency_are_converted_even_if_quote_and_statement_agree():
+    yh = {"currency": "USD", "financialCurrency": "USD", "trailingEps": 2.0, "eps_0y": 2.0, "eps_1y": 2.2, "eps_cur": "EUR", "rev_1y": 100.0}
+    sec = {"years": [{"end": "2025-12-31", "revenue": 10.0}]}
+    rec, out, notes = yfund.localise(sec, yh, fx(**RATES))
+    assert rec is sec and out["eps_0y"] == pytest.approx(2.0 / 0.89) and out["rev_1y"] == pytest.approx(100.0 / 0.89)
+    _rec, out, notes = yfund.localise(sec, dict(yh, eps_cur="XXX"), fx(**RATES))
+    assert out["eps_0y"] is None and any("Wechselkurs XXX/USD" in n for n in notes)
+
+
+def test_yahoo_figures_use_yahoos_currency_even_next_to_sec_statements():
+    """Abschluss von der SEC in Dollar, Yahoos Kennzahlen in Yuan (US-Hinterlegungsschein): jede Zahl mit ihrem Kurs."""
+    sec = {"years": [{"end": "2025-12-31", "revenue": 10.0, "net_income": 1.0}]}
+    yh = {"currency": "USD", "financialCurrency": "CNY", "totalDebt": 660.0, "trailingEps": 9.13, "trailingPE": 88.69 / 9.13, "currentPrice": 88.69,
+          "eps_0y": 71.9, "eps_1y": 84.2, "eps_year_ago": 72.4, "forwardEps": 12.61, "forwardPE": 88.69 / 12.61}
+    rec, out, notes = yfund.localise(sec, yh, fx(CNY=6.6))
+    assert rec is sec                                                        # der Abschluss steht schon in Dollar
+    assert out["totalDebt"] == pytest.approx(100.0) and out["eps_1y"] == pytest.approx(84.2 / 6.6)

@@ -41,10 +41,12 @@ STOCKS = ("equity", "assets", "liab_current", "goodwill", "cash", "debt")       
 # Kurs-Einheiten, die kleiner sind als die Währung: Londoner Kurse stehen in Pence, Bilanzen in Pfund.
 UNITS = {"GBp": ("GBP", 100.0), "GBX": ("GBP", 100.0), "ZAc": ("ZAR", 100.0), "ZAC": ("ZAR", 100.0), "ILA": ("ILS", 100.0),
          "KWF": ("KWD", 1000.0)}
-MONEY_FIN = ("totalDebt", "totalCash", "ebitda", "totalRevenue", "operatingCashflow", "freeCashflow", "netIncomeToCommon",
-             "rev_0y", "rev_1y", "rev_year_ago")                                        # in der Währung des Abschlusses
+MONEY_FIN = ("totalDebt", "totalCash", "ebitda", "totalRevenue", "operatingCashflow", "freeCashflow",
+             "netIncomeToCommon")                                                       # in Yahoos »financialCurrency«
 MONEY_QUOTE = ("marketCap", "enterpriseValue")                                          # in der Währung des Kurses
-PER_SHARE = ("trailingEps", "forwardEps", "eps_0y", "eps_1y", "eps_year_ago", "bookValue")
+QUOTE_PS = ("trailingEps", "forwardEps", "bookValue")       # je Aktie; Yahoo rechnet sie selbst in die Währung des Kurses um
+EST_EPS = ("eps_0y", "eps_1y", "eps_year_ago")              # Schätzungen je Aktie, in der Währung der Analysten
+EST_REV = ("rev_0y", "rev_1y", "rev_year_ago")              # Umsatzschätzungen, ebenso
 
 
 def _num(x: Any) -> float | None:
@@ -213,12 +215,17 @@ def quote_unit(currency: str | None) -> tuple[str | None, float]:
     return currency.upper() if len(currency) == 3 else None, 1.0
 
 
-def eps_factor(yh: dict, fx_major: float | None, unit: float, same_currency: bool) -> float | None:
-    """Faktor, der Yahoos Gewinn je Aktie in die Einheit des Kurses bringt.
+def major(currency: Any) -> str | None:
+    """Die Währung ohne Stückelung: "GBP" für "GBp"."""
+    return quote_unit(currency)[0] if isinstance(currency, str) and currency else None
 
-    Yahoo nennt Gewinne je Aktie mal in der Währung des Abschlusses, mal in der des Kurses, und Kurse teils in
-    Pence. Das eigene KGV von Yahoo verrät die Einheit: Kurs geteilt durch KGV ist der Gewinn je Aktie in der
-    Einheit des Kurses. Passt keine der denkbaren Umrechnungen dazu, gibt es keinen Faktor und damit kein KGV.
+
+def eps_factor(yh: dict, fx_major: float | None, unit: float, same_currency: bool) -> float | None:
+    """Faktor, der Yahoos Gewinn je Aktie (letzte zwölf Monate, »Forward EPS«, Buchwert) in die Einheit des Kurses bringt.
+
+    Yahoo rechnet diese Werte in die Währung des Kurses um, nennt Kurse aber teils in Pence. Das eigene KGV von
+    Yahoo verrät die Einheit: Kurs geteilt durch KGV ist der Gewinn je Aktie in der Einheit des Kurses. Passt keine
+    der denkbaren Umrechnungen dazu, gibt es keinen Faktor und damit kein KGV.
     """
     price = _num(yh.get("currentPrice")) or _num(yh.get("regularMarketPrice"))
     cands = [1.0, unit]
@@ -238,54 +245,120 @@ def eps_factor(yh: dict, fx_major: float | None, unit: float, same_currency: boo
     return None
 
 
+def estimate_currency(yh: dict, q_cur: str, fin_cur: str, fx: Fx) -> str | None:
+    """In welcher Währung stehen die Schätzungen der Analysten? None, wenn es sich nicht sicher sagen lässt.
+
+    Das ist je Aktie verschieden: bei AIA (Kurs in Hongkong-Dollar) stehen sie in US-Dollar wie der Abschluss, bei
+    AngloGold in Johannesburg in Rand wie der Kurs. Yahoo nennt die Währung dazu (`eps_cur`). Bei Datensätzen ohne
+    diese Angabe hilft der Vergleich mit Yahoos »Forward EPS«, das in der Währung des Kurses steht: Liegt es genau um
+    den Wechselkurs neben der Schätzung fürs nächste Jahr, stehen die Schätzungen in der Währung des Abschlusses.
+    Sonst entscheidet bei weit auseinanderliegenden Währungen der Gewinn der letzten zwölf Monate; bei eng
+    beieinanderliegenden (Franken und Dollar) bleibt es offen. »Forward EPS« allein taugt nicht als Maßstab: Yahoo
+    führt es nach Aktiensplits teils monatelang nicht nach.
+    """
+    named = major(yh.get("eps_cur"))
+    if named is not None:
+        return named
+    if fin_cur == q_cur:
+        return q_cur
+    rate = fx.rate(fin_cur, q_cur)
+    if rate is None or rate <= 0:
+        return None
+    gap = abs(math.log(rate))
+    fwd, e1 = _num(yh.get("forwardEps")), _num(yh.get("eps_1y"))
+    if fwd and e1 and fwd > 0 and e1 > 0 and gap > 0.06 and abs(math.log(fwd / e1 / rate)) < 0.03:
+        return fin_cur
+    ttm, eya = _num(yh.get("trailingEps")), _num(yh.get("eps_year_ago"))
+    if ttm and eya and ttm > 0 and eya > 0 and gap > math.log(4.0):
+        if 0.5 <= ttm / eya <= 2.0:
+            return q_cur
+        if 0.5 <= ttm / eya / rate <= 2.0:
+            return fin_cur
+    return None
+
+
 def localise(rec: dict | None, yh: dict | None, fx: Fx) -> tuple[dict | None, dict, list[str]]:
     """Bringt Abschluss und Yahoo-Kennzahlen in die Einheit des Kurses. Gibt (Abschluss, Kennzahlen, Hinweise) zurück.
 
     Für US-Aktien in Dollar ändert sich nichts. Was sich nicht sicher umrechnen lässt, wird leer statt geraten.
+    Vier Währungen können im Spiel sein: die des Kurses (samt Stückelung wie Pence), die des Abschlusses, die von
+    Yahoos Kennzahlen (»financialCurrency«) und die der Analystenschätzungen.
     """
     yh = dict(yh or {})
     notes: list[str] = []
     q_cur, unit = quote_unit(yh.get("currency") if isinstance(yh.get("currency"), str) else None)
-    fin_cur = (rec or {}).get("currency") or (yh.get("financialCurrency") if isinstance(yh.get("financialCurrency"), str) else None)
-    if rec is not None and rec.get("source") != "yahoo":
-        fin_cur = "USD"                               # SEC-Daten stehen in Dollar
+    yh_fin = yh.get("financialCurrency") if isinstance(yh.get("financialCurrency"), str) and yh.get("financialCurrency") else None
+    stmt_cur = None
+    if rec is not None:
+        stmt_cur = (rec.get("currency") or yh_fin) if rec.get("source") == "yahoo" else "USD"     # SEC-Daten stehen in Dollar
     if q_cur is None:
         if rec is not None and rec.get("source") == "yahoo":
             notes.append("Währung des Kurses unbekannt: Bilanzdaten vorerst nicht verwendbar")
             rec = None
         return rec, yh, notes
-    fin_cur = fin_cur or q_cur
-    if q_cur == fin_cur and unit == 1.0:
+    info_cur = yh_fin or stmt_cur or q_cur
+    stmt_cur = stmt_cur or info_cur
+    if (q_cur == stmt_cur == info_cur and unit == 1.0
+            and major(yh.get("eps_cur")) in (None, q_cur) and major(yh.get("rev_cur")) in (None, q_cur)):
         return rec, yh, notes
 
-    now = fx.rate(fin_cur, q_cur)
+    e_cur = estimate_currency(yh, q_cur, info_cur, fx)       # vor dem Umrechnen: vergleicht Yahoos Rohwerte
+
+    # ── Kennzahlen von Yahoo ──
+    now = fx.rate(info_cur, q_cur)
     for k in MONEY_QUOTE:
         v = _num(yh.get(k))
         yh[k] = v * unit if v is not None else None
     for k in MONEY_FIN:
         v = _num(yh.get(k))
         yh[k] = v * now * unit if v is not None and now is not None else None
-    k_eps = eps_factor(yh, now, unit, q_cur == fin_cur)
-    had_eps = any(_num(yh.get(k)) is not None for k in PER_SHARE)
-    for k in PER_SHARE:
+    k_ps = eps_factor(yh, now, unit, q_cur == info_cur)
+    had_ps = any(_num(yh.get(k)) is not None for k in QUOTE_PS)
+    for k in QUOTE_PS:
         v = _num(yh.get(k))
-        yh[k] = v * k_eps if v is not None and k_eps is not None else None
-    if k_eps is None and had_eps:
-        notes.append("Gewinn je Aktie von Yahoo nicht sicher in die Einheit des Kurses umrechenbar: KGV aus Schätzungen bleibt leer")
+        yh[k] = v * k_ps if v is not None and k_ps is not None else None
+    if k_ps is None and had_ps:
+        notes.append("Gewinn je Aktie von Yahoo nicht sicher in die Einheit des Kurses umrechenbar: bleibt leer")
 
-    if q_cur != fin_cur:
-        notes.append(f"Abschluss in {fin_cur}, Kurs in {q_cur}: zum Wechselkurs umgerechnet")
+    # ── Schätzungen der Analysten ──
+    had_est = any(_num(yh.get(k)) is not None for k in EST_EPS + EST_REV)
+    r_cur = major(yh.get("rev_cur")) or e_cur
+    k_eps = fx.rate(e_cur, q_cur) if e_cur is not None else None
+    k_rev = fx.rate(r_cur, q_cur) if r_cur is not None else None
+    for keys, k in ((EST_EPS, k_eps), (EST_REV, k_rev)):
+        for key in keys:
+            v = _num(yh.get(key))
+            yh[key] = v * k * unit if v is not None and k is not None else None
+    if had_est and e_cur is None:
+        notes.append("Währung der Analystenschätzungen von Yahoo unklar: KGV aus Schätzungen bleibt leer")
+    elif had_est and k_eps is None:
+        notes.append(f"Kein Wechselkurs {e_cur}/{q_cur}: KGV aus Schätzungen bleibt leer")
+    # Größenordnung gegenprüfen: Liegt der geschätzte Gewinn um mehr als das 25-Fache neben dem der letzten zwölf
+    # Monate, stimmt Währung oder Stückelung nicht (Yen statt Dollar, Pence statt Pfund).
+    ttm, eya = _num(yh.get("trailingEps")), _num(yh.get("eps_year_ago"))
+    if ttm and eya and ttm > 0 and eya > 0 and not 1 / 25 <= eya / ttm <= 25:
+        for key in EST_EPS + EST_REV:
+            yh[key] = None
+        notes.append("Analystenschätzungen von Yahoo passen nicht zur Größenordnung des Gewinns: KGV aus Schätzungen bleibt leer")
 
+    cur_note = stmt_cur if rec is not None else info_cur
+    if cur_note != q_cur:
+        notes.append(f"Abschluss in {cur_note}, Kurs in {q_cur}: zum Wechselkurs umgerechnet")
+
+    # ── Abschluss ──
     if rec is None:
         return None, yh, notes
-    if now is None:
-        notes.append(f"Kein Wechselkurs {fin_cur}/{q_cur}: Bilanzdaten nicht verwendbar")
+    if stmt_cur == q_cur and unit == 1.0:
+        return rec, yh, notes
+    base = fx.rate(stmt_cur, q_cur)
+    if base is None:
+        notes.append(f"Kein Wechselkurs {stmt_cur}/{q_cur}: Bilanzdaten nicht verwendbar")
         return None, yh, notes
     years = []
     for y in rec.get("years") or []:
         end = y.get("end")
-        f_flow = fx.rate(fin_cur, q_cur, end, avg_days=365) or now
-        f_stock = fx.rate(fin_cur, q_cur, end) or now
+        f_flow = fx.rate(stmt_cur, q_cur, end, avg_days=365) or base
+        f_stock = fx.rate(stmt_cur, q_cur, end) or base
         z = dict(y)
         for k in FLOWS:
             if z.get(k) is not None:

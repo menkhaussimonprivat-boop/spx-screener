@@ -211,7 +211,8 @@ def analyse(df: pd.DataFrame, float_shares: float | None, cfg: dict) -> dict[str
     return out
 
 
-def history(df: pd.DataFrame, float_shares: float | None, cfg: dict, with_vh: bool = True, with_ew: bool = True) -> dict[str, np.ndarray]:
+def history(df: pd.DataFrame, float_shares: float | None, cfg: dict, with_vh: bool = True, with_ew: bool = True,
+            asof: Any = None) -> dict[str, np.ndarray]:
     """Alle Signale und Zustände als Reihen über die ganze Kurshistorie, für Backtests.
 
     Jeder Wert nutzt nur Daten bis zu seinem Tag. Wochensignale stehen am letzten Handelstag der
@@ -236,10 +237,13 @@ def history(df: pd.DataFrame, float_shares: float | None, cfg: dict, with_vh: bo
         keys = ("ev_s1", "ev_s2", "ev_s3", "ev_s4", "ev_up", "sweep_lo", "ev_inv", "flip_dn", "rib_red")
         rd, rw = {k: np.zeros(n, dtype=bool) for k in keys}, {k: np.zeros(nw, dtype=bool) for k in keys}
 
-    # letzter Handelstag jeder Woche; die laufende Woche zählt erst, wenn ihr Freitag in den Daten liegt
+    # letzter Handelstag jeder Woche; die laufende Woche zählt erst, wenn ihr Freitag erreicht ist. `asof` ist der Tag des
+    # Laufs: Damit gilt eine Woche auch dann als fertig, wenn die Börse freitags nicht handelt (Feiertag, oder eine
+    # Handelswoche von Sonntag bis Donnerstag). Ohne `asof` muss der Freitag in den Kursen der Aktie selbst liegen.
     pos = np.searchsorted(df.index.values, w.index.values, side="right") - 1
     done = np.ones(nw, dtype=bool)
-    if nw and w.index[-1] > df.index[-1]:
+    reached = df.index[-1] if asof is None else max(df.index[-1], pd.Timestamp(asof))
+    if nw and w.index[-1] > reached:
         done[-1] = False
 
     def at_week_end(mask: np.ndarray) -> np.ndarray:

@@ -118,7 +118,8 @@ def load(folder: str, drop_last: bool = True) -> tuple[Data, dict]:
     return D, sec
 
 
-def build_features(D: Data, sec: dict, yahoo: dict, cfg: dict, with_vh: bool = True, with_ew: bool = True) -> dict[str, np.ndarray]:
+def build_features(D: Data, sec: dict, yahoo: dict, cfg: dict, with_vh: bool = True, with_ew: bool = True,
+                   asof: Any = None) -> dict[str, np.ndarray]:
     """Signale, Zustände und Fundamentaldaten zum jeweiligen Wissensstand als Matrizen Tag × Aktie.
 
     Ohne `with_vh` entfällt das VH-System (die langsamste Rechnung), ohne `with_ew` die Elliott-Zählung;
@@ -142,7 +143,7 @@ def build_features(D: Data, sec: dict, yahoo: dict, cfg: dict, with_vh: bool = T
         y = yahoo.get(tk) or {}
         fl = y.get("floatShares")
         try:
-            hist = signals.history(df, float(fl) if fl else None, cfg, with_vh=with_vh, with_ew=with_ew)
+            hist = signals.history(df, float(fl) if fl else None, cfg, with_vh=with_vh, with_ew=with_ew, asof=asof)
         except Exception as exc:                 # eine fehlerhafte Reihe darf den Backtest nicht stoppen
             log.warning("Signale für %s nicht berechenbar: %s", tk, exc)
             continue

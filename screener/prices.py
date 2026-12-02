@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import time
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -112,6 +113,56 @@ def download(symbols: list[str], cfg: dict) -> dict[str, pd.DataFrame]:
     if todo:
         log.warning("Ohne Kursdaten: %s", ", ".join(todo))
     return result
+
+
+# Spätester Handelsschluss je Börsenplatz in UTC (Stunden), über Sommer- und Winterzeit hinweg und mit Luft für
+# Schlussauktion und verzögert gelieferte Kurse. Schlüssel ist die Endung des Yahoo-Kürzels.
+CLOSE_UTC: dict[str, float] = {
+    **dict.fromkeys(("NZ", "AX", "T", "KS", "KQ", "TW", "TWO", "SS", "SZ", "HK", "PS", "SI", "KL", "JK", "BK", "VN", "NS", "BO", "KA"), 11.5),
+    **dict.fromkeys(("SR", "QA", "KW", "AE", "AD", "CA", "TA", "JO", "IS"), 16.0),
+    **dict.fromkeys(("L", "IL", "DE", "PA", "AS", "BR", "MI", "MC", "SW", "ST", "CO", "HE", "OL", "VI", "WA", "AT", "BD", "IC", "IR", "LS",
+                     "RO", "PR", "LU"), 17.25),
+}
+CLOSE_LATEST = 21.5                               # Amerika (New York, Toronto, São Paulo, Mexiko) und alles Unbekannte
+
+
+def _utc(now: Any = None) -> pd.Timestamp:
+    now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
+    return now.tz_convert("UTC").tz_localize(None) if now.tzinfo is not None else now
+
+
+def last_closed(symbol: str, now: Any = None) -> pd.Timestamp:
+    """Der letzte Tag, dessen Handel an der Börse dieser Aktie sicher beendet ist.
+
+    Der tägliche Lauf startet nach US-Schluss, oft mit Verspätung bis nach Mitternacht UTC. Dann hat in Neuseeland,
+    Australien, Japan und Korea schon der nächste Handelstag begonnen; ein von Hand gestarteter Lauf am Vormittag
+    trifft Europa mitten im Handel. Kerzen eines noch laufenden Tages sind unfertig und zählen nicht.
+    """
+    now = _utc(now)
+    suffix = symbol.rsplit(".", 1)[1].upper() if "." in symbol else ""
+    day = now.normalize()
+    return day if now >= day + pd.Timedelta(hours=CLOSE_UTC.get(suffix, CLOSE_LATEST)) else day - pd.Timedelta(days=1)
+
+
+def week_asof(now: Any = None) -> pd.Timestamp:
+    """Bis zu diesem Tag gelten Wochen als abgeschlossen: der Freitag zählt ab Freitag 21:30 UTC (nach US-Schluss).
+
+    Damit steht ein Wochensignal auch für Börsen fest, die freitags nicht handeln (Feiertag, oder eine Handelswoche
+    von Sonntag bis Donnerstag), aber nicht schon am Freitagvormittag.
+    """
+    return (_utc(now) - pd.Timedelta(hours=CLOSE_LATEST)).normalize()
+
+
+def trim_unfinished(px: dict[str, pd.DataFrame], now: Any = None) -> int:
+    """Schneidet Kerzen ab, deren Handelstag an der jeweiligen Börse noch läuft. Gibt zurück, bei wie vielen Aktien."""
+    now = _utc(now)
+    n = 0
+    for t, df in list(px.items()):
+        cut = last_closed(t, now)
+        if len(df) and df.index[-1] > cut:
+            px[t] = df.loc[:cut]
+            n += 1
+    return n
 
 
 def to_weekly(df: pd.DataFrame) -> pd.DataFrame:
