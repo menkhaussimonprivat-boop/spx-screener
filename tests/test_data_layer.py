@@ -162,6 +162,24 @@ def test_universe_merges_sp500_and_etf_holdings():
     assert only_etf["ticker"].tolist() == ["AAPL", "BRK-B", "SAP.DE", "7203.T"] and set(only_etf["idx"]) == {"W"}
 
 
+def test_one_peer_grouping_for_the_whole_list():
+    """Die S&P-Liste gliedert fein nach GICS, die ETF-Liste nach ICB. Für den Branchenvergleich gilt überall ICB."""
+    import pandas as pd
+
+    sp = pd.DataFrame({"symbol": ["MSFT", "ADBE", "AKAM", "ODD"], "name": ["Microsoft", "Adobe", "Akamai", "Sonderfall"], "sector": ["Information Technology"] * 4,
+                       "sub_industry": ["Systems Software", "Application Software", "Application Software", "Ohne Nachbarn"],
+                       "cik": [1, 2, 3, 4], "added": [""] * 4, "ticker": ["MSFT", "ADBE", "AKAM", "ODD"]})
+    etf = pd.DataFrame({"ticker": ["MSFT", "ADBE", "SAP.DE"], "symbol": ["MSFT", "ADBE", "SAP.DE"], "name": ["Microsoft Corp", "Adobe Inc", "SAP SE"],
+                        "sector": ["Information Technology"] * 3, "sub_industry": ["Software & Computer Services"] * 3, "country": ["US", "US", "DE"],
+                        "weight": [4.0, 0.3, 0.9], "isin": ["a", "b", "c"], "cik": [1, 2, float("nan")]})
+    by = {r.ticker: r for r in universe.merge(sp, etf).itertuples()}
+    assert by["MSFT"].peer == by["ADBE"].peer == by["SAP.DE"].peer == "Software & Computer Services"
+    assert by["MSFT"].sub_industry == "Systems Software"                    # die feine Branche bleibt daneben erhalten
+    assert by["AKAM"].peer == "Software & Computer Services"                # nur im S&P 500: Gruppe ihrer GICS-Nachbarn
+    assert by["ODD"].peer == ""                                             # ohne Nachbarn: leer, der Vergleich nimmt den Sektor
+    assert universe.merge(sp, None)["peer"].tolist() == [""] * 4            # ohne ETF-Liste gibt es keine gemeinsame Einteilung
+
+
 def test_universe_falls_back_to_sp500_while_the_etf_list_is_missing(tmp_path):
     cfg = load_config(None)
     cfg["universe"]["etf"] = str(tmp_path / "fehlt.csv")
@@ -258,6 +276,7 @@ def test_missing_stocks_are_listed_with_their_reason():
     why = run.missing_reasons(uni, px, ["BRK.B", "NEW", "HALT", "DEAD"], cfg, {"too_short": ["NEW"], "no_data": ["BRK-B", "DEAD"]})
     assert why == {"keine Kurse von Yahoo erhalten": ["BRK.B", "DEAD"], "zu kurze Kurshistorie (unter 120 Handelstagen)": ["NEW"],
                    "kein Kurs seit über 10 Tagen": ["HALT"]}
+    assert run.missing_last(uni, px, ["BRK.B", "NEW", "HALT", "DEAD"]) == {"HALT": str(px["HALT"].index[-1].date())}
 
 
 def test_short_history_still_computes():

@@ -1,11 +1,13 @@
 /* Kandidaten und Backtest: zwei Seiten des Dashboards.
    Oben reine Textbausteine (in tests/strategies.test.js geprüft), unten das Zeichnen der Kurven im Browser. */
 (function (root, factory) {
-  var api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  var node = typeof module === 'object' && module.exports;
+  var api = factory(node ? require('./info.js') : root.ScreenerInfo);
+  if (node) module.exports = api;
   else root.ScreenerStrategies = api;
-})(typeof self !== 'undefined' ? self : this, function () {
+})(typeof self !== 'undefined' ? self : this, function (I) {
   'use strict';
+  function lab(html, key) { return I ? I.label(html, key) : html; }       /* Bezeichnung mit Info-Knopf */
 
   var KIND = { swing: 'Swing', lang: 'Langfristig', kontrolle: 'Kontrolle' };
   var KIND_HEAD = { swing: 'Swing: Wochen bis drei Monate', lang: 'Langfristig: sechs Monate und länger', kontrolle: 'Kontrolle des Rechenkerns' };
@@ -66,14 +68,36 @@
   var CUR_SYM = { USD: '$', EUR: '€', GBP: '£', GBp: 'p', GBX: 'p', JPY: '¥' };
   function curSym(it) { var c = it.cur || (!it.ctry || it.ctry === 'US' ? 'USD' : ''); return CUR_SYM[c] || c; }
   function ccTag(it) { return it.ctry && it.ctry !== 'US' ? '<span class="cc">' + esc(it.ctry) + '</span>' : ''; }
+  /* Was bei einer Aktie zugleich zutrifft: je Regel ein Eintrag, bei Regeln über mehrere Durchschnitte jeder, der unter der Schwelle liegt. */
+  function hitList(it, setups) {
+    var out = [];
+    (it.setups || []).forEach(function (s) {
+      var name = setups[s.key] ? setups[s.key].name : s.key, hits = (s.hits || []).filter(function (h) { return isNum(h[1]); });
+      if (hits.length) hits.forEach(function (h) { out.push(pct(h[1], 0) + ' unter dem ' + h[0]); });
+      else out.push(name);
+    });
+    return out;
+  }
+  function qualityNote(c) {
+    if (!c || !c.min_quality) return '';
+    var b = c.below_quality || {}, n = b.n || 0, none = b.no_score || 0, rest = n - none, parts = [];
+    var t = 'Gelistet sind nur Aktien mit mindestens ' + c.min_quality + ' Punkten im Qualitätsscore.';
+    if (rest) parts.push(rest + ' mit weniger Punkten');
+    if (none) parts.push(none + ' ohne Score, weil Bilanzdaten fehlen');
+    if (n) t += ' ' + n.toLocaleString('de-AT') + (n === 1 ? ' weitere erfüllt eine Regel und bleibt' : ' weitere erfüllen eine Regel und bleiben') + ' deshalb draußen (' + list(parts) + ').';
+    return t;
+  }
   function candRow(it, setups) {
     var names = (it.setups || []).map(function (s) { return setups[s.key] ? setups[s.key].name : s.key; });
+    var multi = isNum(it.n_hits) && it.n_hits >= 2;
     var best = (it.setups || []).map(function (s) { return setups[s.key]; }).filter(Boolean).sort(function (a, b) { return (a.verdict === 'gestuetzt' ? 0 : 1) - (b.verdict === 'gestuetzt' ? 0 : 1); })[0];
     var first = (it.setups || [])[0] || {};
     var when = it['new'] ? 'Auslöser am ' + deDate(it.date, true) : daysText(it.days_ago) + (isNum(it.since) ? ', seither ' + pct(it.since, 0, true) : '');
-    var h = '<button class="row" type="button" data-t="' + esc(it.ticker) + '"><span class="l1"><span class="tk">' + esc(it.ticker) + ccTag(it) + '</span><span class="co">' + esc(it.name) + '</span>' +
-      (it['new'] ? '<span class="tag v-neu">neu</span>' : '') + '</span>';
-    h += '<span class="why">' + esc(list(names)) + ' · ' + esc(when) + '</span><span class="l2">';
+    var h = '<button class="row' + (multi ? ' multi' : '') + '" type="button" data-t="' + esc(it.ticker) + '"><span class="l1"><span class="tk">' + esc(it.ticker) + ccTag(it) + '</span><span class="co">' + esc(it.name) + '</span>' +
+      (multi ? '<span class="tag v-multi">' + it.n_hits + ' Auslöser</span>' : '') + (it['new'] ? '<span class="tag v-neu">neu</span>' : '') + '</span>';
+    h += '<span class="why">' + esc(list(names)) + ' · ' + esc(when) + '</span>';
+    if (multi) h += '<span class="hits"><b>Zugleich:</b> ' + esc(list(hitList(it, setups))) + '</span>';
+    h += '<span class="l2">';
     function kvp(k, v) { if (v) h += '<span><span>' + k + '</span>' + v + '</span>'; }
     kvp('Kurs', isNum(it.price) ? de(it.price, 2) + '\u00a0' + curSym(it) : '');
     kvp(esc(first.what || '200-Wochen-Schnitt'), isNum(first.dist) ? pct(first.dist, 0, true) : isNum(it.dist200) ? pct(it.dist200, 0, true) : '');
@@ -96,9 +120,14 @@
     var own = (c.setups || []).some(function (s) { return s.chosen; });
     h += '<p class="lead">Aktien, die eine Regel erfüllen, die im Backtest standgehalten hat' + (own ? ' oder die du selbst gewählt hast' : '') + '. Nach dem Auslöser bleibt eine Aktie ' + esc(c.window) +
       ' Handelstage auf der Liste. Jeden Abend nach dem Lauf geht dieselbe Liste per E-Mail raus.</p>';
-    h += '<dl class="kpis"><div><dt>Neu</dt><dd>' + neu.length + '</dd></div><div><dt>Weiter aktiv</dt><dd>' + act.length + '</dd></div><div><dt>Nah am Auslöser</dt><dd>' + near.length +
-      '</dd></div><div><dt>Marktlage</dt><dd>' + esc(marketWord(c.market)) + '</dd>' + (c.market && isNum(c.market.dd_avg) ? '<small>Durchschnittsaktie ' + (c.market.basis === 'sp500' ? 'im S&amp;P 500 ' : '') + pct(c.market.dd_avg) + ' unter 1-Jahres-Hoch</small>' : '') + '</div></dl>';
+    var nMulti = items.filter(function (i) { return isNum(i.n_hits) && i.n_hits >= 2; }).length;
+    h += '<dl class="kpis"><div><dt>' + lab('Neu', 'cand_new') + '</dt><dd>' + neu.length + '</dd></div><div><dt>' + lab('Weiter aktiv', 'cand_active') + '</dt><dd>' + act.length + '</dd></div>' +
+      '<div><dt>' + lab('Mehrfach-Treffer', 'multi') + '</dt><dd>' + nMulti + '</dd><small>mehrere Auslöser zugleich</small></div>' +
+      '<div><dt>' + lab('Nah am Auslöser', 'cand_near') + '</dt><dd>' + near.length +
+      '</dd></div><div><dt>' + lab('Marktlage', 'market') + '</dt><dd>' + esc(marketWord(c.market)) + '</dd>' + (c.market && isNum(c.market.dd_avg) ? '<small>Durchschnittsaktie ' + (c.market.basis === 'sp500' ? 'im S&amp;P 500 ' : '') + pct(c.market.dd_avg) + ' unter 1-Jahres-Hoch</small>' : '') + '</div></dl>';
     if (c.note) h += '<p class="callout">' + esc(c.note) + '</p>';
+    var qn = qualityNote(c);
+    if (qn) h += '<p class="callout">' + lab(esc(qn), 'cand_quality') + '</p>';
     var bt = c.backtest || {};
     if (isNum(c.n_stocks) && isNum(bt.n_tickers) && c.n_stocks > bt.n_tickers * 1.5) {
       h += '<p class="callout">Gesucht wird in ' + c.n_stocks.toLocaleString('de-AT') + ' Aktien weltweit, geprüft wurden die Regeln an ' + bt.n_tickers.toLocaleString('de-AT') + ' Aktien des S&amp;P 500. ' +
@@ -145,12 +174,12 @@
       (chosen && !s.verdict.feeds ? ' Sie liefert trotzdem Kandidaten: als eigene Regel, unabhängig vom Urteil.' : '') +
       (s.note ? ' ' + esc(s.note) : '') + '</p>';
     h += '<dl class="kpis">' +
-      '<div><dt>Vorteil je Kauf</dt><dd>' + signed(t.excess, 1) + ' Punkte</dd><small>t-Wert ' + de(t.t, 1) + ', besser als der Durchschnitt in ' + pct(t.beat) + ' der Fälle</small></div>' +
-      (isNum(t.alpha) ? '<div><dt>Nach Abzug des Marktrisikos</dt><dd>' + signed(t.alpha, 1) + ' Punkte</dd><small>t-Wert ' + de(t.alpha_t, 1) + ', schwingt ' + de(t.beta, 1) + '-mal so stark wie der Markt</small></div>' : '') +
-      '<div><dt>Käufe</dt><dd>' + de(s.n_trades, 0) + '</dd><small>' + pct(t.win) + ' mit Gewinn, im Schnitt ' + de(t.days, 0) + ' Tage gehalten</small></div>' +
-      '<div><dt>Rendite je Kauf</dt><dd>' + pct(t.avg, 1, true) + '</dd><small>schlechtestes Zehntel ' + pct(t.p10, 0, true) + ', schlechtester Kauf ' + pct(t.worst, 0, true) + '</small></div>' +
-      '<div><dt>Depot pro Jahr</dt><dd>' + pct(st.cagr, 1, true) + '</dd><small>Durchschnittsaktie ' + pct(ew.cagr, 1, true) + ', investiert ' + pct(s.exposure) + ' der Zeit</small></div>' +
-      '<div><dt>Größter Rückgang</dt><dd>' + pct(st.maxdd, 0, true) + '</dd><small>Durchschnittsaktie ' + pct(ew.maxdd, 0, true) + '</small></div></dl>';
+      '<div><dt>' + lab('Vorteil je Kauf', 'bt_excess') + '</dt><dd>' + signed(t.excess, 1) + ' Punkte</dd><small>t-Wert ' + de(t.t, 1) + ', besser als der Durchschnitt in ' + pct(t.beat) + ' der Fälle</small></div>' +
+      (isNum(t.alpha) ? '<div><dt>' + lab('Nach Abzug des Marktrisikos', 'bt_alpha') + '</dt><dd>' + signed(t.alpha, 1) + ' Punkte</dd><small>t-Wert ' + de(t.alpha_t, 1) + ', schwingt ' + de(t.beta, 1) + '-mal so stark wie der Markt</small></div>' : '') +
+      '<div><dt>' + lab('Käufe', 'bt_trades') + '</dt><dd>' + de(s.n_trades, 0) + '</dd><small>' + pct(t.win) + ' mit Gewinn, im Schnitt ' + de(t.days, 0) + ' Tage gehalten</small></div>' +
+      '<div><dt>' + lab('Rendite je Kauf', 'bt_avg') + '</dt><dd>' + pct(t.avg, 1, true) + '</dd><small>schlechtestes Zehntel ' + pct(t.p10, 0, true) + ', schlechtester Kauf ' + pct(t.worst, 0, true) + '</small></div>' +
+      '<div><dt>' + lab('Depot pro Jahr', 'bt_cagr') + '</dt><dd>' + pct(st.cagr, 1, true) + '</dd><small>Durchschnittsaktie ' + pct(ew.cagr, 1, true) + ', investiert ' + pct(s.exposure) + ' der Zeit</small></div>' +
+      '<div><dt>' + lab('Größter Rückgang', 'bt_maxdd') + '</dt><dd>' + pct(st.maxdd, 0, true) + '</dd><small>Durchschnittsaktie ' + pct(ew.maxdd, 0, true) + '</small></div></dl>';
     if (isNum(t.excess) && t.excess > 0 && isNum(st.cagr) && isNum(ew.cagr) && st.cagr < ew.cagr && s.exposure < 70) {
       h += '<p class="dim">Als eigenes Depot bleibt die Regel hinter der Durchschnittsaktie: Sie war nur ' + pct(s.exposure) + ' der Zeit investiert, der Rest lag unverzinst. Sie taugt als Quelle für einzelne Käufe, nicht als ganze Anlagestrategie.</p>';
     }
@@ -289,7 +318,7 @@
 
   return {
     de: de, signed: signed, pct: pct, deDate: deDate, daysText: daysText, marketWord: marketWord, list: list, ruleSentence: ruleSentence,
-    survivorSentence: survivorSentence, candidatesHtml: candidatesHtml, backtestHtml: backtestHtml, verdictGroups: verdictGroups,
+    survivorSentence: survivorSentence, hitList: hitList, qualityNote: qualityNote, candidatesHtml: candidatesHtml, backtestHtml: backtestHtml, verdictGroups: verdictGroups,
     curveConfig: curveConfig, mountBacktest: mountBacktest
   };
 });

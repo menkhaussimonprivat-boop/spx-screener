@@ -88,10 +88,10 @@ main { min-width: 0; padding: 0 20px 48px 4px; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
 thead th { position: sticky; top: 0; z-index: 2; background: var(--surface); border-bottom: 2px solid var(--ink); padding: 0; text-align: right; font-weight: 600; white-space: nowrap; }
 thead th.plain { padding: 9px 10px 7px; font: 600 13px/1.2 var(--ui); }
-thead th button { width: 100%; background: none; border: 0; padding: 9px 10px 7px; text-align: inherit; font: 600 13px/1.2 var(--ui); }
-thead th[aria-sort] button { color: var(--accent); }
-thead th[aria-sort=ascending] button::after { content: " ▲"; font-size: 9px; }
-thead th[aria-sort=descending] button::after { content: " ▼"; font-size: 9px; }
+thead th button[data-sort] { width: 100%; background: none; border: 0; padding: 9px 10px 7px; text-align: inherit; font: 600 13px/1.2 var(--ui); }
+thead th[aria-sort] button[data-sort] { color: var(--accent); }
+thead th[aria-sort=ascending] button[data-sort]::after { content: " ▲"; font-size: 9px; }
+thead th[aria-sort=descending] button[data-sort]::after { content: " ▼"; font-size: 9px; }
 th.left, td.left { text-align: left; }
 tbody td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 tbody tr { cursor: pointer; }
@@ -274,6 +274,75 @@ dialog::backdrop { background: rgba(10, 16, 30, .55); }
 .mval { text-align: right; }
 .mval b { font: 700 18px/1 var(--din); }
 .mval small { display: block; color: var(--muted); font-size: 12px; }
+.mbar u { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 1px; background: var(--s2); box-shadow: 0 0 0 2px var(--surface); }
+/* Info-Knopf und Erklärung */
+.info { display: inline-grid; place-items: center; width: 17px; height: 17px; margin: 0 0 0 5px; padding: 0; vertical-align: 1px; border: 1px solid var(--ctx2); border-radius: 50%;
+  background: none; color: var(--muted); font: italic 700 11px/1 Georgia, "Times New Roman", serif; position: relative; }
+.info::after { content: ""; position: absolute; inset: -9px; }                 /* Tippfläche größer als das Zeichen */
+.info:hover, .info[aria-expanded=true] { border-color: var(--accent); color: var(--accent); }
+.infopop { position: fixed; z-index: 60; background: var(--surface); color: var(--ink); border: 1px solid var(--ctx2); border-radius: 6px; padding: 10px 12px;
+  font: 400 13.5px/1.45 var(--ui); box-shadow: 0 6px 22px rgba(10, 16, 30, .24); text-align: left; white-space: normal; }
+.infopop b { display: block; margin-bottom: 3px; font: 700 14px/1.3 var(--ui); }
+thead th .thw { display: flex; align-items: center; justify-content: flex-end; }
+thead th.left .thw { justify-content: flex-start; }
+thead th .thw > button[data-sort] { flex: 0 1 auto; width: auto; padding-right: 5px; }
+thead th.plain .thw { gap: 5px; }
+thead th .info { flex: none; margin: 0 9px 0 0; }
+thead th.plain .info { margin: 0; }
+.infobar { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 14px 8px; font-size: 12.5px; color: var(--muted); }
+.infobar span { white-space: nowrap; }
+/* Überblick: Spinnennetz neben der Rangliste */
+.ovgrid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 8px 36px; align-items: start; margin-top: 6px; }
+.radar .grid { stroke: var(--line); stroke-width: 1; shape-rendering: geometricPrecision; }
+.radar .grid.mid { stroke: var(--ctx2); }
+.radar .spoke.on { stroke: var(--ink); }
+.radar .rlab { font: 12px var(--ui); fill: var(--muted); }
+.radar .rlab.on { fill: var(--ink); font-weight: 600; }
+.radar .dot.on { r: 5.5px; }
+.radar .tip { white-space: nowrap; }
+.rmini { display: block; margin: 6px auto 4px; }
+.rmini .grid { stroke: var(--line); stroke-width: 1; }
+.takes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 36px; max-width: 900px; }
+.takes h5 { margin: 0 0 2px; font: 600 12.5px/1.3 var(--ui); color: var(--muted); }
+.take { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.take li { position: relative; padding: 5px 0 5px 26px; border-bottom: 1px solid var(--line); }
+.take li::before { position: absolute; left: 0; top: 6px; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; color: var(--surface); font: 700 12px/1 var(--ui); }
+.take.plus li::before { content: "+"; background: var(--pos); }
+.take.minus li::before { content: "!"; background: var(--neg); }
+.take li.none { padding-left: 0; color: var(--muted); }
+.take li.none::before { content: none; }
+/* Vergleichszeilen: Marken auf einer Spur */
+.tracks { max-width: 900px; margin: 4px 0 14px; }
+.trow { display: grid; grid-template-columns: minmax(150px, 1.15fr) minmax(110px, 1.5fr) minmax(190px, 1.7fr); gap: 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.tname { font-size: 14.5px; font-weight: 600; }
+.trk { position: relative; height: 18px; }
+.trk::before { content: ""; position: absolute; left: 0; right: 0; top: 8px; height: 2px; border-radius: 1px; background: var(--line); }
+.trk .z { position: absolute; top: 3px; bottom: 3px; width: 1px; background: var(--ctx2); }
+.trk .lk { position: absolute; top: 8px; height: 2px; background: var(--s1); opacity: .45; }
+.mk { position: absolute; top: 50%; box-sizing: border-box; transform: translate(-50%, -50%); }
+.mk.now { width: 12px; height: 12px; border-radius: 50%; background: var(--s1); box-shadow: 0 0 0 2px var(--surface); }
+.mk.past { width: 11px; height: 11px; border-radius: 50%; background: var(--surface); border: 2px solid var(--s1); }
+.mk.peer { width: 4px; height: 16px; border-radius: 2px; background: var(--s2); box-shadow: 0 0 0 2px var(--surface); }
+.mk.all { width: 2px; height: 12px; background: var(--ctx); }
+.tlegend .mk { position: static; transform: none; flex: none; }
+.tval { font-size: 13.5px; text-align: right; }
+.tval b { font: 700 17px/1.2 var(--din); margin-right: 8px; }
+.tval .dim { font-size: 12.5px; }
+/* Vergleichsgruppe */
+.pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; margin-top: 10px; }
+.pcard { display: block; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px 8px; min-width: 0; }
+button.pcard:hover { border-color: var(--muted); }
+.pcard.self { border-color: var(--s1); border-width: 2px; padding: 9px 11px 7px; }
+.pcard .co { max-width: none; white-space: nowrap; }
+.pk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; font-size: 12.5px; }
+.pk > span { display: flex; justify-content: space-between; gap: 6px; min-width: 0; }
+.pk > span > span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk b { font-weight: 600; white-space: nowrap; }
+.key.ring { width: 10px; height: 10px; border-radius: 50%; background: none; border: 2px solid; }
+.key.dotk { width: 10px; height: 10px; border-radius: 50%; }
+.kv .k .info, .crit .info, .siglist .info { vertical-align: 0; }
+.d-body h3 .info, .d-body h4 .info, .page h3 .info { vertical-align: 2px; }
+nw-x { white-space: nowrap; }
 .only-wide { display: none; }
 @media (min-width: 900px) { .only-wide { display: inline; } }
 @media (max-width: 899px) {
@@ -282,7 +351,14 @@ dialog::backdrop { background: rgba(10, 16, 30, .55); }
   .d-head h2 { font-size: 22px; }
   .d-body { padding: 0 14px 40px; }
 }
+@media (max-width: 899px) {
+  .ovgrid { grid-template-columns: minmax(0, 1fr); }
+  .trow { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 2px 12px; }
+  .trow .tval { grid-column: 1 / -1; text-align: left; }
+}
 @media (max-width: 560px) {
+  .takes { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .pcards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .cgrid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
   .mrow { grid-template-columns: minmax(0, 1fr) 104px; gap: 4px 10px; }
   .mbar { grid-column: 1 / -1; order: 3; }
@@ -307,6 +383,10 @@ body.is-page main { padding-left: 20px; }
 .tag.v-gestuetzt { color: var(--pos); } .tag.v-hinweis { color: var(--teal); } .tag.v-marktrisiko { color: var(--amber); } .tag.v-schadet { color: var(--neg); }
 .tag.v-kein_vorteil, .tag.v-zu_wenig { color: var(--muted); }
 .tag.v-neu { color: var(--surface); background: var(--accent); border-color: var(--accent); }
+.tag.v-multi { color: var(--surface); background: var(--teal); border-color: var(--teal); }
+.rows.cand .row.multi { box-shadow: inset 4px 0 0 var(--teal); }
+.rows.cand .hits { display: block; margin-top: 4px; font-size: 13.5px; }
+.rows.cand .hits b { font-weight: 600; }
 .rows.cand .row { cursor: pointer; }
 .rows.cand .row:hover { background: var(--tint); }
 .rows.cand .why, .rows.cand .kind { display: block; margin-top: 4px; font-size: 13.5px; }
@@ -431,57 +511,60 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
 <dialog id="detail" aria-labelledby="dTitle"></dialog>
 
 <script src="logic.js"></script>
+<script src="info.js"></script>
 <script src="charts.js"></script>
 <script src="stock.js"></script>
 <script src="strategies.js"></script>
 <script>
 (function () {
   'use strict';
-  var L = window.ScreenerLogic;
+  var L = window.ScreenerLogic, I = window.ScreenerInfo;
   var META = null, ROWS = [], STATE = L.decodeState(location.hash);
+  function info(key) { return I ? I.btn(key) : ''; }
   var FAM = { 'VH-System': 'fam-vh', 'RSI': 'fam-rsi', 'Durchschnitte': 'fam-sma', 'Volumen': 'fam-vol' };
   var STATE_SIGNALS = { rsi_w_os: 1, u_sma200w: 1, u_sma50w: 1, u_sma100d: 1 };
   var narrow = window.matchMedia('(max-width: 899px)');
   var PAGE_SIZE = 150, SHOWN = PAGE_SIZE;
 
-  /* Spalten: Bezeichnung, kurze Form für die Liste am Handy, Erklärung, Darstellung */
+  /* Spalten: Bezeichnung, kurze Form für die Liste am Handy, Darstellung. Die Erklärung je Spalte steht in info.js. */
   var COL = {
     price: { label: 'Kurs', short: 'Kurs', kind: 'price' },
-    chg_1d: { label: 'Tag', short: 'Tag', kind: 'pct', tone: 1, signed: 1, tip: 'Veränderung zum Vortag' },
+    chg_1d: { label: 'Tag', short: 'Tag', kind: 'pct', tone: 1, signed: 1 },
     chg_1m: { label: '1 Monat', short: '1 M', kind: 'pct', tone: 1, signed: 1 },
     chg_1y: { label: '1 Jahr', short: '1 J', kind: 'pct', tone: 1, signed: 1 },
-    strip: { label: 'Signale', kind: 'strip', nosort: 1, left: 1, tip: 'Ein Feld je Signal. Hohe Felder: Woche, niedrige: Tag.' },
-    n_sig: { label: 'Anzahl', short: 'Signale', kind: 'int', tip: 'Zahl der aktiven Signale' },
-    new_n: { label: 'Neu', short: 'neu', kind: 'int', tip: 'Neue Signale seit dem letzten Lauf' },
+    strip: { label: 'Signale', kind: 'strip', nosort: 1, left: 1 },
+    n_sig: { label: 'Anzahl', short: 'Signale', kind: 'int' },
+    new_n: { label: 'Neu', short: 'neu', kind: 'int' },
     rsi_d: { label: 'RSI Tag', short: 'RSI T', kind: 'num', digits: 0 },
     rsi_w: { label: 'RSI Woche', short: 'RSI W', kind: 'num', digits: 0 },
-    sma100d_dist: { label: 'zu SMA 100 T', short: 'SMA 100T', kind: 'pct', signed: 1, digits: 0, tip: 'Abstand des Kurses zum 100-Tage-Durchschnitt' },
-    sma50w_dist: { label: 'zu SMA 50 W', short: 'SMA 50W', kind: 'pct', signed: 1, digits: 0, tip: 'Abstand des Kurses zum 50-Wochen-Durchschnitt' },
-    sma200w_dist: { label: 'zu SMA 200 W', short: 'SMA 200W', kind: 'pct', signed: 1, digits: 0, tip: 'Abstand des Kurses zum 200-Wochen-Durchschnitt' },
+    sma100d_dist: { label: 'zu SMA 100 T', short: 'SMA 100T', kind: 'pct', signed: 1, digits: 0 },
+    sma50w_dist: { label: 'zu SMA 50 W', short: 'SMA 50W', kind: 'pct', signed: 1, digits: 0 },
+    sma200w_dist: { label: 'zu SMA 200 W', short: 'SMA 200W', kind: 'pct', signed: 1, digits: 0 },
     hi52_dist: { label: 'zum 52-W-Hoch', short: '52W-Hoch', kind: 'pct', signed: 1, digits: 0 },
-    quality: { label: 'Qualität', short: 'Q', kind: 'quality', tip: 'Punkte von 10 im Qualitätsscore' },
-    qbar: { label: 'Kriterien 1–10', kind: 'qbar', nosort: 1, left: 1, tip: 'Dunkel: erfüllt. Hell: nicht erfüllt. Gestrichelt: nicht berechenbar.' },
+    quality: { label: 'Qualität', short: 'Q', kind: 'quality' },
+    qbar: { label: 'Kriterien 1–10', kind: 'qbar', nosort: 1, left: 1 },
     fv_sel: { label: 'Fair Value', short: 'FV', kind: 'fv', sort: 'upside' },
-    upside: { label: 'zum Fair Value', short: 'FV', kind: 'pct', tone: 10, signed: 1, digits: 0, tip: 'Positiv: Kurs liegt unter dem Fair Value' },
+    upside: { label: 'zum Fair Value', short: 'FV', kind: 'pct', tone: 10, signed: 1, digits: 0 },
     pe_ttm: { label: 'KGV aktuell', short: 'KGV', kind: 'num' },
-    fpe1: { label: 'KGV +1', short: 'KGV+1', kind: 'num', tip: 'Kurs geteilt durch den erwarteten Gewinn im laufenden Geschäftsjahr' },
+    fpe1: { label: 'KGV +1', short: 'KGV+1', kind: 'num' },
     fpe2: { label: 'KGV +2', short: 'KGV+2', kind: 'num' },
-    fpe3: { label: 'KGV +3', short: 'KGV+3', kind: 'num', est: 1, tip: 'Hochgerechnet' },
-    fpe4: { label: 'KGV +4', short: 'KGV+4', kind: 'num', est: 1, tip: 'Hochgerechnet' },
-    fpe5: { label: 'KGV +5', short: 'KGV+5', kind: 'num', est: 1, tip: 'Hochgerechnet' },
+    fpe3: { label: 'KGV +3', short: 'KGV+3', kind: 'num', est: 1 },
+    fpe4: { label: 'KGV +4', short: 'KGV+4', kind: 'num', est: 1 },
+    fpe5: { label: 'KGV +5', short: 'KGV+5', kind: 'num', est: 1 },
     ev_ebit: { label: 'EV/EBIT', short: 'EV/EBIT', kind: 'num' },
-    rev_cagr: { label: 'Umsatz 10 J', short: 'Umsatz', kind: 'pct', signed: 1, tip: 'Umsatzwachstum pro Jahr über zehn Jahre' },
-    ebit_cagr: { label: 'EBIT 10 J', short: 'EBIT', kind: 'pct', signed: 1, tip: 'EBIT-Wachstum pro Jahr über zehn Jahre' },
-    nd_ebit: { label: 'Schulden/EBIT', short: 'Schulden/EBIT', kind: 'num', tip: 'Nettoschulden geteilt durch EBIT' },
+    rev_cagr: { label: 'Umsatz 10 J', short: 'Umsatz', kind: 'pct', signed: 1 },
+    ebit_cagr: { label: 'EBIT 10 J', short: 'EBIT', kind: 'pct', signed: 1 },
+    nd_ebit: { label: 'Schulden/EBIT', short: 'Schulden/EBIT', kind: 'num' },
     roe: { label: 'EK-Rendite', short: 'EKR', kind: 'pct', digits: 0 },
     roce: { label: 'ROCE', short: 'ROCE', kind: 'pct', digits: 0 },
-    exp_ret: { label: 'Renditeerwartung', short: 'Rendite', kind: 'pct', tip: 'Cashflow-Rendite plus erwartetes Wachstum' },
+    roic: { label: 'ROIC', short: 'ROIC', kind: 'pct', digits: 0 },
+    exp_ret: { label: 'Renditeerwartung', short: 'Rendite', kind: 'pct' },
     candle_w: { label: 'Kerze W', short: 'W', kind: 'candle', left: 1 },
     candle_d: { label: 'Kerze T', short: 'T', kind: 'candle', left: 1 },
     candle_m: { label: 'Kerze M', short: 'M', kind: 'candle', left: 1 },
     band_w: { label: 'Band W', short: 'Band', kind: 'candle', left: 1 },
     hole_w: { label: 'Hole W', kind: 'hole', left: 1 },
-    ladder_w: { label: 'Leiter W', short: 'Leiter W', kind: 'ladder', tf: 'w', tip: 'Fortschritt der Kauf-Leiter auf Wochenbasis' },
+    ladder_w: { label: 'Leiter W', short: 'Leiter W', kind: 'ladder', tf: 'w' },
     ladder_d: { label: 'Leiter T', short: 'Leiter T', kind: 'ladder', tf: 'd' },
     whales_w: { label: 'Whales W', short: 'Whales', kind: 'pct', digits: 0 },
     poc_dist_w: { label: 'zum POC W', short: 'zum POC', kind: 'pct', signed: 1, digits: 0 }
@@ -489,23 +572,10 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
   var VIEWS = {
     signale: { label: 'Signale', sort: ['n_sig', 'desc'], cols: ['price', 'chg_1d', 'strip', 'n_sig', 'new_n', 'rsi_w', 'sma200w_dist', 'ladder_w', 'quality', 'upside'], mobile: ['quality', 'upside', 'fpe1'] },
     bewertung: { label: 'Bewertung', sort: ['upside', 'desc'], cols: ['price', 'fv_sel', 'upside', 'pe_ttm', 'fpe1', 'fpe2', 'fpe3', 'fpe4', 'fpe5', 'ev_ebit', 'quality'], mobile: ['upside', 'fpe1', 'fpe3', 'quality'] },
-    qualitaet: { label: 'Qualität', sort: ['quality', 'desc'], cols: ['quality', 'qbar', 'rev_cagr', 'ebit_cagr', 'nd_ebit', 'roe', 'roce', 'exp_ret', 'upside'], mobile: ['quality', 'roce', 'exp_ret', 'upside'] },
+    qualitaet: { label: 'Qualität', sort: ['quality', 'desc'], cols: ['quality', 'qbar', 'rev_cagr', 'ebit_cagr', 'nd_ebit', 'roe', 'roce', 'roic', 'exp_ret', 'upside'], mobile: ['quality', 'roce', 'exp_ret', 'upside'] },
     vh: { label: 'VH-System', sort: ['ladder_w', 'desc'], cols: ['price', 'candle_w', 'candle_d', 'candle_m', 'band_w', 'hole_w', 'ladder_w', 'ladder_d', 'whales_w', 'poc_dist_w'], mobile: ['candle_w', 'candle_d', 'candle_m', 'ladder_w', 'whales_w'] },
     technik: { label: 'Technik', sort: ['rsi_w', 'asc'], cols: ['price', 'chg_1d', 'chg_1m', 'chg_1y', 'rsi_d', 'rsi_w', 'sma100d_dist', 'sma50w_dist', 'sma200w_dist', 'hi52_dist'], mobile: ['rsi_w', 'sma200w_dist', 'hi52_dist'] }
   };
-  var CRITERIA = [
-    ['Umsatzwachstum über 5 % pro Jahr (10 Jahre)', 'rev_cagr', 'pct'],
-    ['Umsatzwachstum laut Schätzungen über 5 % pro Jahr', 'rev_fc', 'pct'],
-    ['EBIT-Wachstum über 5 % pro Jahr (10 Jahre)', 'ebit_cagr', 'pct'],
-    ['Gewinnwachstum laut Schätzungen über 5 % pro Jahr', 'eps_fc', 'pct'],
-    ['Nettoschulden unter dem Vierfachen des EBIT', 'nd_ebit', 'x'],
-    ['Kein Jahr mit operativem Verlust', 'ebit_pos', 'txt'],
-    ['EBIT nie um mehr als die Hälfte eingebrochen', 'ebit_maxdd', 'pct'],
-    ['Eigenkapitalrendite über 15 %', 'roe', 'pct'],
-    ['Kapitalrendite (ROCE) über 15 %', 'roce', 'pct'],
-    ['Renditeerwartung über 10 % pro Jahr', 'exp_ret', 'pct']
-  ];
-
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function deDate(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '.' + m[2] + '.' + m[1] : (iso || '–'); }
@@ -535,7 +605,7 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
     var html = '';
     for (var i = 1; i <= 10; i++) {
       var v = row['q' + i];
-      html += '<i class="' + (v === 1 ? 'y' : v === 0 ? 'n' : 'na') + '" title="' + esc(CRITERIA[i - 1][0]) + '"></i>';
+      html += '<i class="' + (v === 1 ? 'y' : v === 0 ? 'n' : 'na') + '" title="' + esc(window.ScreenerStock.CRITERIA[i - 1][0]) + '"></i>';
     }
     return '<span class="qbar" role="img" aria-label="' + esc(row.quality === null || row.quality === undefined ? 'nicht berechenbar' : row.quality + ' von 10 Kriterien erfüllt') + '">' + html + '</span>';
   }
@@ -643,8 +713,8 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
     var h = '<div class="tablewrap"><table><thead><tr><th class="name left" scope="col"' + sortAttr('ticker', s) + '><button type="button" data-sort="ticker">Aktie</button></th>';
     view.cols.forEach(function (k) {
       var c = COL[k], sk = c.sort || k;
-      if (c.nosort) { h += '<th scope="col" class="plain ' + (c.left ? 'left' : '') + '"' + (c.tip ? ' title="' + esc(c.tip) + '"' : '') + '>' + esc(c.label) + '</th>'; return; }
-      h += '<th scope="col" class="' + (c.left ? 'left' : '') + '"' + sortAttr(sk, s) + (c.tip ? ' title="' + esc(c.tip) + '"' : '') + '><button type="button" data-sort="' + sk + '">' + esc(c.label) + '</button></th>';
+      if (c.nosort) { h += '<th scope="col" class="plain ' + (c.left ? 'left' : '') + '"><span class="thw"><span>' + esc(c.label) + '</span>' + info(k) + '</span></th>'; return; }
+      h += '<th scope="col" class="' + (c.left ? 'left' : '') + '"' + sortAttr(sk, s) + '><span class="thw"><button type="button" data-sort="' + sk + '">' + esc(c.label) + '</button>' + info(k) + '</span></th>';
     });
     h += '</tr></thead><tbody>';
     rows.forEach(function (r) {
@@ -656,7 +726,9 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
   }
   function sortAttr(key, s) { return s[0] === key ? ' aria-sort="' + (s[1] === 'asc' ? 'ascending' : 'descending') + '"' : ''; }
   function listHtml(rows, view) {
-    var h = '<div class="rows">';
+    var h = '<p class="infobar"><span>Erklärungen:</span>' + ['price', 'chg_1d', 'strip'].concat(view.mobile).map(function (k) {
+      return '<span>' + esc(COL[k].short || COL[k].label) + info(k) + '</span>';
+    }).join('') + '</p><div class="rows">';
     rows.forEach(function (r) {
       h += '<button type="button" class="row" data-t="' + esc(r.ticker) + '"><span class="l1"><span class="tk">' + esc(r.ticker) + ccTag(r) + '</span><span class="co">' + esc(r.name) + '</span>' + strip(r) + '</span><span class="l2"><span>' + cell(r, 'price') + '</span><span>' + cell(r, 'chg_1d') + '</span>';
       view.mobile.forEach(function (k) { h += '<span><span>' + esc(COL[k].short || COL[k].label) + '</span>' + cell(r, k, true) + '</span>'; });
@@ -681,7 +753,11 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
   function kv(rows, cls, head) {
     var h = '<div class="kv ' + (cls || '') + '">';
     if (head) head.forEach(function (x) { h += '<div class="h">' + esc(x) + '</div>'; });
-    rows.forEach(function (r) { h += '<div class="k">' + esc(r[0]) + '</div>'; for (var i = 1; i < r.length; i++) h += '<div>' + r[i] + '</div>'; });
+    rows.forEach(function (r) {
+      var lab = Array.isArray(r[0]) ? (I ? I.label(esc(r[0][0]), r[0][1]) : esc(r[0][0])) : esc(r[0]);
+      h += '<div class="k">' + lab + '</div>';
+      for (var i = 1; i < r.length; i++) h += '<div>' + r[i] + '</div>';
+    });
     return h + '</div>';
   }
   function n1(x, d) { return '<span class="num">' + L.fmt(x, d === undefined ? 1 : d) + '</span>'; }
@@ -731,51 +807,25 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
     } else f.signals = '<p class="note">Kein Signal aktiv.</p>';
 
     f.vh = kv([
-      ['Kerze', cand(r.candle_w), cand(r.candle_d)],
-      ['Band', cand(r.band_w) + (r.band_fall_w && r.band_w === 'blau' ? ', fallend' : ''), cand(r.band_d) + (r.band_fall_d && r.band_d === 'blau' ? ', fallend' : '')],
-      ['Volatility Hole', holeTxt(r, 'w'), holeTxt(r, 'd')],
-      ['Kauf-Leiter', ladTxt(r, 'w'), ladTxt(r, 'd')],
-      ['Whales / Retail', pc(r.whales_w, 0) + ' / ' + pc(r.retail_w, 0), pc(r.whales_d, 0) + ' / ' + pc(r.retail_d, 0)],
-      ['POC', pr(r.poc_w) + ' <span class="dim">(' + L.fmtPct(r.poc_dist_w, 0, true) + ')</span>', pr(r.poc_d) + ' <span class="dim">(' + L.fmtPct(r.poc_dist_d, 0, true) + ')</span>'],
-      ['Schwerster Balken darüber', pr(r.overhead_w), pr(r.overhead_d)],
-      ['Liquidität darüber', pr(r.liq_up_w), pr(r.liq_up_d)],
-      ['Liquidität darunter', pr(r.liq_dn_w), pr(r.liq_dn_d)]
+      [['Kerze', 'candle'], cand(r.candle_w), cand(r.candle_d)],
+      [['Band', 'band'], cand(r.band_w) + (r.band_fall_w && r.band_w === 'blau' ? ', fallend' : ''), cand(r.band_d) + (r.band_fall_d && r.band_d === 'blau' ? ', fallend' : '')],
+      [['Volatility Hole', 'hole'], holeTxt(r, 'w'), holeTxt(r, 'd')],
+      [['Kauf-Leiter', 'ladder'], ladTxt(r, 'w'), ladTxt(r, 'd')],
+      [['Whales / Retail', 'whales'], pc(r.whales_w, 0) + ' / ' + pc(r.retail_w, 0), pc(r.whales_d, 0) + ' / ' + pc(r.retail_d, 0)],
+      [['POC', 'poc'], pr(r.poc_w) + ' <span class="dim">(' + L.fmtPct(r.poc_dist_w, 0, true) + ')</span>', pr(r.poc_d) + ' <span class="dim">(' + L.fmtPct(r.poc_dist_d, 0, true) + ')</span>'],
+      [['Schwerster Balken darüber', 'overhead'], pr(r.overhead_w), pr(r.overhead_d)],
+      [['Liquidität darüber', 'liq'], pr(r.liq_up_w), pr(r.liq_up_d)],
+      [['Liquidität darunter', 'liq'], pr(r.liq_dn_w), pr(r.liq_dn_d)]
     ], '', ['', 'Woche', 'Tag']) + '<p class="note">Monat: Kerze ' + cand(r.candle_m) + ', Band ' + cand(r.band_m) + '</p>';
 
     f.technik = kv([
-      ['RSI Woche / Tag', n1(r.rsi_w, 0) + ' / ' + n1(r.rsi_d, 0)],
-      ['Abstand zum SMA 200 Wochen', pc(r.sma200w_dist, 1, true)],
-      ['Abstand zum SMA 50 Wochen', pc(r.sma50w_dist, 1, true)],
-      ['Abstand zum SMA 100 Tage', pc(r.sma100d_dist, 1, true)],
-      ['Abstand zum 52-Wochen-Hoch / -Tief', pc(r.hi52_dist, 0, true) + ' / ' + pc(r.lo52_dist, 0, true)],
-      ['1 Monat / 1 Jahr', pc(r.chg_1m, 1, true, 0.0001) + ' / ' + pc(r.chg_1y, 1, true, 0.0001)]
+      [['RSI Woche / Tag', 'rsi_w'], n1(r.rsi_w, 0) + ' / ' + n1(r.rsi_d, 0)],
+      [['Abstand zum SMA 200 Wochen', 'sma200w_dist'], pc(r.sma200w_dist, 1, true)],
+      [['Abstand zum SMA 50 Wochen', 'sma50w_dist'], pc(r.sma50w_dist, 1, true)],
+      [['Abstand zum SMA 100 Tage', 'sma100d_dist'], pc(r.sma100d_dist, 1, true)],
+      [['Abstand zum 52-Wochen-Hoch / -Tief', 'hi52_dist'], pc(r.hi52_dist, 0, true) + ' / ' + pc(r.lo52_dist, 0, true)],
+      [['1 Monat / 1 Jahr', 'chg_1y'], pc(r.chg_1m, 1, true, 0.0001) + ' / ' + pc(r.chg_1y, 1, true, 0.0001)]
     ], 'two');
-
-    if (r.fv_n) {
-      var fr = [];
-      L.FV_METHODS.forEach(function (m) {
-        if (m[0] !== 'fv' && typeof r[m[0]] !== 'number') return;
-        fr.push([m[1], m[0] === 'fv' ? '<b>' + pr(r.fv) + '</b>' : pr(r[m[0]]), pc(L.upsideFor(r, m[0]), 0, true, 10)]);
-      });
-      f.fv = kv(fr, '', ['Methode', 'Wert je Aktie', 'Kurs dazu']);
-      f.fv += '<p class="note">Positiver Abstand heißt: Der Kurs liegt unter dem errechneten Wert. Die Multiplikator-Methoden nehmen an, dass die Aktie wieder so bewertet wird wie im Median der letzten Jahre.</p>';
-    } else f.fv = '<p class="note">Für diese Aktie lässt sich kein Fair Value berechnen. Es fehlen Bilanzdaten oder die Kennzahlen sind negativ.</p>';
-
-    if (r.fpe1 !== null && r.fpe1 !== undefined || r.fpe2 !== null && r.fpe2 !== undefined) {
-      f.fpe = '<div class="fpe">';
-      for (var k = 1; k <= 5; k++) f.fpe += '<div class="' + (k > 2 ? 'est' : '') + '"><small>Jahr +' + k + '</small><b class="num">' + L.fmt(r['fpe' + k]) + '</b><small>Gewinn je Aktie ' + L.fmt(r['eps' + k], 2) + '</small></div>';
-      f.fpe += '</div><p class="note">Jahr +1 und +2: Konsens der Analysten laut Yahoo. Jahr +3 bis +5: hochgerechnet' + (r.eps_g !== null && r.eps_g !== undefined ? ' mit ' + L.fmtPct(r.eps_g) + ' Wachstum pro Jahr (' + esc(r.eps_g_src) + ')' : ', sobald eine Wachstumsschätzung vorliegt') + '.</p>';
-    } else f.fpe = '<p class="note">Yahoo liefert für diese Aktie keine Gewinnschätzungen.</p>';
-
-    f.qualityTitle = 'Qualität: ' + (r.quality === null || r.quality === undefined ? 'nicht berechenbar' : r.quality + ' von 10 Punkten');
-    f.quality = '<ul class="crit">';
-    CRITERIA.forEach(function (c, i) {
-      var q = r['q' + (i + 1)], v = r[c[1]];
-      var val = c[2] === 'pct' ? L.fmtPct(v) : c[2] === 'x' ? (typeof v === 'number' ? L.fmt(v) + '-fach' : '–') : (v || '–');
-      f.quality += '<li class="' + (q === 1 ? 'y' : q === 0 ? 'n' : 'na') + '"><span class="m">' + (q === 1 ? '✓' : q === 0 ? '✗' : '–') + '</span><span>' + esc(c[0]) + '</span><span class="num">' + esc(val) + '</span></li>';
-    });
-    f.quality += '</ul>';
-    if (r.q_n !== undefined && r.q_n < 10) f.quality += '<p class="note">' + (10 - r.q_n) + ' Kriterien ließen sich mangels Daten nicht berechnen. Sie zählen als nicht erfüllt.</p>';
 
     f.notes = '';
     if ((r.notes || []).length) {
@@ -786,7 +836,7 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
     f.notes += '<p class="note">Kurse vom ' + esc(deDate(r.date)) + (r.fy_end ? ', letzter Jahresabschluss zum ' + esc(deDate(r.fy_end)) : '') + (r.est_date ? ', Schätzungen abgerufen am ' + esc(deDate(r.est_date)) : '') + '. Bilanzdaten: ' + (r.src === 'yahoo' ? 'Yahoo Finance (höchstens vier Jahre)' : r.src === 'sec' || !r.src && L.ctryOf(r) === 'US' ? 'SEC EDGAR' : 'noch keine') + '. Kurse, Dividenden, Schätzungen und Kursziele: Yahoo Finance.</p>';
     if (!META.demo) f.notes += '<div class="links"><a href="https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(L.tvSymbol(r.ticker)) + '" target="_blank" rel="noopener">Chart in TradingView öffnen</a><a href="https://finance.yahoo.com/quote/' + encodeURIComponent(L.yahooSymbol(r.ticker)) + '" target="_blank" rel="noopener">Yahoo Finance öffnen</a></div>';
 
-    var ctx = { L: L, META: META, esc: esc, deDate: deDate };
+    var ctx = { L: L, META: META, esc: esc, deDate: deDate, rows: ROWS };
     d.className = 'nodata';
     d.innerHTML = h + '<div class="d-body">' + S.page(r, f, ctx) + '</div>';
     if (!d.open) d.showModal();
@@ -932,6 +982,7 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
     var open = /(?:^|[#&])aktie=([^&]+)/.exec(location.hash);
     if (open) openDetail(decodeURIComponent(open[1]).toUpperCase());
   }
+  if (I) I.init(document, window);
   if (window.__DATA__) start(window.__DATA__);
   else fetch('data/latest.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(start).catch(function () {
     $('stand').textContent = 'Keine Daten gefunden';

@@ -315,6 +315,68 @@ def test_candidate_failure_does_not_break_the_run(tmp_path, monkeypatch):
     assert os.path.exists(out / "latest.json") and "Fehler bei den Kandidaten" in summary.read_text(encoding="utf-8")
 
 
+# ── Qualitätsschwelle und mehrere Auslöser zugleich ──
+
+def test_only_stocks_with_enough_quality_points_are_listed(world):
+    uni, px, sec_cache, yh, rows = world
+    cfg = config.load_config(None)
+    assert cfg["candidates"]["min_quality"] == 6
+    full = candidates.find(cfg, uni, px, sec_cache, yh, rows, REPORT, None)
+    assert "DEMO02" in {i["ticker"] for i in full["items"]} and full["min_quality"] == 6 and full["below_quality"] == {"n": 0, "no_score": 0}
+    near = {n["ticker"] for n in full["near"]}
+    assert near                                                                    # sonst prüft der Rest nichts
+
+    def with_quality(q):
+        return [dict(r, quality=q) if r["ticker"] == "DEMO02" or r["ticker"] in near else r for r in rows]
+
+    low = candidates.find(cfg, uni, px, sec_cache, yh, with_quality(5), REPORT, None)
+    assert "DEMO02" not in {i["ticker"] for i in low["items"]} and low["below_quality"] == {"n": 1, "no_score": 0}
+    assert not near & {n["ticker"] for n in low["near"]}                           # auch »nah am Auslöser« zeigt nur Aktien über der Schwelle
+    assert low["n_active"] == len(low["items"])
+    none = candidates.find(cfg, uni, px, sec_cache, yh, with_quality(None), REPORT, None)
+    assert "DEMO02" not in {i["ticker"] for i in none["items"]} and none["below_quality"] == {"n": 1, "no_score": 1}
+    cfg["candidates"]["min_quality"] = 0                                           # Schwelle abgeschaltet: alles wie zuvor
+    off = candidates.find(cfg, uni, px, sec_cache, yh, with_quality(None), REPORT, None)
+    assert "DEMO02" in {i["ticker"] for i in off["items"]} and off["min_quality"] is None and off["below_quality"]["n"] == 0
+
+
+def test_several_triggers_at_once_are_counted_and_listed_first(world_div):
+    """Ein Absturz unter alle drei Durchschnitte und unter die 40-%-Schwelle: vier Auslöser. Die Aktie steht vor denen mit einem."""
+    uni, px, sec_cache, yh, rows = world_div
+    px = dict(px)
+    deep = px["DEMO02"].copy()
+    fall = np.array([0.80, 0.62, 0.50, 0.42, 0.36, 0.33])
+    for col in ("Open", "High", "Low", "Close"):                                   # derselbe Absturz wie in der Vorlage, nur tiefer
+        deep.iloc[-len(fall):, deep.columns.get_loc(col)] = deep[col].iloc[-len(fall):] * 0.45
+    px["DEMO02"] = deep
+    cfg = config.load_config(None)
+    cfg["candidates"]["extra"] = ["lt_div_w"]
+    cand = candidates.find(cfg, uni, px, sec_cache, yh, rows, DIV_REPORT, None)
+    by = {i["ticker"]: i for i in cand["items"]}
+    it = by["DEMO02"]
+    any50 = next(s for s in it["setups"] if s["key"] == "lt_any50")
+    assert [h[0] for h in any50["hits"]] == ["100-Tage-Schnitt", "50-Wochen-Schnitt", "200-Wochen-Schnitt"]      # der tiefste zuerst
+    assert all(h[1] <= -50 for h in any50["hits"]) and any50["hits"][0][1] == any50["dist"]
+    assert it["n_hits"] == sum(max(1, len(s["hits"])) for s in it["setups"]) >= 3
+    assert by["DEMO05"]["n_hits"] == 1 and by["DEMO05"]["setups"][0]["hits"] == []   # die Divergenz allein: ein Auslöser, kein Durchschnitt
+    same_group = [i for i in cand["items"] if i["new"] == it["new"]]
+    assert same_group[0]["ticker"] == "DEMO02" and cand["n_multi"] == 1             # Mehrfach-Treffer stehen in ihrer Gruppe vorn
+
+    # Die Mail nennt die Schwelle, den Mehrfach-Treffer und alle Durchschnitte, unter denen der Kurs liegt
+    low_rows = [dict(r, quality=4) if r["ticker"] == "DEMO05" else r for r in rows]
+    cand = run.clean(candidates.find(cfg, uni, px, sec_cache, yh, low_rows, DIV_REPORT, prev={"date": "2000-01-01", "items": []}))
+    _subject, text, body = notify.compose(cand, {}, cfg)
+    assert "Gelistet sind nur Aktien mit mindestens 6 Punkten im Qualitätsscore. 1 weitere erfüllt eine Regel und bleibt deshalb draußen (1 mit weniger Punkten)." in text
+    block = text[text.index("DEMO02 ·"):]
+    block = block[:block.index("\n\n")]
+    assert f"Mehrfach-Treffer: {it['n_hits']} Auslöser zugleich." in block
+    assert "unter dem 100-Tage-Schnitt, " in block and " und " in block and "unter dem 200-Wochen-Schnitt" in block
+    assert "<b>Mehrfach-Treffer:" in body and "DEMO05" not in text
+    assert "Die Schwelle beim Qualitätsscore ist deine Vorgabe. Geprüft wurden die Regeln ohne sie." in text
+    assert notify.multi_text({"n_hits": 1}) == "" and notify.quality_text({"min_quality": None}) == ""
+    assert notify.quality_text({"min_quality": 6, "below_quality": {"n": 7, "no_score": 5}}).endswith("(2 mit weniger Punkten und 5 ohne Score, weil Bilanzdaten fehlen).")
+
+
 # ── Aktien von Börsen mit anderen Handelstagen ──
 
 def test_each_stock_counts_its_own_trading_days(world):

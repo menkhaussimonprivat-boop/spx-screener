@@ -68,7 +68,7 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
     window = int(cc["window_days"])
     setups = feeding(report, cfg)
     out: dict[str, Any] = {"v": 1, "date": None, "window": window, "market": None, "setups": [_setup_meta(s) for s in setups],
-                           "items": [], "near": [], "n_new": 0, "n_active": 0}
+                           "items": [], "near": [], "n_new": 0, "n_active": 0, "min_quality": None, "below_quality": {"n": 0, "no_score": 0}}
     if not report:
         out["note"] = "Der Backtest-Bericht fehlt. Ohne ihn werden keine Kandidaten ausgewählt."
         return out
@@ -126,6 +126,13 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
         vals = [(v, name) for name, m in st.info.get("dists") or [] if (v := _num(m[lj, j])) is not None]
         return min(vals) if vals else (None, "")
 
+    def hits_of(st: bt.Strategy, j: int) -> list[list[Any]]:
+        """Alle Durchschnitte der Regel, unter deren Schwelle der Kurs heute liegt: [[Name, Abstand], …]."""
+        lj, trig = int(last_of[j]), _num(st.info.get("trigger"))
+        if trig is None:
+            return []
+        return sorted(([name, v] for name, m in st.info.get("dists") or [] if (v := _num(m[lj, j])) is not None and v <= trig), key=lambda h: h[1])
+
     first = max(0, T - 3 * window)                 # grobe Vorauswahl; die genaue Grenze zählt eigene Handelstage
     items: dict[str, dict] = {}
     for meta in setups:
@@ -149,16 +156,31 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
             c0, c1 = _num(D.C[t, j]), _num(D.Cff[last_of[j], j])
             d, what = deepest(st, j)
             it.setdefault("setups", []).append({"key": meta["key"], "date": str(D.dates[t]), "days_ago": days_ago, "px": c0,
-                                                "since": (c1 / c0 - 1.0) * 100.0 if c0 and c1 else None, "dist": d, "what": what})
+                                                "since": (c1 / c0 - 1.0) * 100.0 if c0 and c1 else None, "dist": d, "what": what,
+                                                "hits": hits_of(st, j)})
+    # Nur Aktien mit genügend Punkten im Qualitätsscore. Wer eine Regel erfüllt, aber darunter liegt oder keinen Score
+    # hat, wird gezählt, damit sichtbar bleibt, wie viel der Filter wegnimmt.
+    min_q = _num(cc.get("min_quality"))
+
+    def good(quality: Any) -> bool:
+        return min_q is None or min_q <= 0 or (_num(quality) is not None and float(quality) >= min_q)
+
+    below = [it for it in items.values() if not good(it.get("quality"))]
+    items = {k: it for k, it in items.items() if good(it.get("quality"))}
+    out["min_quality"] = int(min_q) if min_q else None
+    out["below_quality"] = {"n": len(below), "no_score": sum(1 for it in below if _num(it.get("quality")) is None)}
     for it in items.values():
         it["setups"].sort(key=lambda s: s["days_ago"])
         it["days_ago"], it["date"], it["since"] = it["setups"][0]["days_ago"], it["setups"][0]["date"], it["setups"][0]["since"]
+        # Mehrere Auslöser zugleich: jede Regel zählt, bei Regeln über mehrere Durchschnitte jeder, der unter der Schwelle liegt
+        it["n_hits"] = sum(max(1, len(s["hits"])) for s in it["setups"])
         if prev_keys is None:
             it["new"] = it["days_ago"] == 0
         else:
             it["new"] = any((it["ticker"], s["key"], s["date"]) not in prev_keys for s in it["setups"])
     order = {s["key"]: i for i, s in enumerate(setups)}
-    out["items"] = sorted(items.values(), key=lambda it: (not it["new"], it["days_ago"], min(order[s["key"]] for s in it["setups"]), it["dist200"] or 0.0))
+    out["items"] = sorted(items.values(), key=lambda it: (not it["new"], -it["n_hits"], it["days_ago"], min(order[s["key"]] for s in it["setups"]),
+                                                          it["dist200"] or 0.0))
 
     near: dict[str, dict] = {}
     for meta in setups:
@@ -169,7 +191,7 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
         for j in np.flatnonzero(fresh):
             sym = symbol_of[D.tickers[int(j)]]
             d, what = deepest(st, int(j))
-            if d is None or sym in items or (need is not None and not need[last_of[j], j]):
+            if d is None or sym in items or (need is not None and not need[last_of[j], j]) or not good((row_of.get(sym) or {}).get("quality")):
                 continue
             gap = d - float(st.info["trigger"])
             if not 0 < gap <= float(cc["near_points"]) or (sym in near and near[sym]["gap"] <= gap):
@@ -188,6 +210,7 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
     basis = "sp500" if market_cols is not None or (len(in_sp) and in_sp.all()) else "all"
     out.update({"date": str(D.dates[last]), "market": {"dd_avg": dd, "panic": bool(X["panic"][ref]), "panic_dd": strategies.PANIC_DD, "basis": basis},
                 "n_new": sum(1 for it in out["items"] if it["new"]), "n_active": len(out["items"]), "n_stocks": int(fresh.sum()),
+                "n_multi": sum(1 for it in out["items"] if it["n_hits"] >= 2),
                 "backtest": {"from": (report.get("meta") or {}).get("from"), "to": (report.get("meta") or {}).get("to"),
                              "n_tickers": (report.get("meta") or {}).get("n_tickers")}})
     return out

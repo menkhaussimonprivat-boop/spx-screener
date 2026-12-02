@@ -82,6 +82,56 @@ def dcf_per_share(fcf0: float, g1: float, r: float, g_term: float, net_debt: flo
     return (pv - _nz(net_debt)) / shares
 
 
+def _last(series: list[float]) -> float:
+    for v in reversed(series):
+        if _ok(v):
+            return v
+    return NAN
+
+
+def projections(eps_path: list[float], rev_path: list[float], eps_base: float, ni: list[float], ebit: list[float],
+                ocf: list[float], fcf: list[float], rev: list[float], dps: list[float], shares_now: float,
+                is_fin: bool = False) -> dict[str, Any]:
+    """Fünf Jahre nach vorn für die Balkengrafiken der Aktienseite.
+
+    Von Analysten kommen nur Umsatz und Gewinn je Aktie für zwei Jahre (`n_eps`, `n_rev` nennen, wie viele Werte
+    das sind). Alles andere ist eine Hochrechnung daraus:
+    - Gewinn, EBIT und Dividende wachsen wie der geschätzte Gewinn je Aktie, gemessen am letzten Jahreswert auf
+      derselben Basis (dem Vorjahreswert, den die Analysten selbst nennen). Fehlt die Basis oder ist der Sprung
+      unplausibel, bleibt nur der Gewinn: Gewinn je Aktie mal heutige Aktienzahl.
+    - Operativer und Free Cashflow: Umsatzschätzung mal durchschnittliche Marge der letzten drei Jahre.
+    """
+    k_years = len(eps_path)
+    last = len(ni) - 1
+    own_eps = ni[last] / shares_now if last >= 0 and _ok(ni[last]) and _ok(shares_now) and shares_now > 0 else NAN
+    base = eps_base if _ok(eps_base) and eps_base > 0 else (own_eps if _ok(own_eps) and own_eps > 0 else NAN)
+    factor = [e / base if _ok(e) and e > 0 and _ok(base) else NAN for e in eps_path]
+    sane = _ok(factor[0]) and 0.2 <= factor[0] <= 5.0             # Analystenbasis und Abschluss passen zusammen
+    ni_last, ebit_last, dps_last = (ni[last] if last >= 0 else NAN), (ebit[last] if last >= 0 else NAN), _last(dps[-1:])
+
+    def scaled(x: float) -> list[float]:
+        return [x * f if sane and _ok(f) and _ok(x) and x > 0 else NAN for f in factor]
+
+    ni_est = scaled(ni_last)
+    if not any(_ok(v) for v in ni_est) and _ok(shares_now) and shares_now > 0:
+        ni_est = [e * shares_now if _ok(e) else NAN for e in eps_path]
+
+    def margin(series: list[float]) -> float:
+        vals = [a / b for a, b in zip(series[-3:], rev[-3:]) if _ok(a) and _ok(b) and b > 0]
+        return float(np.mean(vals)) if vals else NAN
+
+    def from_revenue(series: list[float]) -> list[float]:
+        m = margin(series)
+        return [r * m if _ok(r) and _ok(m) and not is_fin else NAN for r in rev_path]
+
+    return {
+        "eps": eps_path, "rev": rev_path,
+        "n_eps": sum(1 for e in eps_path[:2] if _ok(e)), "n_rev": sum(1 for r in rev_path[:2] if _ok(r)),
+        "ni": ni_est, "ebit": [NAN] * k_years if is_fin else scaled(ebit_last), "dps": scaled(dps_last),
+        "ocf": from_revenue(ocf), "fcf": from_revenue(fcf),
+    }
+
+
 def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: float,
             sector: str, cfg: dict) -> dict[str, Any]:
     """Rechnet alle Fundamental-Felder für eine Aktie. Fehlende Daten ergeben None, nie geratene Werte."""
@@ -200,6 +250,13 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
     if _ok(eps2) and _ok(g_eps):
         for k in range(2, 5):
             eps_path[k] = eps_path[k - 1] * (1.0 + g_eps) if eps_path[k - 1] > 0 else NAN
+    # Umsatz: zwei Jahre von den Analysten, danach mit dem Wachstum von Jahr +1 auf +2 fortgeschrieben (begrenzt wie beim Gewinn)
+    rev_path = [_f(yh.get("rev_0y")), _f(yh.get("rev_1y")), NAN, NAN, NAN]
+    g_rev = NAN
+    if _ok(rev_path[0]) and _ok(rev_path[1]) and rev_path[0] > 0 and rev_path[1] > 0:
+        g_rev = _clamp(rev_path[1] / rev_path[0] - 1.0, g_lo, g_hi)
+        for k in range(2, 5):
+            rev_path[k] = rev_path[k - 1] * (1.0 + g_rev)
     for k, e in enumerate(eps_path, start=1):
         out[f"eps{k}"] = e if _ok(e) else None
         out[f"fpe{k}"] = price / e if _ok(e) and e > 0 and _ok(price) else None
@@ -292,6 +349,28 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
         else:
             q[8] = ebit_now > 0
 
+    # ROIC: Betriebsgewinn nach pauschaler Steuer auf das investierte Kapital (Eigenkapital plus Finanzschulden).
+    # Die Steuerlast steht in den frei verfügbaren Daten nicht einheitlich, deshalb ein fester Satz.
+    tax = float(fc.get("tax_rate", 0.25))
+
+    def capital(i: int) -> float:
+        return equity[i] + _nz(debt[i]) if 0 <= i < n and _ok(equity[i]) else NAN
+
+    def average(now: float, before: float) -> float:
+        return (now + before) / 2.0 if _ok(now) and _ok(before) else now
+
+    def roic_of(e: float, i: int) -> float:
+        cap = average(capital(i), capital(i - 1) if i else NAN)
+        return e * (1.0 - tax) / cap if _ok(e) and _ok(cap) and cap > 0 and not is_fin else NAN
+
+    def roa_of(x: float, i: int) -> float:
+        a = average(assets[i], assets[i - 1] if i else NAN) if 0 <= i < n else NAN
+        return x / a if _ok(x) and _ok(a) and a > 0 else NAN
+
+    roic = roic_of(ebit_now, last) if n else NAN
+    roa = roa_of(ni_now, last) if n else NAN
+    debt_eq = debt[last] / equity[last] if n and _ok(debt[last]) and _ok(equity[last]) and equity[last] > 0 else NAN
+
     g_exp = _clamp(eps_fc, -0.10, 0.20) if _ok(eps_fc) else NAN
     yield_base = ni_now if is_fin else fcf_now
     base_yield = yield_base / mcap_now if _ok(yield_base) and _ok(mcap_now) and mcap_now > 0 else NAN
@@ -310,7 +389,11 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
         "rev_cagr": pct(rev_cagr), "rev_fc": pct(rev_fc), "ebit_cagr": pct(ebit_cagr), "eps_fc": pct(eps_fc),
         "nd_ebit": nd_ebit if _ok(nd_ebit) else None,
         "ebit_pos": f"{ebit_pos}/{len(ebit_valid)}" if ebit_valid else None,
-        "ebit_maxdd": pct(max_dd), "roe": pct(roe), "roce": pct(roce),
+        "ebit_maxdd": pct(max_dd), "roe": pct(roe), "roce": pct(roce), "roic": pct(roic), "roa": pct(roa),
+        "debt_eq": pct(debt_eq),
+        "m_ebit": pct(ebit[last] / rev[last]) if n and _ok(ebit[last]) and _ok(rev[last]) and rev[last] > 0 else None,
+        "m_ni": pct(ni[last] / rev[last]) if n and _ok(ni[last]) and _ok(rev[last]) and rev[last] > 0 else None,
+        "m_fcf": pct(fcf[last] / rev[last]) if n and _ok(fcf[last]) and _ok(rev[last]) and rev[last] > 0 else None,
         "fcf_yield": pct(base_yield), "exp_ret": pct(exp_ret),
     })
 
@@ -393,12 +476,20 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
         "employees": int(_f(yh.get("fullTimeEmployees"))) if _ok(_f(yh.get("fullTimeEmployees"))) else None,
         "country": yh.get("country") if isinstance(yh.get("country"), str) else None,
     })
+    # Verwässerung: Aktienzahl heute gegen die fünf Geschäftsjahre davor (um Splits bereinigt)
+    out["sh_chg5"] = ((shares_adj[last] / shares_adj[last - 5] - 1.0) * 100.0
+                      if n >= 6 and _ok(shares_adj[last]) and _ok(shares_adj[last - 5]) and shares_adj[last - 5] > 0 else None)
+    # Ausschüttungsrendite: Dividende plus Rückkäufe, bezogen auf den Börsenwert
+    out["pay_yield"] = out["div_yield"] + (out["bb_yield"] or 0.0) if out["div_yield"] is not None else None
 
     # ── Jahresreihen für die Diagramme der Aktienseite (alles je Geschäftsjahr, älteste zuerst) ──
     def ratio(a: list[float], b: list[float], positive_only: bool = True) -> list[float]:
         return [x / y if _ok(x) and _ok(y) and (y > 0 if positive_only else y != 0) else NAN for x, y in zip(a, b)]
 
     roe_y, roce_y, nd_ebit_y = [NAN] * n, [NAN] * n, [NAN] * n
+    roic_y = [roic_of(ebit[i], i) * 100.0 for i in range(n)]
+    roa_y = [roa_of(ni[i], i) * 100.0 for i in range(n)]
+    de_y = [debt[i] / equity[i] * 100.0 if _ok(debt[i]) and _ok(equity[i]) and equity[i] > 0 else NAN for i in range(n)]
     for i in range(n):
         eq_avg = (equity[i] + equity[i - 1]) / 2.0 if i and _ok(equity[i]) and _ok(equity[i - 1]) else equity[i]
         if _ok(ni[i]) and _ok(eq_avg) and eq_avg > 0:
@@ -416,11 +507,11 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
         "eq": equity, "debt": debt, "cash": cash, "assets": assets,
         "px": px_y, "pe": pe_y, "ev_ebit": ev_ebit_y, "p_ocf": p_ocf_y, "p_fcf": p_fcf_y,
         "dps": dps_y, "div": div_paid, "bb": buybacks,
-        "roe": roe_y, "roce": roce_y, "nd_ebit": nd_ebit_y,
+        "roe": roe_y, "roce": roce_y, "roic": roic_y, "roa": roa_y, "de": de_y, "nd_ebit": nd_ebit_y,
         "m_ebit": [v * 100.0 if _ok(v) else NAN for v in ratio(ebit, rev)],
         "m_ni": [v * 100.0 if _ok(v) else NAN for v in ratio(ni, rev)],
         "m_fcf": [v * 100.0 if _ok(v) else NAN for v in ratio(fcf, rev)],
-        "est": {"eps": eps_path, "rev": [_f(yh.get("rev_0y")), _f(yh.get("rev_1y"))]},
+        "est": projections(eps_path, rev_path, _f(yh.get("eps_year_ago")), ni, ebit, ocf, fcf, rev, dps_y, shares_now, is_fin),
         "med": {"pe": pe_med, "ev_ebit": ev_ebit_med, "p_ocf": p_ocf_med, "p_fcf": p_fcf_med},
     }
 

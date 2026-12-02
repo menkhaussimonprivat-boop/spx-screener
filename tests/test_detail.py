@@ -34,7 +34,10 @@ def test_demo_run_writes_one_detail_file_per_stock(tmp_path):
     fy = det["fy"]
     n = len(fy["end"])
     assert n >= 10 and all(len(fy[k]) == n for k in fy if k not in ("est", "med"))
-    assert len(fy["est"]["eps"]) == 5 and len(fy["est"]["rev"]) == 2
+    est = fy["est"]
+    assert all(len(est[k]) == 5 for k in ("eps", "rev", "ni", "ebit", "ocf", "fcf", "dps"))   # fünf Jahre nach vorn in jeder Reihe
+    assert est["n_eps"] == 2 and est["n_rev"] == 2                                            # davon zwei von Analysten
+    assert all(len(fy[k]) == n for k in ("roic", "roa", "de"))
 
 
 def test_chart_series_indices_are_relative_to_the_window():
@@ -94,10 +97,53 @@ def test_history_series_from_real_filings():
     assert out["tgt_n"] == 40 and out["rec_key"] == "buy" and out["eq_ratio"] > 0
 
 
+def test_returns_on_capital_and_projections_from_real_filings():
+    """Apple, Geschäftsjahr 2024: Betriebsgewinn 123,2 Mrd., Eigenkapital 57,0 Mrd., Finanzschulden 106,6 Mrd."""
+    with open(os.path.join(FIX, "sec_AAPL.json")) as fh:
+        rec = sec.extract_annual(json.load(fh))
+    yh = {"marketCap": 200.0 * 15.0e9, "trailingEps": 7.0, "eps_0y": 8.0, "eps_1y": 9.0, "eps_year_ago": 7.4, "rev_0y": 4.5e11, "rev_1y": 4.8e11}
+    out = fundamentals.analyse(rec, yh, _aapl_frame(), 200.0, "Information Technology", DEFAULTS)
+    h = out["_hist"]
+    i24, i25 = h["end"].index("2024-09-28"), h["end"].index("2025-09-27")
+    # ROIC: EBIT nach 25 % Steuern, geteilt durch das mittlere investierte Kapital (Eigenkapital plus Finanzschulden) aus Jahresende und Vorjahr
+    cap = ((56.950e9 + 106.629e9) + (62.146e9 + 111.088e9)) / 2
+    assert h["roic"][i24] == pytest.approx(123.216e9 * 0.75 / cap * 100, rel=1e-3)
+    assert h["roa"][i24] == pytest.approx(93.736e9 / ((364.980e9 + 352.583e9) / 2) * 100, rel=1e-3)
+    assert h["de"][i24] == pytest.approx(106.629 / 56.950 * 100, rel=1e-3)
+    assert out["roic"] == pytest.approx(h["roic"][i25]) and out["roa"] == pytest.approx(h["roa"][i25]) and out["debt_eq"] == pytest.approx(h["de"][i25])
+    assert out["m_ebit"] == pytest.approx(h["m_ebit"][i25]) and out["m_ni"] == pytest.approx(h["m_ni"][i25]) and out["m_fcf"] == pytest.approx(h["m_fcf"][i25])
+    assert out["pay_yield"] == pytest.approx(out["div_yield"] + out["bb_yield"])
+
+    est = h["est"]
+    assert est["rev"][:2] == [4.5e11, 4.8e11] and est["rev"][2] == pytest.approx(4.8e11 * 4.8 / 4.5)      # ab Jahr +3 mit dem Wachstum von +1 auf +2
+    grow = [e / 7.4 for e in est["eps"]]                                                                   # Gewinn je Aktie gegen den Vorjahreswert der Analysten
+    assert est["ni"] == pytest.approx([h["ni"][i25] * g for g in grow])                                    # Gewinn und EBIT wachsen wie der Gewinn je Aktie
+    assert est["ebit"] == pytest.approx([h["ebit"][i25] * g for g in grow])
+    assert est["dps"] == pytest.approx([h["dps"][i25] * g for g in grow])
+    m_fcf = np.mean([h["fcf"][i] / h["rev"][i] for i in (i25 - 2, i25 - 1, i25)])
+    assert est["fcf"] == pytest.approx([r * m_fcf for r in est["rev"]])                                    # Cashflow: Umsatzschätzung mal mittlere Marge aus drei Jahren
+
+    bank = fundamentals.analyse(rec, yh, _aapl_frame(), 200.0, "Financials", DEFAULTS)                     # Banken: kein EBIT, kein ROIC, keine Cashflow-Hochrechnung
+    assert bank["roic"] is None and not any(np.isfinite(v) for v in bank["_hist"]["est"]["ebit"] + bank["_hist"]["est"]["fcf"])
+    assert all(np.isfinite(v) for v in bank["_hist"]["est"]["ni"])
+
+
+def test_projections_without_a_matching_base_fall_back_to_eps_times_shares():
+    nan = float("nan")
+    args = dict(ni=[90.0, 100.0], ebit=[120.0, 130.0], ocf=[110.0, nan], fcf=[80.0, 90.0], rev=[900.0, 1000.0], dps=[1.0, 1.1], shares_now=50.0)
+    far = fundamentals.projections([40.0, 44.0, nan, nan, nan], [1100.0, nan, nan, nan, nan], 2.0, **args)    # Schätzung beim 20-Fachen der Basis: passt nicht
+    assert far["ni"][:2] == [2000.0, 2200.0] and not any(np.isfinite(v) for v in far["ebit"] + far["dps"])
+    assert far["n_eps"] == 2 and far["n_rev"] == 1 and far["fcf"][0] == pytest.approx(1100.0 * (80 / 900 + 90 / 1000) / 2) and np.isnan(far["fcf"][1])
+    own = fundamentals.projections([2.2, 2.4, nan, nan, nan], [nan] * 5, nan, **args)                         # ohne Vorjahreswert der Analysten: eigener Gewinn je Aktie
+    assert own["ni"][:2] == pytest.approx([110.0, 120.0]) and own["ebit"][0] == pytest.approx(143.0)
+    none = fundamentals.projections([nan] * 5, [nan] * 5, nan, **args)
+    assert not any(np.isfinite(v) for k in ("ni", "ebit", "ocf", "fcf", "dps") for v in none[k]) and none["n_eps"] == 0
+
+
 def test_ranks_are_percentiles_with_ties_and_direction():
     rows = [{"upside": 10.0, "nd_ebit": 1.0}, {"upside": 20.0, "nd_ebit": 3.0}, {"upside": 20.0, "nd_ebit": None},
             {"upside": 40.0, "nd_ebit": -2.0}, {"upside": None, "nd_ebit": 2.0}]
     run.add_ranks(rows)
     assert [r["rk_val"] for r in rows] == [12, 50, 50, 88, None]                   # höher ist besser, Gleichstand teilt den Rang
     assert [r["rk_bal"] for r in rows] == [62, 12, None, 88, 38]                   # weniger Schulden ist besser
-    assert all(r["rk_q"] is None for r in rows)                                    # ohne Werte kein Rang
+    assert all(r["rk_q"] is None and r["rk_pay"] is None for r in rows)            # ohne Werte kein Rang

@@ -1,8 +1,9 @@
 /* Aktienseite: Abschnitte und Diagramme zu einer einzelnen Aktie.
-   page() liefert das Gerüst, mount() zeichnet die Diagramme, sobald die Zeitreihen geladen sind. */
+   page() liefert das Gerüst, mount() zeichnet die Diagramme, sobald die Zeitreihen geladen sind.
+   Verglichen wird mit der Branche (Median der Vergleichsgruppe), mit allen Aktien des Laufs und mit der eigenen Vergangenheit. */
 (function (root) {
   'use strict';
-  var C = root.ScreenerCharts;
+  var C = root.ScreenerCharts, I = root.ScreenerInfo;
   var S1 = 'var(--s1)', S2 = 'var(--s2)', S3 = 'var(--s3)', CTX = 'var(--ctx)', CTX2 = 'var(--ctx2)', NEG = 'var(--neg)';
   /* Signal-Marken im Kursdiagramm: Schlüssel, Name, Farbe, Zeile über der Grundlinie */
   var EVENTS = [
@@ -10,21 +11,68 @@
     ['sweep', 'Sweep unter Tief', S1, 0], ['stop', 'Stop: Schluss unter dem Hole', CTX, 0],
     ['div', 'RSI-Divergenz', S2, 1], ['capit', 'Kapitulations-Volumen', NEG, 2]
   ];
-  var SECTIONS = [['s-kurs', 'Kurs'], ['s-profil', 'Vergleich'], ['s-bew', 'Bewertung'], ['s-wachstum', 'Wachstum'], ['s-rent', 'Rentabilität'],
-    ['s-bilanz', 'Bilanz'], ['s-aus', 'Ausschüttung'], ['s-analysten', 'Analysten'], ['s-qual', 'Qualität'], ['s-vh', 'VH-System']];
+  var SECTIONS = [['s-top', 'Überblick'], ['s-kurs', 'Kurs'], ['s-bew', 'Bewertung'], ['s-wachstum', 'Wachstum'], ['s-rent', 'Rentabilität'],
+    ['s-bilanz', 'Bilanz'], ['s-aus', 'Ausschüttung'], ['s-peers', 'Vergleich'], ['s-qual', 'Qualität'], ['s-vh', 'VH-System']];
   var REC = { strong_buy: 'klar kaufen', buy: 'kaufen', hold: 'halten', underperform: 'untergewichten', sell: 'verkaufen', strong_sell: 'klar verkaufen' };
+  /* Kennzahlen, für die der Median der Vergleichsgruppe und aller Aktien gebraucht wird */
+  var MED_KEYS = ['pe_ttm', 'fpe1', 'ev_ebit', 'p_fcf', 'rev_cagr', 'ebit_cagr', 'rev_fc', 'eps_fc', 'roe', 'roce', 'roic', 'roa', 'm_ebit', 'm_ni', 'm_fcf',
+    'nd_ebit', 'debt_eq', 'eq_ratio', 'div_yield', 'pay_yield', 'payout'];
+  var CRITERIA = [
+    ['Umsatzwachstum über 5 % pro Jahr (10 Jahre)', 'rev_cagr', 'pct'],
+    ['Umsatzwachstum laut Schätzungen über 5 % pro Jahr', 'rev_fc', 'pct'],
+    ['EBIT-Wachstum über 5 % pro Jahr (10 Jahre)', 'ebit_cagr', 'pct'],
+    ['Gewinnwachstum laut Schätzungen über 5 % pro Jahr', 'eps_fc', 'pct'],
+    ['Nettoschulden unter dem Vierfachen des EBIT', 'nd_ebit', 'x'],
+    ['Kein Jahr mit operativem Verlust', 'ebit_pos', 'txt'],
+    ['EBIT nie um mehr als die Hälfte eingebrochen', 'ebit_maxdd', 'pct'],
+    ['Eigenkapitalrendite über 15 %', 'roe', 'pct'],
+    ['Kapitalrendite (ROCE) über 15 %', 'roce', 'pct'],
+    ['Renditeerwartung über 10 % pro Jahr', 'exp_ret', 'pct']
+  ];
 
   function isNum(v) { return C.isNum(v); }
   function year(iso) { return String(iso || '').slice(0, 4); }
   function days(iso) { return Math.round(Date.parse(iso + 'T00:00:00Z') / 864e5); }
+  function info(key) { return I ? I.btn(key) : ''; }
+  function lab(html, key) { return I ? I.label(html, key) : html; }      /* Bezeichnung mit Info-Knopf, der am letzten Wort hängt */
 
-  function fig(id, title, sub, after) {
-    return '<figure class="fig" data-fig="' + id + '"><figcaption><b>' + title + '</b><span data-sub="' + id + '">' + (sub || '') + '</span></figcaption><div data-chart="' + id + '"></div>' + (after || '') + '</figure>';
+  function fig(id, title, sub, after, key) {
+    return '<figure class="fig" data-fig="' + id + '"><figcaption><b>' + lab(title, key || id) + '</b><span data-sub="' + id + '">' + (sub || '') + '</span></figcaption><div data-chart="' + id + '"></div>' + (after || '') + '</figure>';
   }
+  /* Kacheln: [Bezeichnung, Wert, Zusatz, Schlüssel der Erklärung] */
   function kpis(items) {
     var h = '<dl class="kpis">';
-    items.forEach(function (it) { if (it) h += '<div><dt>' + it[0] + '</dt><dd class="num">' + it[1] + '</dd>' + (it[2] ? '<small>' + it[2] + '</small>' : '') + '</div>'; });
+    items.forEach(function (it) { if (it) h += '<div><dt>' + lab(it[0], it[3]) + '</dt><dd class="num">' + it[1] + '</dd>' + (it[2] ? '<small>' + it[2] + '</small>' : '') + '</div>'; });
     return h + '</dl>';
+  }
+
+  /* ── Vergleichswerte ── */
+  function medians(rows, L) {
+    var m = {};
+    MED_KEYS.forEach(function (k) { m[k] = L.medianOf(rows, k, 5); });
+    return m;
+  }
+  /* Einmal je Aktie: Vergleichsgruppe, ihre Mediane und die Mediane aller Aktien. */
+  function compare(r, ctx) {
+    var L = ctx.L, rows = ctx.rows || [];
+    if (!ctx.META.__med || ctx.META.__medN !== rows.length) { ctx.META.__med = medians(rows, L); ctx.META.__medN = rows.length; }
+    var G = L.peersOf(r, rows);
+    return { G: G, PM: medians(G.rows, L), AM: ctx.META.__med };
+  }
+  /* Eine Zeile für C.tracks: heute, früher, Branche, alle Aktien. */
+  function trow(name, key, now, past, cmp, fmtFn, pastWord, opt) {
+    opt = opt || {};
+    var peer = opt.noPeer ? null : cmp.PM[opt.med || key], all = opt.noAll ? null : cmp.AM[opt.med || key];
+    var parts = [];
+    if (isNum(past)) parts.push(pastWord + ' ' + fmtFn(past));
+    if (isNum(peer)) parts.push((cmp.G.basis || 'Branche') + ' ' + fmtFn(peer));
+    if (isNum(all)) parts.push('alle ' + fmtFn(all));
+    return { name: name, label: lab(name, key), marks: { now: now, past: past, peer: peer, all: all },
+      text: '<b class="num">' + (isNum(now) ? fmtFn(now) : '–') + '</b>' + (parts.length ? '<span class="dim">' + parts.join(' · ') + '</span>' : ''),
+      aria: name + ': ' + (isNum(now) ? fmtFn(now) : 'nicht berechenbar') + (parts.length ? ', ' + parts.join(', ') : '') };
+  }
+  function trackLabels(cmp, pastWord) {
+    return { now: 'Heute', past: pastWord, peer: (cmp.G.basis || 'Branche') + ' (Median)', all: 'Alle Aktien (Median)' };
   }
 
   /* ── Gerüst ── */
@@ -36,20 +84,37 @@
 
   function page(r, f, ctx) {
     ctx.PS = ctx.L.curOf(r); ctx.BG = ctx.L.curOf(r, true); ctx.PW = ctx.L.curWord(r);   /* Währung je Aktie (Kurs-Einheit) und für Beträge */
-    var L = ctx.L, esc = ctx.esc, n = ctx.META.n_rows || 0, h = '';
+    var L = ctx.L, esc = ctx.esc, n = ctx.META.n_rows || (ctx.rows || []).length || 0, h = '';
+    var cmp = ctx.cmp = compare(r, ctx), PM = cmp.PM, G = cmp.G;
     function pct(v, d, signed) { return L.fmtPct(v, d, signed); }
+    function x1(v) { return L.fmt(v); }
+    function p1(v) { return L.fmtPct(v, 1); }
+    function p1s(v) { return L.fmtPct(v, 1, true); }
+    var groupWord = G.basis ? G.basis + ' ' + x1 : '';
 
-    h += '<section id="s-sig"><h3>Aktive Signale</h3>' + f.signals + '</section>';
+    /* ── Überblick ── */
+    h += '<section id="s-top"><h3>Überblick</h3>' + kpis([
+      ['Börsenwert', L.fmtBig(r.mcap) + ' ' + ctx.BG, '', 'mcap'],
+      ['KGV aktuell', x1(r.pe_ttm), isNum(PM.pe_ttm) ? G.basis + ' ' + x1(PM.pe_ttm) : '', 'pe_ttm'],
+      ['Erwartetes KGV', x1(r.fpe1), 'Jahr +1' + (isNum(PM.fpe1) ? ', ' + G.basis + ' ' + x1(PM.fpe1) : ''), 'fpe'],
+      ['Fair Value', isNum(r.fv) ? L.fmtPrice(r.fv) + ' ' + ctx.PS : '–', isNum(r.upside) ? 'Kurs ' + pct(Math.abs(r.upside), 0) + (r.upside >= 0 ? ' darunter' : ' darüber') : '', 'fv'],
+      ['Qualität', isNum(r.quality) ? r.quality + ' von 10' : '–', isNum(r.q_n) && r.q_n < 10 ? r.q_n + ' Kriterien berechenbar' : '', 'quality'],
+      ['Dividendenrendite', pct(r.div_yield, 1), isNum(r.bb_yield) && r.bb_yield > 0 ? 'dazu Rückkäufe ' + pct(r.bb_yield, 1) : '', 'div_yield']
+    ]);
+    h += '<div class="ovgrid"><figure class="fig"><figcaption><b>' + lab('Profil', 'radar') + '</b><span>Rang unter den ' + n.toLocaleString('de-AT') + ' Aktien dieses Laufs, außen ist besser' +
+      (G.basis ? '. Vergleich: ' + esc(G.basis) + ' ' + esc(G.name) : '') + '</span></figcaption><div data-chart="radar"></div></figure>' +
+      '<div>' + profile(r, ctx) + '<p class="note">Strich in der Mitte: mittlerer Wert aller Aktien.' + (G.basis ? ' Türkise Marke: Median der Vergleichsgruppe.' : '') + '</p></div></div>';
+    h += takeawaysHtml(r, ctx);
+    h += '<h4>' + lab('Aktive Signale', 'signals') + '</h4>' + f.signals + '</section>';
 
+    /* ── Kurs ── */
     h += '<section id="s-kurs"><h3>Kurs</h3><p class="note" data-nodata hidden>Die Zeitreihen zu dieser Aktie liegen noch nicht vor. Sie entstehen mit dem nächsten Lauf. Alle Kennzahlen weiter unten sind davon unabhängig.</p><div class="cgrid wide">';
     h += fig('pxw', '10 Jahre, Wochenschluss', '', '<div data-chart="rsiw"></div><div data-chart="volw"></div>' +
-      '<p class="note">Marken am unteren Rand: violett VH-System, grau Stop, türkis RSI-Divergenz, rot Kapitulations-Volumen. Der Streifen darunter zeigt die Farbe des Bands. Die Fläche rechts ist die aktuelle Hole-Zone.</p>');
-    h += fig('pxd', '12 Monate, Tagesschluss', '');
+      '<p class="note">Marken am unteren Rand: violett VH-System, grau Stop, türkis RSI-Divergenz, rot Kapitulations-Volumen. Der Streifen darunter zeigt die Farbe des Bands. Die Fläche rechts ist die aktuelle Hole-Zone.</p>', 'price');
+    h += fig('pxd', '12 Monate, Tagesschluss', '', '', 'price');
     h += '</div></section>';
 
-    h += '<section id="s-profil"><h3>Im Vergleich zu den anderen Aktien</h3>' + profile(r, ctx) +
-      '<p class="note">Rang unter den ' + n + ' Aktien dieses Laufs. 100 ist der beste Wert, 50 der mittlere. Bei der Bilanz zählen wenig Schulden als gut, bei der Bewertung ein Kurs weit unter dem Fair Value.</p></section>';
-
+    /* ── Bewertung ── */
     h += '<section id="s-bew"><h3>Bewertung</h3>';
     if (r.fv_n) {
       var marks = [];
@@ -57,47 +122,106 @@
       var fvs = marks.map(function (m) { return m.v; });
       marks.push({ v: r.fv, label: 'Fair Value ' + L.fmtPrice(r.fv), cls: 'fv' });
       marks.push({ v: r.price, label: 'Kurs ' + L.fmtPrice(r.price), cls: 'price', up: 1 });
-      h += C.range({ title: 'Kurs im Vergleich zu den Fair-Value-Methoden', marks: marks, span: [Math.min.apply(null, fvs), Math.max.apply(null, fvs)] });
-    }
-    h += f.fv;
-    h += '<div class="figwide">' + fig('fvline', 'Kurs und Gewinn-Fair-Value', '') + '</div>';
+      h += '<h4>' + lab('Kurs und Fair Value', 'fv') + '</h4>' + C.range({ title: 'Kurs im Vergleich zu den Fair-Value-Methoden', marks: marks, span: [Math.min.apply(null, fvs), Math.max.apply(null, fvs)] });
+      var rows = '';
+      L.FV_METHODS.forEach(function (m) {
+        if (m[0] !== 'fv' && !isNum(r[m[0]])) return;
+        var up = L.upsideFor(r, m[0]);
+        rows += '<div class="k">' + lab(esc(m[1]), m[0]) + '</div><div class="num">' + (m[0] === 'fv' ? '<b>' + L.fmtPrice(r.fv) + '</b>' : L.fmtPrice(r[m[0]])) + '</div><div class="num' + (isNum(up) ? (up >= 10 ? ' pos' : up <= -10 ? ' neg' : '') : '') + '">' + pct(up, 0, true) + '</div>';
+      });
+      h += '<div class="kv"><div class="h">Methode</div><div class="h">Wert je Aktie</div><div class="h">' + lab('Kurs dazu', 'upside') + '</div>' + rows + '</div>' +
+        '<p class="note">Positiver Abstand heißt: Der Kurs liegt unter dem errechneten Wert. Die Multiplikator-Methoden nehmen an, dass die Aktie wieder so bewertet wird wie im Median der letzten Jahre.</p>';
+    } else h += '<p class="note">Für diese Aktie lässt sich kein Fair Value berechnen. Es fehlen Bilanzdaten oder die Kennzahlen sind negativ.</p>';
+    h += '<div class="figwide">' + fig('fvline', 'Kurs und Gewinn-Fair-Value', '', '', 'fv_line') + '</div>';
+
+    h += '<h4>Bewertung im Vergleich</h4>' + (C.tracks([
+      trow('KGV aktuell', 'pe_ttm', r.pe_ttm, r.pe_med, cmp, x1, 'eigener Median'),
+      trow('Erwartetes KGV, Jahr +1', 'fpe', r.fpe1, null, cmp, x1, '', { med: 'fpe1' }),
+      trow('EV/EBIT', 'ev_ebit', r.ev_ebit, r.ev_ebit_med, cmp, x1, 'eigener Median'),
+      trow('Kurs / Free Cashflow', 'p_fcf', r.p_fcf, r.p_fcf_med, cmp, x1, 'eigener Median')
+    ], { labels: trackLabels(cmp, 'Eigener Median der letzten Jahre') }) || '<p class="note">Keine Bewertungskennzahl berechenbar.</p>');
+    h += '<div class="figwide" data-peerfig hidden>' + fig('peerpe', 'Erwartetes KGV: die größten der Vergleichsgruppe', '', '', 'fpe') + '</div>';
+
     h += '<h4>Bewertung im Zeitverlauf</h4><div class="cgrid four">' + fig('m_pe', 'KGV', '') + fig('m_ev_ebit', 'EV/EBIT', '') + fig('m_p_ocf', 'Kurs / operativer Cashflow', '') + fig('m_p_fcf', 'Kurs / Free Cashflow', '') + '</div>';
-    h += '<p class="note" data-needs>Grau: Stand am Ende jedes Geschäftsjahres. Violett: heute. Blasser: mit geschätzten Gewinnen. Gestrichelt: der Wert, mit dem der Fair Value rechnet. Das ist der Median, bei Ausreißern begrenzt („angesetzt“). Balken mit Kerbe sind höher als das Bild.</p>';
-    h += '<h4>Erwartetes KGV</h4>' + f.fpe + '</section>';
-
-    h += '<section id="s-wachstum"><h3>Wachstum</h3><div class="cgrid">' + fig('g_rev', 'Umsatz', '') + fig('g_ebit', 'EBIT', '') + fig('g_ni', 'Gewinn', '') +
-      fig('g_fcf', 'Free Cashflow', '') + fig('g_eps', 'Gewinn je Aktie', '') + '</div><p class="note" data-needs>Blassere Balken sind Schätzungen: +1 und +2 von Analysten, +3 bis +5 hochgerechnet.</p></section>';
-
-    h += '<section id="s-rent"><h3>Rentabilität</h3>' + kpis([
-      ['Eigenkapitalrendite', pct(r.roe, 0)], ['ROCE', pct(r.roce, 0)], ['Cashflow-Rendite', pct(r.fcf_yield)], ['Renditeerwartung', pct(r.exp_ret), 'Cashflow-Rendite plus Wachstum']
-    ]) + '<div class="cgrid two">' + fig('margins', 'Margen', 'in Prozent vom Umsatz') + fig('returns', 'Kapitalrenditen', 'in Prozent') + '</div></section>';
-
-    h += '<section id="s-bilanz"><h3>Bilanz</h3>' + kpis([
-      ['Nettoschulden', L.fmtBig(r.net_debt) + ' ' + L.curOf(r, true)], ['Nettoschulden / EBIT', isNum(r.nd_ebit) ? (r.nd_ebit <= 0 ? 'keine' : L.fmt(r.nd_ebit) + '-fach') : '–', isNum(r.nd_ebit) && r.nd_ebit <= 0 ? 'mehr Liquidität als Schulden' : ''], ['Eigenkapitalquote', pct(r.eq_ratio, 0)], ['Börsenwert', L.fmtBig(r.mcap) + ' ' + L.curOf(r, true)]
-    ]) + '<div class="cgrid two">' + fig('balance', 'Eigenkapital, Schulden, liquide Mittel', '') + fig('ndebit', 'Nettoschulden im Verhältnis zum EBIT', 'Vielfaches des Jahres-EBIT') + '</div></section>';
-
-    h += '<section id="s-aus"><h3>Ausschüttung</h3>' + kpis([
-      ['Dividendenrendite', pct(r.div_yield, 1)], ['Ausschüttungsquote', pct(r.payout, 0), 'Dividende vom Gewinn'],
-      ['Dividendenwachstum', pct(r.div_cagr5, 1, true), 'pro Jahr über 5 Jahre'],
-      ['Erhöhungen in Folge', isNum(r.div_streak) ? r.div_streak + (r.div_streak === 1 ? ' Jahr' : ' Jahre') : '–'],
-      ['Rückkaufrendite', pct(r.bb_yield, 1), 'Rückkäufe vom Börsenwert']
-    ]) + '<div class="cgrid">' + fig('dps', 'Dividende je Aktie', 'in ' + L.curWord(r) + ' je Geschäftsjahr') + fig('payout', 'Ausschüttungen und Free Cashflow', '') + fig('shares', 'Aktien im Umlauf', '') + '</div></section>';
-
-    h += '<section id="s-analysten"><h3>Analysten</h3>';
+    h += '<p class="note" data-needs>Grau: Stand am Ende jedes Geschäftsjahres. Kräftig: heute. Blass: mit Schätzungen der Analysten, noch blasser mit hochgerechneten Werten. Gestrichelt: der Wert, mit dem der Fair Value rechnet. Das ist der Median, bei Ausreißern begrenzt („angesetzt“). Balken mit Kerbe sind höher als das Bild.</p>';
+    h += '<h4>' + lab('Erwartetes KGV', 'fpe') + '</h4>';
+    if (isNum(r.fpe1) || isNum(r.fpe2)) {
+      h += '<div class="fpe">';
+      for (var k = 1; k <= 5; k++) h += '<div class="' + (k > 2 ? 'est' : '') + '"><small>Jahr +' + k + '</small><b class="num">' + x1(r['fpe' + k]) + '</b><small>Gewinn je Aktie ' + L.fmt(r['eps' + k], 2) + '</small></div>';
+      h += '</div><p class="note">Jahr +1 und +2: Konsens der Analysten laut Yahoo. Jahr +3 bis +5: hochgerechnet' + (isNum(r.eps_g) ? ' mit ' + L.fmtPct(r.eps_g) + ' Wachstum pro Jahr (' + esc(r.eps_g_src) + ')' : ', sobald eine Wachstumsschätzung vorliegt') + '.</p>';
+    } else h += '<p class="note">Yahoo liefert für diese Aktie keine Gewinnschätzungen.</p>';
+    h += '<h4>' + lab('Kursziele der Analysten', 'tgt') + '</h4>';
     if (isNum(r.tgt_mean)) {
       h += C.range({ title: 'Kursziele der Analysten im Vergleich zum Kurs', span: [r.tgt_low, r.tgt_high], marks: [
         { v: r.tgt_low, label: 'tiefstes Ziel ' + L.fmtPrice(r.tgt_low), small: 1 }, { v: r.tgt_high, label: 'höchstes Ziel ' + L.fmtPrice(r.tgt_high), small: 1 },
         { v: r.tgt_mean, label: 'Kursziel im Mittel ' + L.fmtPrice(r.tgt_mean), cls: 'fv' }, { v: r.price, label: 'Kurs ' + L.fmtPrice(r.price), cls: 'price', up: 1 }] });
       h += kpis([
-        ['Kursziel im Mittel', L.fmtPrice(r.tgt_mean), pct(r.tgt_upside, 0, true) + ' zum Kurs'],
+        ['Kursziel im Mittel', L.fmtPrice(r.tgt_mean), pct(r.tgt_upside, 0, true) + ' zum Kurs', 'tgt'],
         ['Spanne', L.fmtPrice(r.tgt_low) + ' bis ' + L.fmtPrice(r.tgt_high)],
         ['Analysten', isNum(r.tgt_n) ? String(r.tgt_n) : '–'],
-        ['Empfehlung', esc(REC[r.rec_key] || r.rec_key || '–'), isNum(r.rec_mean) ? 'Mittel ' + L.fmt(r.rec_mean) + ' auf der Skala 1 (kaufen) bis 5 (verkaufen)' : '']
+        ['Empfehlung', esc(REC[r.rec_key] || r.rec_key || '–'), isNum(r.rec_mean) ? 'Mittel ' + L.fmt(r.rec_mean) + ' auf der Skala 1 (kaufen) bis 5 (verkaufen)' : '', 'rec']
       ]);
+      h += '<div class="figwide" data-tgtfig hidden>' + fig('tgtline', 'Kurs und Kursziele', 'Zwölf Monate zurück und zwölf Monate voraus, in ' + ctx.PW + '. Gepunktet: Weg vom heutigen Kurs zu den Zielen.', '', 'tgt') + '</div>';
     } else h += '<p class="note">Für diese Aktie liegen keine Kursziele vor.</p>';
-    h += '<div data-est></div></section>';
+    h += '</section>';
 
-    h += '<section id="s-qual"><h3>' + f.qualityTitle + '</h3>' + f.quality + '</section>';
+    /* ── Wachstum ── */
+    h += '<section id="s-wachstum"><h3>Wachstum: bisher und erwartet</h3>' + C.tracks([
+      trow('Umsatz bisher, pro Jahr', 'rev_cagr', r.rev_cagr, null, cmp, p1s, ''),
+      trow('EBIT bisher, pro Jahr', 'ebit_cagr', r.ebit_cagr, null, cmp, p1s, ''),
+      trow('Umsatz erwartet, pro Jahr', 'rev_fc', r.rev_fc, null, cmp, p1s, ''),
+      trow('Gewinn je Aktie erwartet, pro Jahr', 'eps_fc', r.eps_fc, null, cmp, p1s, '')
+    ], { labels: trackLabels(cmp, '') });
+    h += '<div class="cgrid">' + fig('g_rev', 'Umsatz', '') + fig('g_ebit', 'EBIT', '') + fig('g_ni', 'Gewinn', '') +
+      fig('g_fcf', 'Free Cashflow', '') + fig('g_eps', 'Gewinn je Aktie', '') + '</div>' +
+      '<p class="note" data-needs>Kräftige Balken sind gemeldete Jahreswerte. Blass: Schätzung der Analysten für Jahr +1 und +2. Noch blasser: Hochrechnung des Screeners, die Rechenweise steht beim Info-Symbol jeder Grafik.</p>' +
+      '<div data-est></div></section>';
+
+    /* ── Rentabilität ── */
+    h += '<section id="s-rent"><h3>Rentabilität</h3>' + kpis([
+      ['Eigenkapitalrendite', pct(r.roe, 0), '', 'roe'], ['ROCE', pct(r.roce, 0), '', 'roce'], ['ROIC', pct(r.roic, 0), '', 'roic'],
+      ['EBIT-Marge', pct(r.m_ebit, 0), '', 'm_ebit'], ['Cashflow-Rendite', pct(r.fcf_yield), '', 'fcf_yield'], ['Renditeerwartung', pct(r.exp_ret), 'Cashflow-Rendite plus Wachstum', 'exp_ret']
+    ]) + '<h4>Heute, vor drei Jahren und im Vergleich</h4><div data-tracks="rent"></div>' +
+      '<h4>Kapitalrenditen im Zeitverlauf</h4><div class="cgrid four">' + fig('r_roe', 'Eigenkapitalrendite', '', '', 'roe') + fig('r_roce', 'ROCE', '', '', 'roce') +
+      fig('r_roic', 'ROIC', '', '', 'roic') + fig('r_roa', 'Gesamtkapitalrendite', '', '', 'roa') + '</div>' +
+      '<p class="note" data-needs>Grau: jedes Geschäftsjahr. Kräftig: das letzte. Gestrichelt: Median der Vergleichsgruppe heute' + (G.basis ? ' (' + esc(G.basis) + ' ' + esc(G.name) + ')' : '') +
+      '. Balken mit Kerbe reichen über das Bild hinaus.</p>' +
+      '<div class="figwide">' + fig('margins', 'Margen im Zeitverlauf', 'in Prozent vom Umsatz', '', 'm_ebit') + '</div></section>';
+
+    /* ── Bilanz ── */
+    h += '<section id="s-bilanz"><h3>Bilanz</h3>' + kpis([
+      ['Nettoschulden', L.fmtBig(r.net_debt) + ' ' + ctx.BG, '', 'net_debt'],
+      ['Nettoschulden / EBIT', isNum(r.nd_ebit) ? (r.nd_ebit <= 0 ? 'keine' : x1(r.nd_ebit) + '-fach') : '–', isNum(r.nd_ebit) && r.nd_ebit <= 0 ? 'mehr Liquidität als Schulden' : '', 'nd_ebit'],
+      ['Eigenkapitalquote', pct(r.eq_ratio, 0), '', 'eq_ratio'], ['Verschuldungsgrad', pct(r.debt_eq, 0), 'Finanzschulden zum Eigenkapital', 'debt_eq']
+    ]) + '<div data-tracks="bilanz"></div><div class="cgrid two">' + fig('balance', 'Eigenkapital, Schulden, liquide Mittel', '') +
+      fig('ndebit', 'Nettoschulden im Verhältnis zum EBIT', 'Vielfaches des Jahres-EBIT', '', 'nd_ebit') + '</div></section>';
+
+    /* ── Ausschüttung ── */
+    h += '<section id="s-aus"><h3>Ausschüttung</h3>' + kpis([
+      ['Dividendenrendite', pct(r.div_yield, 1), '', 'div_yield'], ['Ausschüttungsquote', pct(r.payout, 0), 'Dividende vom Gewinn', 'payout'],
+      ['Dividendenwachstum', pct(r.div_cagr5, 1, true), 'pro Jahr über 5 Jahre', 'div_cagr5'],
+      ['Erhöhungen in Folge', isNum(r.div_streak) ? r.div_streak + (r.div_streak === 1 ? ' Jahr' : ' Jahre') : '–', '', 'div_streak'],
+      ['Rückkaufrendite', pct(r.bb_yield, 1), 'Rückkäufe vom Börsenwert', 'bb_yield'],
+      ['Ausschüttungsrendite', pct(r.pay_yield, 1), 'Dividende plus Rückkäufe', 'pay_yield']
+    ]) + C.tracks([
+      trow('Dividendenrendite', 'div_yield', r.div_yield, null, cmp, p1, ''),
+      trow('Ausschüttungsrendite', 'pay_yield', r.pay_yield, null, cmp, p1, ''),
+      trow('Ausschüttungsquote', 'payout', r.payout, null, cmp, function (v) { return pct(v, 0); }, '')
+    ], { labels: trackLabels(cmp, '') }) +
+      '<div class="cgrid">' + fig('dps', 'Dividende je Aktie', 'in ' + L.curWord(r) + ' je Geschäftsjahr') + fig('payout', 'Ausschüttungen und Free Cashflow', '', '', 'payout_fcf') + fig('shares', 'Aktien im Umlauf', '') + '</div></section>';
+
+    /* ── Vergleichsgruppe ── */
+    h += '<section id="s-peers"><h3>' + lab('Vergleichsgruppe', 'peer') + '</h3>' + peersHtml(r, ctx) + '</section>';
+
+    /* ── Qualität ── */
+    h += '<section id="s-qual"><h3>Qualität: ' + lab(isNum(r.quality) ? r.quality + ' von 10 Punkten' : 'nicht berechenbar', 'quality') + '</h3><ul class="crit">';
+    CRITERIA.forEach(function (c, i) {
+      var q = r['q' + (i + 1)], v = r[c[1]];
+      var val = c[2] === 'pct' ? L.fmtPct(v) : c[2] === 'x' ? (isNum(v) ? L.fmt(v) + '-fach' : '–') : (v || '–');
+      h += '<li class="' + (q === 1 ? 'y' : q === 0 ? 'n' : 'na') + '"><span class="m">' + (q === 1 ? '✓' : q === 0 ? '✗' : '–') + '</span><span>' + lab(esc(c[0]), c[1]) + '</span><span class="num">' + esc(val) + '</span></li>';
+    });
+    h += '</ul>' + (isNum(r.q_n) && r.q_n < 10 ? '<p class="note">' + (10 - r.q_n) + ' Kriterien ließen sich mangels Daten nicht berechnen. Sie zählen als nicht erfüllt.</p>' : '') + '</section>';
+
     h += '<section id="s-vh"><h3>VH-System</h3>' + f.vh + '<h4>Technik</h4>' + f.technik + '</section>';
     h += '<section id="s-daten"><h3>Unternehmen und Daten</h3>' + kpis([
       ['Sektor', esc(r.sector || '–')], r.industry ? ['Branche', esc(r.industry)] : null, isNum(r.employees) ? ['Beschäftigte', L.fmt(r.employees, 0)] : null, r.country ? ['Land', esc(r.country)] : null
@@ -105,18 +229,49 @@
     return h;
   }
 
+  /* Ränge als Liste: dieselben Achsen wie das Spinnennetz, dazu Qualität und Kursverlauf, mit Zahl und Einordnung. */
   function profile(r, ctx) {
-    var L = ctx.L, p = function (v, d) { return L.fmtPct(v, d, true); };
-    var prof = isNum(r.roce) ? ['ROCE ' + L.fmtPct(r.roce, 0), r.rk_roce] : ['Eigenkapitalrendite ' + L.fmtPct(r.roe, 0), r.rk_roe];
+    var L = ctx.L, p = function (v, d) { return L.fmtPct(v, d, true); }, G = ctx.cmp.G.rows;
+    function pm(key) { var m = L.medianOf(G, key, 5); return m === null ? null : Math.round(m); }
+    var roce = isNum(r.rk_roce);
     return C.meters([
-      { name: 'Bewertung', detail: isNum(r.upside) ? 'Fair Value ' + p(r.upside, 0) + ' zum Kurs' : '', rank: r.rk_val },
-      { name: 'Qualität', detail: isNum(r.quality) ? r.quality + ' von 10 Punkten' : '', rank: r.rk_q },
-      { name: 'Wachstum bisher', detail: isNum(r.rev_cagr) ? 'Umsatz ' + p(r.rev_cagr, 1) + ' pro Jahr' : '', rank: r.rk_gr },
-      { name: 'Wachstum erwartet', detail: isNum(r.eps_fc) ? 'Gewinn je Aktie ' + p(r.eps_fc, 1) + ' pro Jahr' : '', rank: r.rk_grf },
-      { name: 'Rentabilität', detail: isNum(prof[1]) ? prof[0] : '', rank: prof[1] },
-      { name: 'Bilanz', detail: isNum(r.nd_ebit) ? (r.nd_ebit <= 0 ? 'mehr Liquidität als Schulden' : 'Nettoschulden ' + L.fmt(r.nd_ebit) + '-fach EBIT') : '', rank: r.rk_bal },
-      { name: 'Kursverlauf', detail: isNum(r.chg_1y) ? '1 Jahr ' + p(r.chg_1y, 0) : '', rank: r.rk_mom }
+      { name: 'Bewertung', label: lab('Bewertung', 'ax_val'), detail: isNum(r.upside) ? 'Fair Value ' + p(r.upside, 0) + ' zum Kurs' : '', rank: r.rk_val, peer: pm('rk_val') },
+      { name: 'Wachstum erwartet', label: lab('Wachstum erwartet', 'ax_grf'), detail: isNum(r.eps_fc) ? 'Gewinn je Aktie ' + p(r.eps_fc, 1) + ' pro Jahr' : '', rank: r.rk_grf, peer: pm('rk_grf') },
+      { name: 'Wachstum bisher', label: lab('Wachstum bisher', 'ax_gr'), detail: isNum(r.rev_cagr) ? 'Umsatz ' + p(r.rev_cagr, 1) + ' pro Jahr' : '', rank: r.rk_gr, peer: pm('rk_gr') },
+      { name: 'Rentabilität', label: lab('Rentabilität', 'ax_prof'), detail: roce ? 'ROCE ' + L.fmtPct(r.roce, 0) : isNum(r.rk_roe) ? 'Eigenkapitalrendite ' + L.fmtPct(r.roe, 0) : '', rank: roce ? r.rk_roce : r.rk_roe, peer: pm(roce ? 'rk_roce' : 'rk_roe') },
+      { name: 'Bilanz', label: lab('Bilanz', 'ax_bal'), detail: isNum(r.nd_ebit) ? (r.nd_ebit <= 0 ? 'mehr Liquidität als Schulden' : 'Nettoschulden ' + L.fmt(r.nd_ebit) + '-fach EBIT') : '', rank: r.rk_bal, peer: pm('rk_bal') },
+      { name: 'Ausschüttung', label: lab('Ausschüttung', 'ax_pay'), detail: isNum(r.pay_yield) ? 'Dividende und Rückkäufe ' + L.fmtPct(r.pay_yield, 1) : '', rank: r.rk_pay, peer: pm('rk_pay') },
+      { name: 'Qualität', label: lab('Qualität', 'ax_q'), detail: isNum(r.quality) ? r.quality + ' von 10 Punkten' : '', rank: r.rk_q, peer: pm('rk_q') },
+      { name: 'Kursverlauf', label: lab('Kursverlauf', 'ax_mom'), detail: isNum(r.chg_1y) ? '1 Jahr ' + p(r.chg_1y, 0) : '', rank: r.rk_mom, peer: pm('rk_mom') }
     ]);
+  }
+
+  function takeawaysHtml(r, ctx) {
+    var t = ctx.L.takeaways(r, ctx.cmp.PM), esc = ctx.esc;
+    function list(cls, items, none) {
+      return '<ul class="take ' + cls + '">' + (items.length ? items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') : '<li class="none">' + none + '</li>') + '</ul>';
+    }
+    return '<h4>' + lab('Stärken und Risiken', 'takeaways') + '</h4><div class="takes"><div><h5>Stärken</h5>' + list('plus', t.plus, 'Keine nach den festen Schwellen.') +
+      '</div><div><h5>Risiken</h5>' + list('minus', t.minus, 'Keine nach den festen Schwellen.') + '</div></div>';
+  }
+
+  /* Karten der größten Aktien der Vergleichsgruppe, die eigene zuerst. Antippen öffnet die Aktie. */
+  function peersHtml(r, ctx) {
+    var L = ctx.L, esc = ctx.esc, G = ctx.cmp.G;
+    if (!G.basis) return '<p class="note">Für diese Aktie gibt es keine Vergleichsgruppe: Branche und Sektor sind unbekannt oder zu klein.</p>';
+    var withData = G.rows.filter(function (x) { return x.hist_years > 0; });
+    var top = L.largest(withData, 8), h = '<p class="note">' + esc(G.basis) + ' „' + esc(G.name) + '“: ' + G.rows.length.toLocaleString('de-AT') + ' weitere Aktien der Liste, davon ' + withData.length.toLocaleString('de-AT') +
+      ' mit Bilanzdaten. Unten die größten nach Gewicht im ETF. Das Netz zeigt dieselben sechs Ränge wie oben.</p><div class="pcards">';
+    function card(x, self) {
+      var capital = isNum(x.roce) || isNum(x.roic) ? [['ROCE', L.fmtPct(x.roce, 0)], ['ROIC', L.fmtPct(x.roic, 0)]] : [['Eigenkapitalrendite', L.fmtPct(x.roe, 0)]];
+      var kv = [['Erwartetes KGV', isNum(x.fpe1) && x.fpe1 > 0 ? L.fmt(x.fpe1) : '–']].concat(capital, [
+        ['Gewinn erwartet', L.fmtPct(x.eps_fc, 0, true)], ['Qualität', isNum(x.quality) ? x.quality + ' von 10' : '–'], ['Zum Fair Value', L.fmtPct(x.upside, 0, true)]]);
+      var body = '<span class="tk">' + esc(x.ticker) + (L.ctryOf(x) !== 'US' ? '<span class="cc">' + esc(L.ctryOf(x)) + '</span>' : '') + '</span><span class="co">' + esc(x.name) + '</span>' +
+        C.radarMini(L.radarValues(x), 96, self ? S1 : S2) + '<span class="pk">' + kv.map(function (p) { return '<span><span>' + p[0] + '</span><b class="num">' + p[1] + '</b></span>'; }).join('') + '</span>';
+      return self ? '<div class="pcard self" aria-label="Diese Aktie">' + body + '</div>' : '<button type="button" class="pcard" data-t="' + esc(x.ticker) + '">' + body + '</button>';
+    }
+    h += card(r, true) + top.map(function (x) { return card(x, false); }).join('') + '</div>';
+    return h;
   }
 
   /* ── Diagramme ── */
@@ -197,48 +352,161 @@
     });
   }
 
-  function yearsAxis(fy, extra) { return fy.end.map(year).concat(extra || []); }
+  /* Kurs der letzten zwölf Monate und die Kursziele der Analysten in zwölf Monaten: Mittel, höchstes und tiefstes Ziel. */
+  function targetChart(rootEl, det, r, ctx) {
+    var L = ctx.L, el = slot(rootEl, 'tgtline'), wrap = rootEl.querySelector('[data-tgtfig]'), d = det && det.d;
+    if (!el || !wrap || !d || d.t.length < 30 || !isNum(r.tgt_mean)) return;
+    var n = d.t.length, from = Math.max(0, n - 262), t = d.t.slice(from), c = d.c.slice(from), t0 = t[t.length - 1], p0 = c[c.length - 1], t1 = t0 + 365;
+    function to(name, v, color) { return isNum(v) ? { name: name, type: 'line', x: [t0, t1], y: [p0, v], color: color, estFrom: 0, end: true } : null; }
+    wrap.hidden = false;
+    C.xy(el, { title: 'Kurs und Kursziele der Analysten', h: 240, x: t.concat([t1]), minPoints: 2, mr: 64,
+      series: [{ name: 'Kurs', type: 'line', y: c.concat([null]), color: S1 }, to('Kursziel im Mittel', r.tgt_mean, S3),
+        to('Höchstes Ziel', r.tgt_high, CTX), to('Tiefstes Ziel', r.tgt_low, CTX)].filter(Boolean),
+      vfmt: function (v) { return L.fmtPrice(v); } });
+  }
 
-  function multiple(rootEl, det, r, ctx, key, now, fwd) {
+  function yearsAxis(fy, extra) { return fy.end.map(year).concat(extra || []); }
+  function plus(k) { return '+' + (k + 1); }
+  /* Stufe je Schätzwert: 1 = Konsens der Analysten (die ersten `analyst` Werte), 2 = Hochrechnung. */
+  function levels(values, analyst) { return (values || []).map(function (_, k) { return k < analyst ? 1 : 2; }); }
+  function estLegend(lv) {
+    var out = [];
+    if (lv.indexOf(1) >= 0) out.push({ name: 'Schätzung der Analysten', type: 'bar', color: S1, opacity: 0.5 });
+    if (lv.indexOf(2) >= 0) out.push({ name: 'Hochrechnung', type: 'bar', color: S1, opacity: 0.26 });
+    return out;
+  }
+  function trimEst(values) {                  /* Schätzreihe bis zum letzten vorhandenen Wert */
+    var a = (values || []).map(function (v) { return isNum(v) ? v : null; }), j = C.lastIndex(a);
+    return a.slice(0, j + 1);
+  }
+
+  function multiple(rootEl, det, r, ctx, key, now, fwd, analyst) {
     var L = ctx.L, fy = det.fy, hist = fy[key], med = fy.med && fy.med[key];
-    var x = yearsAxis(fy, ['heute'].concat(fwd ? ['+1', '+2', '+3', '+4', '+5'] : []));
-    var y = hist.concat([isNum(now) && now > 0 ? now : null]).concat(fwd || []);
+    fwd = trimEst((fwd || []).map(function (v) { return isNum(v) && v > 0 ? v : null; }));
+    var lv = levels(fwd, analyst || 0);
+    var x = yearsAxis(fy, ['heute'].concat(fwd.map(function (_, k) { return plus(k); })));
+    var y = hist.concat([isNum(now) && now > 0 ? now : null]).concat(fwd);
     var n0 = hist.length;
     var sorted = hist.filter(function (v) { return isNum(v) && v > 0; }).sort(function (a, b) { return a - b; }), m = sorted.length;
     var rawMed = m ? (m % 2 ? sorted[(m - 1) / 2] : (sorted[m / 2 - 1] + sorted[m / 2]) / 2) : null;
     var limited = isNum(med) && isNum(rawMed) && Math.abs(rawMed - med) > 0.011 * med;      /* Median wurde für den Fair Value begrenzt */
     var cap = Math.max(isNum(med) ? med : 0, isNum(rawMed) ? rawMed : 0, isNum(now) ? now : 0) * 2.6 || Infinity;
-    var clip = y.map(function (v) { return isNum(v) && v > cap; }), any = clip.some(Boolean);
+    var clip = y.map(function (v) { return isNum(v) && v > cap; });
     var parts = [];
     if (isNum(now) && now > 0) parts.push('heute ' + L.fmt(now));
     if (isNum(rawMed)) parts.push('Median ' + L.fmt(rawMed));
     setSub(rootEl, 'm_' + key, parts.join(', '));
     C.xy(slot(rootEl, 'm_' + key), {
       title: 'Bewertungskennzahl im Zeitverlauf', h: 170, band: true, x: x, minPoints: 2, xanchor: n0,
-      series: [{ name: 'Wert', type: 'bar', y: y.map(function (v, i) { return clip[i] ? cap : v; }), clip: clip, color: S1,
-        colors: y.map(function (_, i) { return i < n0 ? CTX2 : null; }), est: y.map(function (_, i) { return i > n0; }) }],
+      series: [{ name: 'Wert', type: 'bar', quiet: true, y: y.map(function (v, i) { return clip[i] ? cap : v; }), clip: clip, color: S1,
+        colors: y.map(function (_, i) { return i < n0 ? CTX2 : null; }), est: y.map(function (_, i) { return i > n0 ? lv[i - n0 - 1] : 0; }) }],
       refs: isNum(med) ? [{ y: med, label: (limited ? 'angesetzt ' : 'Median ') + L.fmt(med), right: 1 }] : [],
       vfmt: function (v, s, i) { return L.fmt(isNum(i) ? y[i] : v); }
     });
   }
 
-  function money(rootEl, id, fy, key, est, perShare, ctx) {
-    var L = ctx.L, hist = fy[key], y = hist.concat(est || []), n0 = hist.length;
-    var x = yearsAxis(fy, (est || []).map(function (_, k) { return '+' + (k + 1); }));
+  /* Eine Rendite je Geschäftsjahr als Balken, dazu der Median der Vergleichsgruppe als Linie: eigene Vergangenheit und
+     Branche in einem Bild. Ausreißer (Jahre mit kaum Kapital oder hohem Verlust) werden gekappt, sonst verschwindet der Rest. */
+  function returnChart(rootEl, id, fy, key, ctx) {
+    var L = ctx.L, cmp = ctx.cmp, el = slot(rootEl, id), hist = (fy[key] || []).map(function (v) { return isNum(v) ? v : null; });
+    if (!el) return;
+    var j = C.lastIndex(hist), now = j >= 0 ? hist[j] : null, past = j >= 3 ? hist[j - 3] : null, peer = cmp.PM[key];
+    if (C.countValid(hist) < 2) { el.innerHTML = '<p class="note">Nicht berechenbar' + (key === 'roic' || key === 'roce' ? ': für Banken und Versicherer nicht aussagekräftig oder es fehlen Angaben.' : '.') + '</p>'; return; }
+    var abs = hist.filter(isNum).map(Math.abs).sort(function (a, b) { return a - b; }), mid = abs[Math.floor(abs.length / 2)];
+    var cap = Math.max(10, 2.5 * Math.max(Math.abs(now || 0), Math.abs(isNum(peer) ? peer : 0), mid));
+    var clip = hist.map(function (v) { return isNum(v) && Math.abs(v) > cap; });
+    var parts = ['heute ' + L.fmtPct(now, 1)];
+    if (isNum(past)) parts.push('vor 3 Jahren ' + L.fmtPct(past, 1));
+    setSub(rootEl, id, parts.join(', '));
+    C.xy(el, {
+      title: 'Rendite je Geschäftsjahr', h: 170, band: true, x: yearsAxis(fy), minPoints: 2, zero: true,
+      series: [{ name: 'Wert', type: 'bar', quiet: true, y: hist.map(function (v, i) { return clip[i] ? (v < 0 ? -cap : cap) : v; }), clip: clip, color: S1,
+        colors: hist.map(function (_, i) { return i === j ? null : CTX2; }) }],
+      refs: isNum(peer) ? [{ y: peer, label: (cmp.G.basis || 'Branche') + ' ' + L.fmtPct(peer, 0), right: 1 }] : [],
+      vfmt: function (v, s, i) { return L.fmtPct(isNum(i) ? hist[i] : v, 1); }
+    });
+  }
+
+  /* Jahreswerte als Balken, dahinter die Schätzungen. analyst = wie viele Schätzwerte direkt von Analysten stammen. */
+  function money(rootEl, id, fy, key, est, analyst, perShare, ctx) {
+    var L = ctx.L, hist = fy[key];
+    est = trimEst(est);
+    var lv = levels(est, analyst || 0), y = hist.concat(est), n0 = hist.length;
+    var x = yearsAxis(fy, est.map(function (_, k) { return plus(k); }));
     var u = perShare ? { div: 1, name: '' } : C.unit(C.maxAbs([y]));
     var g10 = C.growth(hist, Math.min(10, C.lastIndex(hist))), g3 = C.growth(hist, 3), parts = [perShare ? 'in ' + ctx.PW : 'in ' + u.name + ' ' + ctx.BG];
     if (isNum(g10)) parts.push(L.fmtPct(g10, 1, true) + ' pro Jahr über ' + Math.min(10, C.lastIndex(hist)) + ' Jahre');
     if (isNum(g3)) parts.push(L.fmtPct(g3, 1, true) + ' über 3 Jahre');
     setSub(rootEl, id, parts.join(', '));
     C.xy(slot(rootEl, id), {
-      title: 'Jahreswerte', h: 190, band: true, x: x, div: u.div, minPoints: 2, xanchor: n0 - 1,
-      series: [{ name: perShare ? 'je Aktie' : 'Jahreswert', type: 'bar', y: y, color: S1, est: y.map(function (_, i) { return i >= n0; }) }],
+      title: 'Jahreswerte', h: 190, band: true, x: x, div: u.div, minPoints: 2, xanchor: n0 - 1, legendExtra: estLegend(lv),
+      series: [{ name: 'Gemeldet', type: 'bar', y: y, color: S1, est: y.map(function (_, i) { return i >= n0 ? lv[i - n0] : 0; }) }],
       vfmt: function (v) { return perShare ? L.fmt(v, 2) + ' ' + ctx.PS : C.de(v / u.div, 1) + ' ' + u.name + ' ' + ctx.BG; }
     });
   }
 
+  /* Was sich ohne Zeitreihen zeichnen lässt: Spinnennetz und der Vergleich mit den größten der Branche. */
+  function mountStatic(rootEl, r, ctx) {
+    var L = ctx.L, cmp = ctx.cmp, el = slot(rootEl, 'radar');
+    if (el) {
+      var series = [{ name: r.ticker, color: S1, values: L.radarValues(r) }];
+      if (cmp.G.basis) series.push({ name: cmp.G.basis + ' (Median)', color: S2, values: L.radarMedian(cmp.G.rows) });
+      C.radar(el, { title: 'Profil von ' + r.ticker, axes: L.AXES.map(function (a) { return { name: a.name, lines: a.lines }; }), series: series,
+        vfmt: function (v) { return 'Rang ' + Math.round(v); }, empty: 'Für das Profil fehlen die Daten: Bilanzen oder Schätzungen liegen noch nicht vor.' });
+    }
+    var pe = slot(rootEl, 'peerpe'), wrap = rootEl.querySelector('[data-peerfig]');
+    if (pe && wrap && cmp.G.basis) {
+      var list = L.largest(cmp.G.rows.filter(function (x) { return isNum(x.fpe1) && x.fpe1 > 0; }), 7);
+      if (list.length >= 3 && isNum(r.fpe1) && r.fpe1 > 0) {
+        var all = [r].concat(list), med = cmp.PM.fpe1, cap = (isNum(med) ? med : r.fpe1) * 4, y = all.map(function (x) { return x.fpe1; });
+        var clip = y.map(function (v) { return v > cap; });
+        wrap.hidden = false;
+        setSub(rootEl, 'peerpe', 'Kurs geteilt durch den erwarteten Gewinn je Aktie im Jahr +1. Die größten Aktien der Gruppe nach Gewicht im ETF.');
+        C.xy(pe, { title: 'Erwartetes KGV im Vergleich', h: 200, band: true, x: all.map(function (x) { return x.ticker; }), xname: 'Aktie', minPoints: 1, xw: 46,
+          xfmt: function (t) { return String(t).split('.')[0].slice(0, 6); }, tipHead: function (i) { return all[i].ticker + ' · ' + all[i].name; },
+          series: [{ name: 'Erwartetes KGV', type: 'bar', y: y.map(function (v, i) { return clip[i] ? cap : v; }), clip: clip, color: CTX2, colors: all.map(function (_, i) { return i === 0 ? S1 : null; }) }],
+          refs: isNum(med) ? [{ y: med, label: 'Median der Gruppe ' + L.fmt(med), right: 1 }] : [], vfmt: function (v, s, i) { return L.fmt(isNum(i) ? y[i] : v); } });
+      }
+    }
+  }
+
+  /* Vergleichszeilen, die den Wert von vor drei Jahren aus den Jahresreihen brauchen. */
+  function mountTracks(rootEl, r, fy, ctx) {
+    var L = ctx.L, cmp = ctx.cmp, has = fy && fy.end && fy.end.length;
+    function past(key) {
+      if (!has || !fy[key]) return null;
+      var j = C.lastIndex(fy[key]);
+      return j >= 3 && isNum(fy[key][j - 3]) ? fy[key][j - 3] : null;
+    }
+    function now(key) { if (isNum(r[key])) return r[key]; var a = has && fy[key], j = a ? C.lastIndex(a) : -1; return j >= 0 ? a[j] : null; }
+    function p0(v) { return L.fmtPct(v, 1); }
+    var word = 'vor 3 J.', lab = trackLabels(cmp, 'Vor drei Jahren'), el = rootEl.querySelector('[data-tracks="rent"]');
+    if (el) {
+      el.innerHTML = C.tracks([
+        trow('Eigenkapitalrendite', 'roe', now('roe'), past('roe'), cmp, p0, word),
+        trow('ROCE', 'roce', now('roce'), past('roce'), cmp, p0, word),
+        trow('ROIC', 'roic', now('roic'), past('roic'), cmp, p0, word),
+        trow('Gesamtkapitalrendite', 'roa', now('roa'), past('roa'), cmp, p0, word),
+        trow('EBIT-Marge', 'm_ebit', now('m_ebit'), past('m_ebit'), cmp, p0, word),
+        trow('Nettomarge', 'm_ni', now('m_ni'), past('m_ni'), cmp, p0, word),
+        trow('Free-Cashflow-Marge', 'm_fcf', now('m_fcf'), past('m_fcf'), cmp, p0, word)
+      ], { labels: lab }) || '<p class="note">Keine Rendite berechenbar: Es fehlen Bilanzdaten.</p>';
+    }
+    var eb = rootEl.querySelector('[data-tracks="bilanz"]');
+    if (eb) {
+      var eqPast = null;
+      if (has && fy.eq && fy.assets) { var j = C.lastIndex(fy.assets); if (j >= 3 && isNum(fy.eq[j - 3]) && fy.assets[j - 3] > 0) eqPast = fy.eq[j - 3] / fy.assets[j - 3] * 100; }
+      eb.innerHTML = C.tracks([
+        trow('Nettoschulden / EBIT', 'nd_ebit', r.nd_ebit, past('nd_ebit'), cmp, function (v) { return (Math.abs(v) < 0.05 ? '0,0' : L.fmt(v)) + '-fach'; }, word),
+        trow('Verschuldungsgrad', 'debt_eq', isNum(r.debt_eq) ? r.debt_eq : now('de'), past('de'), cmp, function (v) { return L.fmtPct(v, 0); }, word, { med: 'debt_eq' }),
+        trow('Eigenkapitalquote', 'eq_ratio', r.eq_ratio, eqPast, cmp, function (v) { return L.fmtPct(v, 0); }, word)
+      ], { labels: lab });
+    }
+  }
+
   function mount(rootEl, r, det, ctx) {
     ctx.PS = ctx.L.curOf(r); ctx.BG = ctx.L.curOf(r, true); ctx.PW = ctx.L.curWord(r);
+    if (!ctx.cmp) ctx.cmp = compare(r, ctx);
     var L = ctx.L, nodata = rootEl.querySelector('[data-nodata]');
     if (!rootEl.__nav) {
       rootEl.__nav = true;
@@ -249,33 +517,38 @@
     }
     rootEl.classList.toggle('nodata', !det);
     if (nodata) nodata.hidden = !!det;
+    mountStatic(rootEl, r, ctx);
+    var fy = (det && det.fy) || {}, has = !!(fy.end && fy.end.length >= 2);
+    mountTracks(rootEl, r, fy, ctx);
     if (!det) return;
-    var fy = det.fy || {}, has = fy.end && fy.end.length >= 2;
     rootEl.classList.toggle('nofy', !has);
 
     if (det.w && det.w.t.length > 2) priceCharts(rootEl, det.w, r, ctx, 'pxw', true);
     if (det.d && det.d.t.length > 2) priceCharts(rootEl, det.d, r, ctx, 'pxd', false);
+    targetChart(rootEl, det, r, ctx);
     if (!has) return;
 
-    fairValueLine(rootEl, det, r, ctx);
-    multiple(rootEl, det, r, ctx, 'pe', r.pe_ttm, [r.fpe1, r.fpe2, r.fpe3, r.fpe4, r.fpe5].map(function (v) { return isNum(v) ? v : null; }));
-    multiple(rootEl, det, r, ctx, 'ev_ebit', r.ev_ebit);
-    multiple(rootEl, det, r, ctx, 'p_ocf', r.p_ocf);
-    multiple(rootEl, det, r, ctx, 'p_fcf', r.p_fcf);
+    var E = fy.est || {}, nEps = isNum(E.n_eps) ? E.n_eps : 2, nRev = isNum(E.n_rev) ? E.n_rev : 2;
+    var ev = isNum(r.mcap) ? r.mcap + (isNum(r.net_debt) ? r.net_debt : 0) : null;
+    function ratio(top, arr) { return (arr || []).map(function (v) { return isNum(top) && isNum(v) && v > 0 ? top / v : null; }); }
 
-    money(rootEl, 'g_rev', fy, 'rev', (fy.est.rev || []).filter(isNum), false, ctx);
-    money(rootEl, 'g_ebit', fy, 'ebit', null, false, ctx);
-    money(rootEl, 'g_ni', fy, 'ni', null, false, ctx);
-    money(rootEl, 'g_fcf', fy, 'fcf', null, false, ctx);
-    money(rootEl, 'g_eps', fy, 'eps', (fy.est.eps || []).filter(isNum), true, ctx);
+    fairValueLine(rootEl, det, r, ctx);
+    multiple(rootEl, det, r, ctx, 'pe', r.pe_ttm, [r.fpe1, r.fpe2, r.fpe3, r.fpe4, r.fpe5], nEps);
+    multiple(rootEl, det, r, ctx, 'ev_ebit', r.ev_ebit, ratio(ev, E.ebit), 0);
+    multiple(rootEl, det, r, ctx, 'p_ocf', r.p_ocf, ratio(r.mcap, E.ocf), 0);
+    multiple(rootEl, det, r, ctx, 'p_fcf', r.p_fcf, ratio(r.mcap, E.fcf), 0);
+
+    money(rootEl, 'g_rev', fy, 'rev', E.rev, nRev, false, ctx);
+    money(rootEl, 'g_ebit', fy, 'ebit', E.ebit, 0, false, ctx);
+    money(rootEl, 'g_ni', fy, 'ni', E.ni, 0, false, ctx);
+    money(rootEl, 'g_fcf', fy, 'fcf', E.fcf, 0, false, ctx);
+    money(rootEl, 'g_eps', fy, 'eps', E.eps, nEps, true, ctx);
 
     var yrs = yearsAxis(fy), pctFmt = function (v) { return L.fmtPct(v, 1); };
     C.xy(slot(rootEl, 'margins'), { title: 'Margen', h: 220, band: true, x: yrs, minPoints: 2, vfmt: pctFmt, zero: true, series: [
       { name: 'EBIT-Marge', type: 'line', y: fy.m_ebit, color: S1, end: true }, { name: 'Nettomarge', type: 'line', y: fy.m_ni, color: S2, end: true },
       { name: 'Free-Cashflow-Marge', type: 'line', y: fy.m_fcf, color: S3, end: true }] });
-    C.xy(slot(rootEl, 'returns'), { title: 'Kapitalrenditen', h: 220, band: true, x: yrs, minPoints: 2, vfmt: pctFmt, zero: true,
-      refs: [{ y: 15, label: 'Schwelle im Qualitätsscore: 15 %' }], series: [
-        { name: 'Eigenkapitalrendite', type: 'line', y: fy.roe, color: S1, end: true }, { name: 'ROCE', type: 'line', y: fy.roce, color: S2, end: true }] });
+    ['roe', 'roce', 'roic', 'roa'].forEach(function (k) { returnChart(rootEl, 'r_' + k, fy, k, ctx); });
 
     var ub = C.unit(C.maxAbs([fy.eq, fy.debt, fy.cash])), bfmt = function (v) { return C.de(v / ub.div, 1) + ' ' + ub.name + ' ' + ctx.BG; };
     setSub(rootEl, 'balance', 'in ' + ub.name + ' ' + ctx.BG + ', jeweils zum Ende des Geschäftsjahres');
@@ -287,9 +560,12 @@
       empty: 'Nicht berechenbar: kein positives EBIT oder keine Angaben zu Schulden.' });
 
     var paid = C.countValid(fy.dps.filter(function (v) { return v > 0; }));
-    if (paid) C.xy(slot(rootEl, 'dps'), { title: 'Dividende je Aktie', h: 190, band: true, x: yrs, minPoints: 1, vfmt: function (v) { return L.fmt(v, 2) + ' ' + ctx.PS; },
-      series: [{ name: 'Dividende je Aktie', type: 'bar', y: fy.dps, color: S1 }] });
-    else slot(rootEl, 'dps').innerHTML = '<p class="note">Keine Dividende in den letzten Jahren.</p>';
+    if (paid) {
+      var de = trimEst(E.dps), dlv = levels(de, 0), dy = fy.dps.concat(de), dn = fy.dps.length;
+      C.xy(slot(rootEl, 'dps'), { title: 'Dividende je Aktie', h: 190, band: true, x: yearsAxis(fy, de.map(function (_, k) { return plus(k); })), minPoints: 1, xanchor: dn - 1,
+        legendExtra: estLegend(dlv), vfmt: function (v) { return L.fmt(v, 2) + ' ' + ctx.PS; },
+        series: [{ name: 'Gezahlt', type: 'bar', y: dy, color: S1, est: dy.map(function (_, i) { return i >= dn ? dlv[i - dn] : 0; }) }] });
+    } else slot(rootEl, 'dps').innerHTML = '<p class="note">Keine Dividende in den letzten Jahren.</p>';
     var up = C.unit(C.maxAbs([fy.div, fy.bb, fy.fcf]));
     setSub(rootEl, 'payout', 'in ' + up.name + ' ' + ctx.BG + '. Liegt die Linie über den Balken, ist die Ausschüttung aus dem Cashflow gedeckt.');
     C.xy(slot(rootEl, 'payout'), { title: 'Ausschüttungen und Free Cashflow', h: 210, band: true, x: yrs, div: up.div, minPoints: 2,
@@ -301,19 +577,19 @@
     C.xy(slot(rootEl, 'shares'), { title: 'Aktien im Umlauf', h: 190, band: true, x: yrs, div: us.div, minPoints: 2, zero: true,
       vfmt: function (v) { return C.de(v / us.div, 2) + ' ' + us.name; }, series: [{ name: 'Aktien im Umlauf', type: 'line', y: fy.sh, color: S1, end: true }] });
 
-    /* Schätzungen als Tabelle: die Zahlen hinter den blassen Balken */
-    var est = rootEl.querySelector('[data-est]'), e = fy.est || {}, lastRev = fy.rev[C.lastIndex(fy.rev)], lastEps = fy.eps[C.lastIndex(fy.eps)];
-    if (est && (isNum(e.eps && e.eps[0]) || isNum(e.rev && e.rev[0]))) {
-      var uu = C.unit(C.maxAbs([e.rev, [lastRev]])), rows = '', prevR = lastRev, prevE = lastEps;
+    /* Schätzungen als Tabelle: die Zahlen hinter den blassen Balken der Analysten */
+    var est = rootEl.querySelector('[data-est]'), lastRev = fy.rev[C.lastIndex(fy.rev)], lastEps = fy.eps[C.lastIndex(fy.eps)];
+    if (est && (isNum(E.eps && E.eps[0]) || isNum(E.rev && E.rev[0]))) {
+      var uu = C.unit(C.maxAbs([(E.rev || []).slice(0, 2), [lastRev]])), rows = '', prevR = lastRev, prevE = lastEps;
       for (var k = 0; k < 2; k++) {
-        var ev = e.eps[k], rv = e.rev[k];
+        var evk = (E.eps || [])[k], rv = (E.rev || [])[k];
         rows += '<div class="k">Jahr +' + (k + 1) + '</div><div class="num">' + (isNum(rv) ? C.de(rv / uu.div, 1) + ' ' + uu.name + ' ' + ctx.BG + (isNum(prevR) && prevR > 0 ? ' <span class="dim">(' + L.fmtPct((rv / prevR - 1) * 100, 1, true) + ')</span>' : '') : '–') +
-          '</div><div class="num">' + (isNum(ev) ? L.fmt(ev, 2) + ' ' + ctx.PS + (isNum(prevE) && prevE > 0 ? ' <span class="dim">(' + L.fmtPct((ev / prevE - 1) * 100, 1, true) + ')</span>' : '') : '–') + '</div>';
-        prevR = rv; prevE = ev;
+          '</div><div class="num">' + (isNum(evk) ? L.fmt(evk, 2) + ' ' + ctx.PS + (isNum(prevE) && prevE > 0 ? ' <span class="dim">(' + L.fmtPct((evk / prevE - 1) * 100, 1, true) + ')</span>' : '') : '–') + '</div>';
+        prevR = rv; prevE = evk;
       }
-      est.innerHTML = '<h4>Schätzungen</h4><div class="kv"><div class="h"></div><div class="h">Umsatz</div><div class="h">Gewinn je Aktie</div>' + rows + '</div><p class="note">In Klammern: Veränderung zum Vorjahr. Jahr +1 ist das laufende Geschäftsjahr.</p>';
+      est.innerHTML = '<h4>' + lab('Schätzungen der Analysten', 'est') + '</h4><div class="kv"><div class="h"></div><div class="h">Umsatz</div><div class="h">Gewinn je Aktie</div>' + rows + '</div><p class="note">In Klammern: Veränderung zum Vorjahr. Jahr +1 ist das laufende Geschäftsjahr.</p>';
     }
   }
 
-  root.ScreenerStock = { page: page, mount: mount, nav: nav, SECTIONS: SECTIONS };
+  root.ScreenerStock = { page: page, mount: mount, nav: nav, SECTIONS: SECTIONS, CRITERIA: CRITERIA, MED_KEYS: MED_KEYS };
 })(typeof self !== 'undefined' ? self : this);

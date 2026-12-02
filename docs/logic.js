@@ -244,6 +244,86 @@
     return age === 0 ? 'am letzten Handelstag' : age === 1 ? 'vor 1 Handelstag' : 'vor ' + age + ' Handelstagen';
   }
 
+  /* ── Vergleichsgruppe: Aktien derselben Branche, bei zu wenigen der Sektor ── */
+  function median(values) {
+    var v = values.filter(function (x) { return num(x) !== null; }).sort(function (a, b) { return a - b; }), m = v.length;
+    return m ? (m % 2 ? v[(m - 1) / 2] : (v[m / 2 - 1] + v[m / 2]) / 2) : null;
+  }
+  /* Median einer Kennzahl über Zeilen; null, wenn weniger als `min` Werte vorliegen (ein Median aus zwei Aktien sagt nichts). */
+  function medianOf(rows, key, min) {
+    var v = [];
+    rows.forEach(function (r) { var x = typeof key === 'function' ? key(r) : r[key]; if (num(x) !== null) v.push(x); });
+    return v.length >= (min === undefined ? 3 : min) ? median(v) : null;
+  }
+  var PEER_MIN = 8;
+  function peersOf(row, rows) {
+    function withData(list) { return list.filter(function (r) { return r.hist_years > 0; }).length; }
+    var own = row.peer ? rows.filter(function (r) { return r !== row && r.peer === row.peer; }) : [];
+    if (withData(own) >= PEER_MIN) return { basis: 'Branche', name: row.peer, rows: own };
+    var sec = row.sector ? rows.filter(function (r) { return r !== row && r.sector === row.sector; }) : [];
+    if (withData(sec) >= PEER_MIN) return { basis: 'Sektor', name: row.sector, rows: sec };
+    return { basis: null, name: '', rows: [] };
+  }
+  /* Die größten Aktien der Gruppe nach Gewicht im ETF; ohne Gewicht (nur im S&P 500) nach Börsenwert hintenan. */
+  function largest(rows, count) {
+    return rows.slice().sort(function (a, b) {
+      var wa = num(a.w), wb = num(b.w);
+      if (wa !== null || wb !== null) return (wb === null ? -1 : wb) - (wa === null ? -1 : wa);
+      return (num(b.mcap) || 0) - (num(a.mcap) || 0);
+    }).slice(0, count);
+  }
+  /* Rang der Rentabilität: ROCE, ersatzweise Eigenkapitalrendite (Banken haben kein ROCE). */
+  function profitRank(r) { return num(r.rk_roce) !== null ? r.rk_roce : num(r.rk_roe); }
+  var AXES = [
+    { key: 'ax_val', name: 'Bewertung', rank: function (r) { return num(r.rk_val); } },
+    { key: 'ax_grf', name: 'Wachstum erwartet', lines: ['Wachstum', 'erwartet'], rank: function (r) { return num(r.rk_grf); } },
+    { key: 'ax_gr', name: 'Wachstum bisher', lines: ['Wachstum', 'bisher'], rank: function (r) { return num(r.rk_gr); } },
+    { key: 'ax_prof', name: 'Rentabilität', rank: profitRank },
+    { key: 'ax_bal', name: 'Bilanz', rank: function (r) { return num(r.rk_bal); } },
+    { key: 'ax_pay', name: 'Ausschüttung', lines: ['Aus-', 'schüttung'], rank: function (r) { return num(r.rk_pay); } }
+  ];
+  function radarValues(row) { return AXES.map(function (a) { return a.rank(row); }); }
+  function radarMedian(rows) { return AXES.map(function (a) { var m = medianOf(rows, a.rank, 5); return m === null ? null : Math.round(m); }); }
+
+  /* Stärken und Risiken nach festen Schwellen. Rückgabe: { plus: [Text], minus: [Text] }, je höchstens fünf. */
+  function takeaways(r, peer) {
+    var plus = [], minus = [], fin = r.sector === 'Financials';
+    function p(v, d) { return fmtPct(v, d === undefined ? 0 : d); }
+    var up = num(r.upside), g = num(r.eps_fc), nd = num(r.nd_ebit), q = num(r.quality), ret = fin ? num(r.roe) : (num(r.roce) !== null ? num(r.roce) : num(r.roe));
+    var retName = fin || num(r.roce) === null ? 'Eigenkapitalrendite' : 'ROCE', pm = peer || {};
+    if (up !== null && (r.fv_n || 0) >= 2) {
+      if (up >= 20) plus.push('Kurs ' + p(up) + ' unter dem Fair Value (Median aus ' + r.fv_n + ' Methoden)');
+      else if (up <= -20) minus.push('Kurs ' + p(-up) + ' über dem Fair Value (Median aus ' + r.fv_n + ' Methoden)');
+    }
+    if (g !== null) {
+      if (g >= 10) plus.push('Gewinn je Aktie soll laut Schätzungen um ' + p(g) + ' pro Jahr wachsen');
+      else if (g < 0) minus.push('Gewinn je Aktie soll laut Schätzungen sinken (' + fmtPct(g, 0, true) + ' pro Jahr)');
+    }
+    if (ret !== null) {
+      var branch = num(pm[retName === 'ROCE' ? 'roce' : 'roe']) !== null ? ', Branche ' + p(pm[retName === 'ROCE' ? 'roce' : 'roe']) : '';
+      if (ret >= 15) plus.push(retName + ' ' + p(ret) + branch);
+      else if (ret < 8) minus.push('Niedrige Kapitalrendite: ' + retName + ' ' + p(ret) + branch);
+    }
+    if (nd !== null && !fin) {
+      if (nd <= 0) plus.push('Mehr Liquidität als Schulden');
+      else if (nd <= 1) plus.push('Kaum Schulden: Nettoschulden beim ' + fmt(nd) + '-Fachen des EBIT');
+      else if (nd > 4) minus.push('Hohe Schulden: Nettoschulden beim ' + fmt(nd) + '-Fachen des EBIT');
+    }
+    if (q !== null) {
+      if (q >= 7) plus.push('Qualitätsscore ' + q + ' von 10');
+      else if (q <= 3 && (r.q_n || 0) >= 8) minus.push('Qualitätsscore nur ' + q + ' von 10');
+    }
+    if (num(r.div_streak) !== null && r.div_streak >= 5) plus.push('Dividende ' + r.div_streak + ' Jahre in Folge erhöht');
+    if (num(r.payout) !== null && r.payout > 100) minus.push('Dividende höher als der Gewinn (Ausschüttungsquote ' + p(r.payout) + ')');
+    var pe = num(r.fpe1), ppe = num(pm.fpe1);
+    if (pe !== null && pe > 0 && ppe !== null && ppe > 0) {
+      if (pe <= ppe * 0.8) plus.push('Erwartetes KGV ' + fmt(pe) + ', Branche ' + fmt(ppe));
+      else if (pe >= ppe * 1.5) minus.push('Erwartetes KGV ' + fmt(pe) + ', Branche ' + fmt(ppe));
+    }
+    if (num(r.sh_chg5) !== null && r.sh_chg5 >= 5) minus.push('Aktienzahl in fünf Jahren um ' + p(r.sh_chg5) + ' gestiegen (Verwässerung)');
+    return { plus: plus.slice(0, 5), minus: minus.slice(0, 5) };
+  }
+
   function toCsv(rows, columns) {
     function cell(v) {
       if (v === null || v === undefined) return '';
@@ -262,6 +342,8 @@
     sortRows: sortRows, activeCount: activeCount, encodeState: encodeState, decodeState: decodeState,
     fmt: fmt, fmtPct: fmtPct, fmtPrice: fmtPrice, fmtBig: fmtBig, ageText: ageText, toCsv: toCsv,
     REGIONS: REGIONS, regionOf: regionOf, ctryOf: ctryOf, countryName: countryName, curSym: curSym, curOf: curOf, curWord: curWord,
-    unpack: unpack, fileKey: fileKey, yahooSymbol: yahooSymbol, tvSymbol: tvSymbol
+    unpack: unpack, fileKey: fileKey, yahooSymbol: yahooSymbol, tvSymbol: tvSymbol,
+    median: median, medianOf: medianOf, peersOf: peersOf, largest: largest, AXES: AXES, radarValues: radarValues, radarMedian: radarMedian,
+    takeaways: takeaways, PEER_MIN: PEER_MIN
   };
 });

@@ -89,3 +89,60 @@ test('Hilfen für Reihen', () => {
   assert.strictEqual(C.lastIndex([]), -1);
   assert.strictEqual(C.countValid([1, null, NaN, 4]), 2);
 });
+
+/* ── Spinnennetz ── */
+test('Spinnennetz: Achse 0 zeigt nach oben, der Rest folgt im Uhrzeigersinn', () => {
+  const top = C.radarPoint(0, 4, 100, 50, 60, 60), right = C.radarPoint(1, 4, 100, 50, 60, 60), mid = C.radarPoint(2, 4, 50, 50, 60, 60);
+  near(top[0], 60, 1e-9); near(top[1], 10, 1e-9);
+  near(right[0], 110, 1e-9); near(right[1], 60, 1e-9);
+  near(mid[1], 85, 1e-9);                                           // halber Rang: halber Radius
+  near(C.radarPoint(0, 4, 250, 50, 60, 60)[1], 10, 1e-9);           // Werte außerhalb von 0 bis 100 bleiben im Netz
+  assert.strictEqual(C.radarAxis(0, -40, 6), 0);
+  assert.strictEqual(C.radarAxis(40, 0, 4), 1);
+  assert.strictEqual(C.radarAxis(-1, -40, 6), 0);                   // knapp links von oben: immer noch Achse 0
+  assert.strictEqual(C.radarAxis(-40, -30, 6), 5);
+});
+
+test('Spinnennetz: Achsen ohne Wert werden übersprungen, unter drei Werten gibt es keine Fläche', () => {
+  const d = C.radarPath([100, null, 50, 0], 50, 60, 60);
+  assert.strictEqual(d, 'M60 10L60 85L60 60Z');
+  assert.strictEqual(C.radarPath([10, null, null, 20], 50, 60, 60), '');
+  const mini = C.radarMini([80, 60, 40, 20, 50, null], 96, 'var(--s2)');
+  assert.ok(mini.startsWith('<svg class="rmini" width="96" height="96"') && (mini.match(/<path/g) || []).length === 3 && mini.includes('aria-hidden="true"'));
+  assert.strictEqual((C.radarMini([null, null, 1, 2], 96, 'red').match(/<path/g) || []).length, 2);   // nur das Gitter
+});
+
+/* ── Vergleichszeilen ── */
+test('Vergleichszeile: die Null liegt immer auf der Spur', () => {
+  const s = C.trackScale([20, 10, null, 30]);
+  assert.strictEqual(s.lo, 0);
+  assert.strictEqual(s.pos(0), 3);
+  assert.strictEqual(s.pos(30), 97);
+  near(s.pos(15), 50, 1e-9);
+  const neg = C.trackScale([-10, 30]);
+  near(neg.pos(0), 3 + 10 / 40 * 94, 0.01);
+  assert.strictEqual(C.trackScale([null, undefined]), null);
+  assert.strictEqual(C.trackScale([0]).pos(0), 3);                   // alles null: keine Division durch null
+});
+
+test('Vergleichszeilen: nur was vorkommt, steht in der Legende; Zeilen ohne heutigen Wert entfallen', () => {
+  const html = C.tracks([
+    { name: 'ROIC', label: 'ROIC<button>i</button>', marks: { now: 12, past: 6, peer: 14, all: null }, text: '<b>12 %</b>', aria: 'ROIC: 12 %' },
+    { name: 'ROCE', marks: { now: null, past: 5, peer: 9 } },
+    { name: 'Marge <roh>', marks: { now: -4, peer: 3 } }
+  ], { labels: { past: 'Vor drei Jahren' } });
+  assert.strictEqual((html.match(/class="trow"/g) || []).length, 2);
+  assert.ok(html.includes('ROIC<button>i</button>') && html.includes('Marge &lt;roh&gt;'));       // fertige Bezeichnung bleibt, Rohtext wird maskiert
+  assert.ok(html.includes('aria-label="ROIC: 12 %"'));
+  const legend = html.slice(0, html.indexOf('class="trow"'));
+  assert.ok(legend.includes('Heute') && legend.includes('Vor drei Jahren') && legend.includes('Branche (Median)') && !legend.includes('Alle Aktien'));
+  assert.ok(/class="lk" style="left:[\d.]+%;width:[\d.]+%"/.test(html));                           // Verbindung von früher zu heute
+  assert.ok(html.includes('class="z"'));                                                           // Nullmarke, wenn Werte beiderseits liegen
+  assert.strictEqual(C.tracks([{ name: 'x', marks: {} }]), '');
+});
+
+test('Rangliste: Marke der Vergleichsgruppe und fertige Bezeichnung', () => {
+  const html = C.meters([{ name: 'Bewertung', label: 'Bewertung<button>i</button>', detail: 'Fair Value +14 %', rank: 73, peer: 55 }, { name: 'Bilanz', rank: null }]);
+  assert.ok(html.includes('Bewertung<button>i</button>') && html.includes('<u style="left:55%"></u>') && html.includes('Rang 73 von 100, Vergleichsgruppe 55'));
+  assert.ok(html.includes('Bilanz: nicht berechenbar') && (html.match(/<u /g) || []).length === 1);
+});

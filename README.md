@@ -100,22 +100,50 @@ Nur eine der beiden Listen rechnen: in `config.yaml` unter `universe.sources` nu
 
 Oben eine Leiste mit Sprungmarken, darunter die Abschnitte. Über jedem Diagramm fährt ein Fadenkreuz mit
 (Maus oder Finger) und zeigt die Werte. Unter jedem Diagramm klappt „Werte als Tabelle“ dieselben Zahlen auf.
+Neben jeder Kennzahl steht ein kleines **i**: Antippen zeigt in zwei, drei Sätzen, wie der Wert gerechnet ist.
+Dasselbe gilt für die Spalten der Tabelle, die Kandidaten und den Backtest. Die Texte stehen in `docs/info.js`.
 
 | Abschnitt | Inhalt |
 |---|---|
+| Überblick | Sechs Kacheln (Börsenwert, KGV, erwartetes KGV, Fair Value, Qualität, Dividende), das Profil als Spinnennetz mit dem Median der Vergleichsgruppe als zweiter Fläche, daneben dieselben Ränge als Liste. Darunter Stärken und Risiken nach festen Schwellen und die aktiven Signale. |
 | Kurs | 10 Jahre Wochenschluss mit den Durchschnitten über 50 und 200 Wochen, Fair Value als gestrichelte Linie, aktuelle Hole-Zone, Signal-Marken am unteren Rand und Bandfarbe als Streifen. Darunter Wochen-RSI und Wochenvolumen (Kapitulation rot). Daneben 12 Monate Tagesschluss mit dem 100-Tage-Durchschnitt. |
-| Vergleich | Sieben Balken: Rang der Aktie unter allen Aktien des Laufs, je Kennzahl von 0 bis 100. 100 ist der beste Wert, 50 der mittlere. Kennzahlen: Abstand zum Fair Value, Qualitätsscore, Umsatzwachstum über 10 Jahre, erwartetes Gewinnwachstum, ROCE (ohne ROCE: Eigenkapitalrendite), Nettoschulden/EBIT (wenig ist gut), Kurs über 1 Jahr. |
-| Bewertung | Kurs gegen die Fair-Value-Methoden. „Kurs und Gewinn-Fair-Value“: Gewinn je Aktie jedes Geschäftsjahres mal mittleres KGV, gepunktet mit den geschätzten Gewinnen fortgeführt. Vier kleine Diagramme mit KGV, EV/EBIT, Kurs/operativer Cashflow und Kurs/Free Cashflow je Geschäftsjahr, heute und (beim KGV) für Jahr +1 bis +5. |
-| Wachstum | Umsatz, EBIT, Gewinn, Free Cashflow und Gewinn je Aktie je Geschäftsjahr. Blassere Balken sind Schätzungen. |
-| Rentabilität | Margen (EBIT, Gewinn, Free Cashflow) und Kapitalrenditen (Eigenkapitalrendite, ROCE) im Zeitverlauf. |
-| Bilanz | Eigenkapital, Finanzschulden und liquide Mittel sowie Nettoschulden im Verhältnis zum EBIT. |
-| Ausschüttung | Dividende je Aktie, Dividenden und Aktienrückkäufe im Vergleich zum Free Cashflow, Zahl der Aktien. |
-| Analysten | Spanne der Kursziele mit Mittelwert, Empfehlung, Schätzungen für Umsatz und Gewinn je Aktie. |
+| Bewertung | Kurs gegen die Fair-Value-Methoden, jede mit ihrem Abstand zum Kurs. „Kurs und Gewinn-Fair-Value“: Gewinn je Aktie jedes Geschäftsjahres mal mittleres KGV, gepunktet mit den geschätzten Gewinnen fortgeführt. „Bewertung im Vergleich“: KGV, erwartetes KGV, EV/EBIT und Kurs/Free Cashflow gegen den eigenen Median der letzten Jahre, die Branche und alle Aktien. Erwartetes KGV der größten Aktien der Branche als Balken. Vier kleine Diagramme mit KGV, EV/EBIT, Kurs/operativer Cashflow und Kurs/Free Cashflow je Geschäftsjahr, heute und für Jahr +1 bis +5. Kursziele der Analysten mit dem Weg vom heutigen Kurs dorthin. |
+| Wachstum | Wachstum bisher und erwartet gegen Branche und alle Aktien. Umsatz, EBIT, Gewinn, Free Cashflow und Gewinn je Aktie je Geschäftsjahr, jeweils mit fünf Jahren nach vorn (siehe unten). |
+| Rentabilität | Eigenkapitalrendite, ROCE, ROIC, Gesamtkapitalrendite und die Margen: heute, vor drei Jahren, Median der Branche, Median aller Aktien. Dazu jede Rendite je Geschäftsjahr als Balken mit dem Median der Branche als Linie. |
+| Bilanz | Nettoschulden, Verschuldungsgrad und Eigenkapitalquote im selben Vergleich, Eigenkapital, Finanzschulden und liquide Mittel im Zeitverlauf. |
+| Ausschüttung | Dividende je Aktie mit Hochrechnung, Dividenden und Aktienrückkäufe im Vergleich zum Free Cashflow, Zahl der Aktien. |
+| Vergleich | Die größten Aktien der Vergleichsgruppe als Karten mit kleinem Spinnennetz und sechs Kennzahlen. Antippen öffnet die Aktie. |
 | Qualität, VH-System | die zehn Kriterien mit ihren Werten, der Stand des VH-Systems auf Wochen- und Tagesbasis. |
+
+**Vergleichsgruppe**: alle Aktien der Liste aus derselben Branche, weltweit. Die Einteilung folgt dem Schema des ETF
+(ICB, gut 40 Branchen). Aktien, die nur im S&P 500 stehen, bekommen die Branche ihrer Nachbarn. Hat eine Branche
+weniger als acht Aktien mit Bilanzdaten, gilt der Sektor. Verglichen wird mit dem Median, die Aktie selbst zählt nicht mit.
+
+**Spinnennetz**: sechs Achsen, jede ein Prozentrang unter allen Aktien des Laufs (100 außen ist der beste Wert):
+Bewertung (Abstand zum Fair Value), erwartetes Wachstum (Gewinn je Aktie), bisheriges Wachstum (Umsatz),
+Rentabilität (ROCE, ohne ROCE die Eigenkapitalrendite), Bilanz (Nettoschulden/EBIT, wenig ist gut) und Ausschüttung
+(Dividende plus Rückkäufe). Achsen ohne Wert fehlen im Netz.
+
+**Balken nach vorn**: Kräftige Balken sind gemeldete Jahreswerte. Von Analysten gibt es nur Umsatz und Gewinn je
+Aktie für zwei Jahre (blass). Alles Weitere ist eine Hochrechnung des Screeners (noch blasser):
+
+| Reihe | Rechenweise |
+|---|---|
+| Umsatz, Gewinn je Aktie, Jahr +3 bis +5 | Fortschreibung mit dem Wachstum der Analysten, begrenzt auf −10 bis +30 % pro Jahr |
+| Gewinn, EBIT, Dividende je Aktie | letzter Jahreswert mal dem Wachstum, das die Analysten beim Gewinn je Aktie erwarten |
+| Operativer und Free Cashflow | Umsatzschätzung mal durchschnittliche Marge der letzten drei Jahre |
+| EV/EBIT, Kurs/Cashflow nach vorn | heutiger Börsenwert (plus Nettoschulden) geteilt durch die hochgerechneten Werte |
+
+Die Hochrechnungen unterstellen gleichbleibende Margen, Aktienzahl und Ausschüttungsquote. Sie zeigen, was die
+Schätzungen der Analysten rechnerisch bedeuten würden, und sind keine eigene Prognose.
+
+**ROIC**: EBIT nach pauschal 25 % Steuern, geteilt durch Eigenkapital plus Finanzschulden (Mittel aus Jahresende und
+Vorjahr). Der Steuersatz steht in `config.yaml` unter `fundamentals.tax_rate`. Für Banken und Versicherer wird kein
+ROIC berechnet.
 
 Dividenden je Aktie und Kursziele kommen von Yahoo Finance, Dividendensumme und Rückkäufe aus den
 SEC-Meldungen. Gewinn je Aktie und Aktienzahl stehen auf heutiger Aktienbasis, frühere Splits sind eingerechnet.
-In den Bewertungs-Diagrammen sind einzelne sehr hohe Balken gekappt und mit einer Kerbe markiert, damit ein
+In den Balkendiagrammen sind einzelne sehr hohe Balken gekappt und mit einer Kerbe markiert, damit ein
 Ausreißerjahr die übrigen nicht plattdrückt. Die Tabelle darunter nennt den echten Wert.
 
 Design und Aufbau sind eigenständig. Die Seite zeigt die Art von Kennzahlen, die man von Eulerpool oder
@@ -222,6 +250,14 @@ Das Ergebnis steht im Reiter **Kandidaten** und geht auf Wunsch per E-Mail raus.
   Panik. Gemessen wird am S&P 500, weil die Schwelle aus dem Backtest dort stammt; über die weltweite Liste läge der
   Wert dauerhaft tiefer.
 - Bei jedem Kandidaten steht, wie lange die Regel im Test gehalten hat und wie belastbar der Beleg ist.
+- **Qualitätsschwelle**: Gelistet werden nur Aktien mit mindestens 6 Punkten im Qualitätsscore
+  (`candidates.min_quality` in `config.yaml`, 0 schaltet sie ab). Wie viele Aktien eine Regel erfüllen und an der
+  Schwelle scheitern, steht dabei. Außerhalb der USA liegen nur vier Jahre Bilanzdaten vor, dort sind höchstens
+  6 Punkte erreichbar: Eine Aktie von dort braucht also alle sechs. Der Backtest hat die Regeln ohne die Schwelle
+  geprüft.
+- **Mehrfach-Treffer**: Treffen mehrere Auslöser zugleich zu, ist die Zeile markiert und nennt sie alle. Jede Regel
+  zählt einmal; bei der Regel über mehrere Durchschnitte zählt jeder Durchschnitt, unter dessen Schwelle der Kurs
+  heute liegt. Mehrfach-Treffer stehen in ihrer Gruppe oben.
 
 Welche Regeln Kandidaten liefern, entscheidet der Backtest-Bericht (`docs/data/backtest.json`): alle mit dem Urteil
 „Gestützt“ oder „Hinweis“, deren Vorteil auch nach Abzug des Marktrisikos mindestens 2 Prozentpunkte je Kauf beträgt.
@@ -348,7 +384,7 @@ Tests:
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest tests -q
-node --test tests/logic.test.js tests/charts.test.js tests/strategies.test.js
+node --test tests/*.test.js
 ```
 
 Backtest lokal (braucht die exportierte Kurshistorie, etwa 40 MB):
@@ -448,6 +484,7 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `screener/candidates.py`, `notify.py` | Kandidaten des Tages und die E-Mail |
 | `docs/index.html`, `docs/logic.js` | das Dashboard |
 | `docs/stock.js`, `docs/charts.js` | die Aktienseite und ihre Diagramme (eigener Code, keine Fremdbibliothek) |
+| `docs/info.js` | die Erklärungen hinter den Info-Symbolen: je Kennzahl die Rechenweise |
 | `docs/strategies.js` | die Seiten Kandidaten und Backtest |
 | `docs/data/backtest.json`, `candidates.json` | Backtest-Bericht und Kandidaten des letzten Laufs |
 | `docs/data/status.json`, `signals_history.csv` | Kurzfassung des letzten Laufs (Abdeckung je Land, Abrufe, Hinweise) und Signal-Protokoll |

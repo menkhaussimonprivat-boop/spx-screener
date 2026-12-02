@@ -146,3 +146,69 @@ test('Kürzel für Yahoo, TradingView und Dateinamen', () => {
   assert.equal(L.fileKey('M&M.NS'), 'M_M.NS');
   assert.equal(L.fileKey('BRK.B'), 'BRK.B');
 });
+
+/* ── Vergleichsgruppe, Spinnennetz, Stärken und Risiken ── */
+const peerRow = (ticker, peer, sector, over) => Object.assign({ ticker, peer, sector, hist_years: 10, w: null, mcap: 1 }, over || {});
+
+test('Median: gerade und ungerade Anzahl, Lücken zählen nicht', () => {
+  assert.strictEqual(L.median([3, 1, 2]), 2);
+  assert.strictEqual(L.median([4, null, 1, undefined, 3, 2]), 2.5);
+  assert.strictEqual(L.median([]), null);
+  const rs = [{ a: 1 }, { a: 5 }, { a: null }, { a: 3 }];
+  assert.strictEqual(L.medianOf(rs, 'a'), 3);
+  assert.strictEqual(L.medianOf(rs, 'a', 4), null);                       // zu wenige Werte: kein Median
+  assert.strictEqual(L.medianOf(rs, (r) => (r.a === null ? null : r.a * 2), 3), 6);
+});
+
+test('Vergleichsgruppe: Branche, bei zu wenigen Aktien der Sektor, sonst keine', () => {
+  const soft = Array.from({ length: 9 }, (_, i) => peerRow('S' + i, 'Software', 'Tech'));
+  const chips = Array.from({ length: 3 }, (_, i) => peerRow('C' + i, 'Chips', 'Tech'));
+  const lone = peerRow('X', 'Sonstiges', 'Sonstige');
+  const all = soft.concat(chips, [lone]);
+  const a = L.peersOf(soft[0], all);
+  assert.deepStrictEqual([a.basis, a.name, a.rows.length], ['Branche', 'Software', 8]);
+  assert.ok(a.rows.indexOf(soft[0]) < 0);                                 // die Aktie selbst zählt nicht mit
+  const b = L.peersOf(chips[0], all);
+  assert.deepStrictEqual([b.basis, b.name, b.rows.length], ['Sektor', 'Tech', 11]);
+  assert.deepStrictEqual(L.peersOf(lone, all), { basis: null, name: '', rows: [] });
+  const noData = soft.map((r) => Object.assign({}, r, { hist_years: 0 }));
+  assert.strictEqual(L.peersOf(noData[0], noData).basis, null);           // Aktien ohne Bilanzdaten tragen keinen Vergleich
+  assert.strictEqual(L.peersOf(peerRow('Y', '', 'Tech'), all).basis, 'Sektor');
+});
+
+test('die größten der Gruppe: nach Gewicht im ETF, ohne Gewicht nach Börsenwert dahinter', () => {
+  const rs = [peerRow('A', 'p', 's', { w: 0.2 }), peerRow('B', 'p', 's', { w: null, mcap: 900 }), peerRow('C', 'p', 's', { w: 1.5 }), peerRow('D', 'p', 's', { w: null, mcap: 50 })];
+  assert.deepStrictEqual(L.largest(rs, 3).map((r) => r.ticker), ['C', 'A', 'B']);
+  assert.deepStrictEqual(L.largest(rs.slice(1, 2).concat(rs.slice(3)), 5).map((r) => r.ticker), ['B', 'D']);
+  assert.strictEqual(rs[0].ticker, 'A');                                  // die Liste selbst bleibt, wie sie war
+});
+
+test('Spinnennetz: sechs Ränge je Aktie, Rentabilität nimmt ersatzweise die Eigenkapitalrendite', () => {
+  assert.deepStrictEqual(L.AXES.map((a) => a.name), ['Bewertung', 'Wachstum erwartet', 'Wachstum bisher', 'Rentabilität', 'Bilanz', 'Ausschüttung']);
+  const r = { rk_val: 73, rk_grf: 68, rk_gr: 96, rk_roce: 42, rk_roe: 60, rk_bal: 56, rk_pay: 23 };
+  assert.deepStrictEqual(L.radarValues(r), [73, 68, 96, 42, 56, 23]);
+  assert.deepStrictEqual(L.radarValues({ rk_roe: 60 }), [null, null, null, 60, null, null]);       // Bank: kein ROCE
+  const group = [10, 20, 30, 40, 50].map((v) => ({ rk_val: v, rk_grf: v + 1, rk_roe: 80 }));
+  assert.deepStrictEqual(L.radarMedian(group), [30, 31, null, 80, null, null]);
+  assert.deepStrictEqual(L.radarMedian(group.slice(0, 4)), [null, null, null, null, null, null]);  // unter fünf Aktien kein Median
+});
+
+test('Stärken und Risiken nach festen Schwellen', () => {
+  const strong = { upside: 35, fv_n: 4, eps_fc: 17, roce: 22, roe: 30, nd_ebit: 0.6, quality: 9, q_n: 10, div_streak: 8, payout: 40, fpe1: 12, sh_chg5: -3, sector: 'Industrials' };
+  const t = L.takeaways(strong, { roce: 14, fpe1: 20 });
+  assert.deepStrictEqual(t.minus, []);
+  assert.strictEqual(t.plus.length, 5);                                   // höchstens fünf je Seite
+  assert.ok(t.plus[0].startsWith('Kurs 35') && t.plus[0].includes('unter dem Fair Value (Median aus 4 Methoden)'));
+  assert.ok(t.plus[2].startsWith('ROCE 22') && t.plus[2].includes('Branche 14'));
+  const weak = { upside: -40, fv_n: 3, eps_fc: -6, roce: 4, nd_ebit: 5.2, quality: 2, q_n: 10, payout: 130, fpe1: 45, sh_chg5: 12, sector: 'Industrials' };
+  const u = L.takeaways(weak, { fpe1: 20 });
+  assert.deepStrictEqual(u.plus, []);
+  assert.strictEqual(u.minus.length, 5);
+  assert.ok(u.minus[0].includes('über dem Fair Value') && u.minus[1].includes('sinken') && u.minus[2].startsWith('Niedrige Kapitalrendite') && u.minus[3].startsWith('Hohe Schulden'));
+  const bank = L.takeaways({ roe: 16, roce: null, nd_ebit: 9, sector: 'Financials', upside: 50, fv_n: 1 }, { roe: 10 });
+  assert.ok(bank.plus.length === 1 && /^Eigenkapitalrendite 16\s%, Branche 10\s%$/.test(bank.plus[0]));   // Banken: Schulden zählen nicht, ein Fair Value aus einer Methode auch nicht
+  assert.deepStrictEqual(bank.minus, []);
+  assert.deepStrictEqual(L.takeaways({}, null), { plus: [], minus: [] });
+  const foreign = L.takeaways({ quality: 3, q_n: 6 }, {});
+  assert.deepStrictEqual(foreign.minus, []);                              // wenige Punkte bei nur sechs berechenbaren Kriterien sind kein Risiko-Urteil
+});

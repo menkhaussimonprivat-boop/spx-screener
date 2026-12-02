@@ -28,7 +28,7 @@ from .store import Cache
 from .symbols import file_key
 
 log = logging.getLogger("screener")
-VERSION = "2.0"
+VERSION = "2.1"
 EMPTY_AGE = 3                                    # Tage, nach denen ein leerer Yahoo-Abruf erneut versucht wird
 EMPTY_MAX = 21                                   # … und die Obergrenze, wenn er wiederholt leer bleibt
 STREAK = 3                                       # so viele Fehlschläge in Folge gelten als Bremse von Yahoo, nicht als »nichts da«
@@ -311,7 +311,8 @@ def load_fx(yh_cache: dict, stmt_cache: dict, cfg: dict) -> yfund.Fx:
 
 # Rang im Vergleich zu allen Aktien des Laufs: Feld, Kennzahl, "höher ist besser"
 RANKS = [("rk_val", "upside", True), ("rk_q", "quality", True), ("rk_gr", "rev_cagr", True), ("rk_grf", "eps_fc", True),
-         ("rk_roce", "roce", True), ("rk_roe", "roe", True), ("rk_bal", "nd_ebit", False), ("rk_mom", "chg_1y", True)]
+         ("rk_roce", "roce", True), ("rk_roe", "roe", True), ("rk_bal", "nd_ebit", False), ("rk_mom", "chg_1y", True),
+         ("rk_pay", "pay_yield", True)]
 
 
 def add_ranks(rows: list[dict]) -> None:
@@ -332,6 +333,7 @@ def add_ranks(rows: list[dict]) -> None:
 
 MONEY_ROW = ("mcap", "net_debt")                                                  # Beträge in der Zeile
 MONEY_HIST = ("rev", "ebit", "ni", "ocf", "fcf", "eq", "debt", "cash", "assets", "div", "bb")   # Beträge in den Jahresreihen
+MONEY_EST = ("rev", "ni", "ebit", "ocf", "fcf")                                   # Beträge in den Hochrechnungen
 
 
 def _col(r: Any, name: str, default: Any = None) -> Any:
@@ -364,6 +366,7 @@ def build_rows(uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, 
             "name": r.name if isinstance(r.name, str) and r.name else (yh_raw.get("shortName") or r.symbol),
             "sector": sector,
             "sub": r.sub_industry if isinstance(getattr(r, "sub_industry", None), str) and r.sub_industry else None,
+            "peer": _col(r, "peer") or None,
             "ctry": _col(r, "country", "US") or "US",
             "idx": _col(r, "idx", "S") or "S",
             "w": _col(r, "weight"),
@@ -391,8 +394,9 @@ def build_rows(uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, 
                 for k in MONEY_HIST:
                     if k in hist:
                         hist[k] = [v / unit if isinstance(v, (int, float)) else v for v in hist[k]]
-                if isinstance((hist.get("est") or {}).get("rev"), list):
-                    hist["est"]["rev"] = [v / unit if isinstance(v, (int, float)) else v for v in hist["est"]["rev"]]
+                for k in MONEY_EST:
+                    if isinstance((hist.get("est") or {}).get(k), list):
+                        hist["est"][k] = [v / unit if isinstance(v, (int, float)) else v for v in hist["est"][k]]
         except Exception as exc:                 # eine fehlerhafte Aktie darf den Lauf nicht stoppen
             log.exception("Fehler bei %s", r.symbol)
             errors.append(f"{r.symbol}: {exc}")
@@ -605,6 +609,12 @@ def missing_reasons(uni: pd.DataFrame, px: dict[str, pd.DataFrame], missing: lis
     return out
 
 
+def missing_last(uni: pd.DataFrame, px: dict[str, pd.DataFrame], missing: list[str]) -> dict[str, str]:
+    """Letzter Handelstag je fehlender Aktie, für die Kurse kamen: zeigt, ob der Handel ruht oder Yahoo hinterherhinkt."""
+    ticker_of = dict(zip(uni["symbol"], uni["ticker"]))
+    return {sym: str(px[t].index[-1].date()) for sym in missing if (t := ticker_of.get(sym, sym)) in px and len(px[t])}
+
+
 def run(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, yh_cache: dict,
         demo: bool = False, refresh_stats: dict | None = None, partial: bool = False,
         stmt_cache: dict | None = None, fx: yfund.Fx | None = None, px_report: dict | None = None) -> tuple[dict, list[dict], dict]:
@@ -624,6 +634,7 @@ def run(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: di
         "n_rows": len(rows),
         "missing": missing,
         "missing_why": missing_reasons(uni, px, missing, cfg, px_report),
+        "missing_last": missing_last(uni, px, missing),
         "errors": errors[:50],
         "n_with_fundamentals": sum(1 for r in rows if r.get("hist_years")),
         "n_with_estimates": sum(1 for r in rows if r.get("fpe1") is not None),

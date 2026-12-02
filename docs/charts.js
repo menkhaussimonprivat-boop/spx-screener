@@ -160,7 +160,16 @@
 
   function attr(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function node(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
-  function key(s) { var k = node('i', 'key ' + (s.type === 'bar' ? 'rect' : s.kind === 'tick' ? 'tick' : 'line')); k.style.background = s.color; if (s.dash || s.ctx === 2) k.classList.add('dash'); return k; }
+  function key(s) {
+    var k = node('i', 'key ' + (s.type === 'bar' ? 'rect' : s.kind === 'tick' ? 'tick' : s.kind === 'ring' ? 'ring' : s.kind === 'dot' ? 'dotk' : 'line'));
+    if (s.kind === 'ring') k.style.borderColor = s.color; else k.style.background = s.color;
+    if (s.opacity) k.style.opacity = s.opacity;
+    if (s.dash || s.ctx === 2) k.classList.add('dash');
+    return k;
+  }
+  /* Schätzungen in Balken: 1 = Konsens der Analysten, 2 = eigene Hochrechnung. Je weiter weg von gemeldeten Zahlen, desto blasser. */
+  var EST_OPACITY = { 1: 0.5, 2: 0.26 }, EST_WORD = { 1: ' (Schätzung)', 2: ' (Hochrechnung)' };
+  function estLevel(s, i) { var e = s.est && s.est[i]; return e === 2 ? 2 : e ? 1 : 0; }
 
   function onResize() {
     LIVE = LIVE.filter(function (c) { return c.el.isConnected; });
@@ -271,9 +280,12 @@
           if (s.stack && from !== 0 && Math.abs(yb - ya) > 3) ya += v >= 0 ? -2 : 2;       /* 2 px Fuge zwischen gestapelten Teilen */
           if (Math.abs(yb - ya) < 0.6) yb = ya + (v >= 0 ? -0.6 : 0.6);
           var fill = s.colors && s.colors[i] ? s.colors[i] : s.color;
-          g += '<path d="' + barPath(bx, ya, yb, sw, sw >= 6 && isLastOfStack ? 4 : 0) + '" fill="' + fill + '"' + (s.est && s.est[i] ? ' fill-opacity=".42"' : '') + '/>';
+          g += '<path d="' + barPath(bx, ya, yb, sw, sw >= 6 && isLastOfStack ? 4 : 0) + '" fill="' + fill + '"' + (estLevel(s, i) ? ' fill-opacity="' + EST_OPACITY[estLevel(s, i)] + '"' : '') + '/>';
           /* Kerbe: der Balken ist höher als das Bild und wurde gekappt */
-          if (s.clip && s.clip[i]) g += '<path class="notch" d="M' + f1(bx - 1.5) + ' ' + f1(yb + 12) + 'L' + f1(bx + sw + 1.5) + ' ' + f1(yb + 7) + '"/>';
+          if (s.clip && s.clip[i]) {
+            var dn = v < 0 ? -1 : 1;             /* nach unten gekappte Balken tragen die Kerbe am unteren Ende */
+            g += '<path class="notch" d="M' + f1(bx - 1.5) + ' ' + f1(yb + 12 * dn) + 'L' + f1(bx + sw + 1.5) + ' ' + f1(yb + 7 * dn) + '"/>';
+          }
         }
       });
 
@@ -375,7 +387,7 @@
         var v = yAt(s, i);
         if (!isNum(v)) return;
         if (s.type !== 'bar') dots += '<circle class="dot" cx="' + cx.toFixed(1) + '" cy="' + G.Y(v).toFixed(1) + '" r="4" fill="' + s.color + '"/>';
-        rows.push({ s: s, text: vfmt(v, s, i) + (s.est && s.est[i] || (isNum(s.estFrom) && !s.x && i >= s.estFrom) ? ' (Schätzung)' : '') });
+        rows.push({ s: s, text: vfmt(v, s, i) + (estLevel(s, i) ? EST_WORD[estLevel(s, i)] : isNum(s.estFrom) && !s.x && i >= s.estFrom ? ' (Schätzung)' : '') });
       });
       h.querySelector('.hdots').innerHTML = dots;
       tip.textContent = '';
@@ -434,7 +446,7 @@
       for (var i = n - 1; i >= 0; i--) {
         var tr = node('tr'), any = false;
         tr.appendChild(node('td', '', band ? String(cfg.xfmt ? cfg.xfmt(xs[i], i) : xs[i]) : dateLabel(xs[i])));
-        cols.forEach(function (s) { var v = yAt(s, i); if (isNum(v)) any = true; tr.appendChild(node('td', '', isNum(v) ? (s.fmt || vfmt)(v, s, i) : '–')); });
+        cols.forEach(function (s) { var v = yAt(s, i); if (isNum(v)) any = true; tr.appendChild(node('td', '', isNum(v) ? (s.fmt || vfmt)(v, s, i) + (estLevel(s, i) ? EST_WORD[estLevel(s, i)] : '') : '–')); });
         if (any) tb.appendChild(tr);
       }
       wrap.appendChild(tb);
@@ -465,21 +477,192 @@
     return h + '</div>';
   }
 
-  /* Liste aus Balken: je Zeile ein Name, ein Balken von 0 bis 100 und die Zahl dazu. Rückgabe: HTML. */
+  /* Liste aus Balken: je Zeile ein Name, ein Balken von 0 bis 100 und die Zahl dazu. Rückgabe: HTML.
+     r.label ist die Bezeichnung als fertiges HTML (mit Info-Knopf), r.peer der Rang der Vergleichsgruppe als Marke auf dem Balken. */
   function meters(rows) {
     var h = '<div class="meters">';
     rows.forEach(function (r) {
-      var ok = isNum(r.rank);
-      h += '<div class="mrow"><div class="mname">' + attr(r.name) + '<small>' + attr(r.detail || '') + '</small></div>' +
-        '<div class="mbar" role="img" aria-label="' + attr(r.name + (ok ? ': Rang ' + r.rank + ' von 100' : ': nicht berechenbar')) + '">' + (ok ? '<i style="width:' + Math.max(1.5, r.rank) + '%"></i>' : '') + '</div>' +
+      var ok = isNum(r.rank), pk = isNum(r.peer);
+      h += '<div class="mrow"><div class="mname">' + (r.label || attr(r.name)) + '<small>' + attr(r.detail || '') + '</small></div>' +
+        '<div class="mbar" role="img" aria-label="' + attr(r.name + (ok ? ': Rang ' + r.rank + ' von 100' : ': nicht berechenbar') + (pk ? ', Vergleichsgruppe ' + r.peer : '')) + '">' +
+        (ok ? '<i style="width:' + Math.max(1.5, r.rank) + '%"></i>' : '') + (pk ? '<u style="left:' + Math.max(0, Math.min(100, r.peer)) + '%"></u>' : '') + '</div>' +
         '<div class="mval">' + (ok ? '<b>' + r.rank + '</b><small>' + attr(rankWord(r.rank)) + '</small>' : '<small>nicht berechenbar</small>') + '</div></div>';
     });
     return h + '</div>';
   }
 
+  /* ── Spinnennetz ── */
+  /* Punkt auf Achse i von n bei Wert v (0 bis 100). Achse 0 zeigt nach oben, weiter im Uhrzeigersinn. */
+  function radarPoint(i, n, v, R, cx, cy) {
+    var a = -Math.PI / 2 + i * 2 * Math.PI / n, r = R * Math.max(0, Math.min(100, v)) / 100;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  }
+  /* Geschlossener Linienzug durch alle Achsen mit Wert. Fehlende Achsen werden übersprungen. */
+  function radarPath(values, R, cx, cy) {
+    var n = values.length, pts = [];
+    values.forEach(function (v, i) { if (isNum(v)) pts.push(radarPoint(i, n, v, R, cx, cy)); });
+    if (pts.length < 3) return '';
+    return pts.map(function (p, k) { return (k ? 'L' : 'M') + (+p[0].toFixed(1)) + ' ' + (+p[1].toFixed(1)); }).join('') + 'Z';
+  }
+  /* Achse, auf die ein Punkt (dx, dy vom Mittelpunkt aus) am ehesten zeigt. */
+  function radarAxis(dx, dy, n) {
+    var a = Math.atan2(dy, dx) + Math.PI / 2, step = 2 * Math.PI / n;
+    return ((Math.round(a / step) % n) + n) % n;
+  }
+
+  /* Spinnennetz mit ein oder zwei Flächen. cfg: { title, axes: [{ name, lines? }], series: [{ name, color, values }] } */
+  function radar(el, cfg) {
+    var A = cfg.axes, n = A.length, S = cfg.series.filter(function (s) { return s && countValid(s.values) >= 3; });
+    el.innerHTML = '';
+    el.className = 'chart radar';
+    if (!S.length) { el.appendChild(node('p', 'note', cfg.empty || 'Für das Spinnennetz fehlen die Daten.')); return null; }
+    var c = { el: el, i: -1, w: 0 };
+    if (S.length >= 2) {
+      var lg = node('div', 'legend');
+      S.forEach(function (s) { var it = node('span'); it.appendChild(key({ type: 'bar', color: s.color })); it.appendChild(document.createTextNode(s.name)); lg.appendChild(it); });
+      el.appendChild(lg);
+    }
+    var box = node('div', 'plot');
+    box.tabIndex = 0;
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', (cfg.title || 'Spinnennetz') + '. Mit den Pfeiltasten die Achsen ansteuern.');
+    var tip = node('div', 'tip');
+    tip.hidden = true;
+    el.appendChild(box);
+    function lines(a) { return a.lines || [a.name]; }
+
+    c.draw = function () {
+      var W = Math.max(220, Math.floor(el.clientWidth || 320));
+      c.w = W;
+      /* Seitliche Beschriftungen bestimmen, wie viel Platz das Netz bekommt. */
+      var side = 0;
+      A.forEach(function (a, i) {
+        var cos = Math.cos(-Math.PI / 2 + i * 2 * Math.PI / n);
+        if (Math.abs(cos) > 0.3) lines(a).forEach(function (t) { side = Math.max(side, t.length * 6.5 + 14); });
+      });
+      var R = Math.max(54, Math.min(cfg.maxR || 128, (W - 2 * side) / 2)), mt = 30, mb = 34, H = Math.round(2 * R + mt + mb), cx = W / 2, cy = mt + R;
+      var g = '', f1 = function (v) { return +v.toFixed(1); }, i;
+      [25, 50, 75, 100].forEach(function (lv) {
+        var ring = [];
+        for (i = 0; i < n; i++) ring.push(lv);
+        g += '<path class="grid' + (lv === 50 ? ' mid' : '') + '" d="' + radarPath(ring, R, cx, cy) + '" fill="none"/>';
+      });
+      for (i = 0; i < n; i++) {
+        var e = radarPoint(i, n, 100, R, cx, cy);
+        g += '<line class="grid spoke" data-ax="' + i + '" x1="' + f1(cx) + '" y1="' + f1(cy) + '" x2="' + f1(e[0]) + '" y2="' + f1(e[1]) + '"/>';
+      }
+      S.slice().reverse().forEach(function (s) {
+        g += '<path d="' + radarPath(s.values, R, cx, cy) + '" fill="' + s.color + '" fill-opacity=".12" stroke="' + s.color + '" stroke-width="2" stroke-linejoin="round"/>';
+      });
+      S.slice().reverse().forEach(function (s, k) {
+        s.values.forEach(function (v, j) {
+          if (!isNum(v)) return;
+          var p = radarPoint(j, n, v, R, cx, cy);
+          g += '<circle class="dot" data-ax="' + j + '" cx="' + f1(p[0]) + '" cy="' + f1(p[1]) + '" r="' + (k === S.length - 1 ? 4 : 3.5) + '" fill="' + s.color + '"/>';
+        });
+      });
+      A.forEach(function (a, j) {
+        var ang = -Math.PI / 2 + j * 2 * Math.PI / n, cos = Math.cos(ang), sin = Math.sin(ang), ls = lines(a);
+        var x = cx + (R + 9) * cos, y = cy + (R + 9) * sin, anchor = cos > 0.3 ? 'start' : cos < -0.3 ? 'end' : 'middle';
+        var y0 = sin < -0.3 ? y - 4 - (ls.length - 1) * 13 : sin > 0.3 ? y + 12 : y + 4 - (ls.length - 1) * 6.5;
+        ls.forEach(function (t, q) { g += '<text class="rlab" data-ax="' + j + '" x="' + f1(x) + '" y="' + f1(y0 + q * 13) + '" text-anchor="' + anchor + '">' + attr(t) + '</text>'; });
+      });
+      box.innerHTML = '<svg width="' + W + '" height="' + H + '" aria-hidden="true">' + g + '</svg>';
+      box.appendChild(tip);
+      c.geo = { cx: cx, cy: cy, R: R, W: W };
+      if (c.i >= 0) show(c.i);
+    };
+
+    function mark(i) {
+      Array.prototype.forEach.call(box.querySelectorAll('[data-ax]'), function (e) { e.classList.toggle('on', +e.getAttribute('data-ax') === i); });
+    }
+    function hide() { c.i = -1; tip.hidden = true; mark(-1); }
+    function show(i) {
+      var G = c.geo;
+      if (!G) return;
+      c.i = i;
+      mark(i);
+      tip.textContent = '';
+      tip.appendChild(node('b', 'th', A[i].name));
+      S.forEach(function (s) {
+        var line = node('div', 'tr'), v = s.values[i];
+        line.appendChild(key({ color: s.color }));
+        line.appendChild(node('strong', '', isNum(v) ? (cfg.vfmt ? cfg.vfmt(v) : de(v, 0)) : '–'));
+        line.appendChild(node('span', '', s.name));
+        tip.appendChild(line);
+      });
+      if (A[i].detail) tip.appendChild(node('div', 'tx', A[i].detail));
+      tip.hidden = false;
+      var p = radarPoint(i, n, 62, G.R, G.cx, G.cy), tw = tip.offsetWidth || 150, th = tip.offsetHeight || 60;
+      tip.style.left = Math.max(2, Math.min(G.W - tw - 2, p[0] - tw / 2)) + 'px';
+      tip.style.top = Math.max(2, p[1] - th / 2) + 'px';
+    }
+    function fromEvent(ev) {
+      var G = c.geo, r = box.getBoundingClientRect(), dx = ev.clientX - r.left - G.cx, dy = ev.clientY - r.top - G.cy;
+      return Math.sqrt(dx * dx + dy * dy) > G.R + 46 ? -1 : radarAxis(dx, dy, n);
+    }
+    box.addEventListener('pointermove', function (ev) { var i = fromEvent(ev); if (i < 0) hide(); else if (i !== c.i) show(i); });
+    box.addEventListener('pointerdown', function (ev) { var i = fromEvent(ev); if (i >= 0) show(i); });
+    box.addEventListener('pointerleave', function (ev) { if (ev.pointerType !== 'touch') hide(); });
+    box.addEventListener('blur', hide);
+    box.addEventListener('focus', function () { if (c.i < 0 && box.matches(':focus-visible')) show(0); });
+    box.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') { if (c.i >= 0) { ev.stopPropagation(); hide(); } return; }
+      if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+      ev.preventDefault();
+      show(c.i < 0 ? 0 : (c.i + (ev.key === 'ArrowLeft' ? n - 1 : 1)) % n);
+    });
+    c.draw();
+    LIVE.push(c);
+    if (!resizeBound && typeof window !== 'undefined') { resizeBound = true; window.addEventListener('resize', function () { (window.requestAnimationFrame || setTimeout)(onResize); }); }
+    return c;
+  }
+
+  /* Kleines Spinnennetz ohne Beschriftung, für Karten. Rückgabe: SVG als Text. */
+  function radarMini(values, size, color) {
+    var R = size / 2 - 3, c = size / 2, n = values.length, ring = function (lv) { var a = []; for (var i = 0; i < n; i++) a.push(lv); return radarPath(a, R, c, c); };
+    var d = radarPath(values, R, c, c);
+    return '<svg class="rmini" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" aria-hidden="true"><path class="grid" d="' + ring(100) + '" fill="none"/><path class="grid" d="' + ring(50) + '" fill="none"/>' +
+      (d ? '<path d="' + d + '" fill="' + color + '" fill-opacity=".16" stroke="' + color + '" stroke-width="1.5" stroke-linejoin="round"/>' : '') + '</svg>';
+  }
+
+  /* ── Vergleichszeilen: je Kennzahl eine Spur mit Marken (heute, früher, Branche, alle Aktien). Rückgabe: HTML. ── */
+  /* Lage der Marken in Prozent der Spurbreite. Die Null liegt immer auf der Spur, damit Abstände vergleichbar bleiben. */
+  function trackScale(values) {
+    var v = values.filter(isNum);
+    if (!v.length) return null;
+    var lo = Math.min.apply(null, v.concat([0])), hi = Math.max.apply(null, v.concat([0]));
+    if (hi === lo) hi = lo + 1;
+    return { lo: lo, hi: hi, pos: function (x) { return +(3 + (x - lo) / (hi - lo) * 94).toFixed(2); } };
+  }
+  var TRACK_KINDS = { now: 'Heute', past: 'Früher', peer: 'Branche (Median)', all: 'Alle Aktien (Median)' };
+  /* rows: [{ name, label, marks: { now, past, peer, all }, text, aria }]; label ist die Bezeichnung als fertiges HTML,
+     opt.labels überschreibt die Namen in der Legende. */
+  function tracks(rows, opt) {
+    opt = opt || {};
+    var labels = opt.labels || {}, used = {}, body = '';
+    rows.forEach(function (r) {
+      var m = r.marks || {};
+      if (!isNum(m.now)) return;
+      var sc = trackScale([m.now, m.past, m.peer, m.all]), marks = '';
+      if (sc.lo < 0 && sc.hi > 0) marks += '<i class="z" style="left:' + sc.pos(0) + '%"></i>';
+      if (isNum(m.past)) {
+        var a = sc.pos(Math.min(m.past, m.now)), b = sc.pos(Math.max(m.past, m.now));
+        marks += '<i class="lk" style="left:' + a + '%;width:' + Math.max(0, b - a).toFixed(2) + '%"></i>';
+      }
+      ['all', 'peer', 'past', 'now'].forEach(function (k) { if (isNum(m[k])) { used[k] = 1; marks += '<i class="mk ' + k + '" style="left:' + sc.pos(m[k]) + '%"></i>'; } });
+      body += '<div class="trow"><div class="tname">' + (r.label || attr(r.name)) + '</div><div class="trk" role="img" aria-label="' + attr(r.aria || r.name) + '">' + marks + '</div><div class="tval">' + (r.text || '') + '</div></div>';
+    });
+    if (!body) return '';
+    var lg = '';
+    ['now', 'past', 'peer', 'all'].forEach(function (k) { if (used[k]) lg += '<span><i class="mk ' + k + '"></i>' + attr(labels[k] || TRACK_KINDS[k]) + '</span>'; });
+    return '<div class="tracks"><div class="legend tlegend">' + lg + '</div>' + body + '</div>';
+  }
+
   return {
     isNum: isNum, sma: sma, rsi: rsi, niceTicks: niceTicks, unit: unit, tickFormat: tickFormat, maxAbs: maxAbs, cagr: cagr, growth: growth,
     lastIndex: lastIndex, countValid: countValid, nearest: nearest, interp: interp, timeTicks: timeTicks, dateLabel: dateLabel,
-    barPath: barPath, linePath: linePath, rankWord: rankWord, de: de, xy: xy, range: range, meters: meters
+    barPath: barPath, linePath: linePath, rankWord: rankWord, de: de, xy: xy, range: range, meters: meters,
+    radarPoint: radarPoint, radarPath: radarPath, radarAxis: radarAxis, radar: radar, radarMini: radarMini, trackScale: trackScale, tracks: tracks
   };
 });

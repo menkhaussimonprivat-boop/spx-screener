@@ -27,6 +27,8 @@ candidates:
                           # lt_div_w = bullische RSI-Divergenz auf Wochenbasis. Alle Kürzel stehen in screener/strategies.py
                           # Elliott und Fibonacci aus dem Indikator: ew_w3, ew_w4, ew_abc, ew_dn5 (kleine Zählung: Endung _s),
                           # fib_50, fib_618. Beispiel: extra: [lt_div_w, ew_w4]
+  min_quality: 6          # nur Aktien mit mindestens so vielen Punkten im Qualitätsscore. 0 = ohne Schwelle.
+                          # Außerhalb der USA sind höchstens 6 Punkte erreichbar (vier Jahre Bilanzdaten), dort bleibt also nur 6 von 6.
   window_days: 10         # so viele Handelstage bleibt eine Aktie nach dem Auslöser auf der Liste
   near_points: 5          # "Nah am Auslöser": höchstens so viele Prozentpunkte fehlen
 

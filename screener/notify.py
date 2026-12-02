@@ -76,6 +76,30 @@ def depth_text(it: dict) -> str:
     return f"{pct(d)} {'unter' if d < 0 else 'über'} dem {name}"
 
 
+def join_and(parts: list[str]) -> str:
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " und " + parts[-1] if parts else ""
+
+
+def multi_text(it: dict) -> str:
+    """Hinweis, wenn mehrere Auslöser zugleich zutreffen. Leer bei einem einzigen."""
+    n = it.get("n_hits")
+    return f"Mehrfach-Treffer: {n} Auslöser zugleich." if isinstance(n, int) and n >= 2 else ""
+
+
+def quality_text(cand: dict) -> str:
+    """Ein Satz zur Qualitätsschwelle und dazu, wie viele Aktien an ihr scheitern."""
+    q = cand.get("min_quality")
+    if not q:
+        return ""
+    b = cand.get("below_quality") or {}
+    txt = f"Gelistet sind nur Aktien mit mindestens {q} Punkten im Qualitätsscore."
+    if b.get("n"):
+        rest = b["n"] - (b.get("no_score") or 0)
+        parts = ([f"{rest} mit weniger Punkten"] if rest else []) + ([f"{b['no_score']} ohne Score, weil Bilanzdaten fehlen"] if b.get("no_score") else [])
+        txt += f" {b['n']} weitere {'erfüllt' if b['n'] == 1 else 'erfüllen'} eine Regel und {'bleibt' if b['n'] == 1 else 'bleiben'} deshalb draußen ({join_and(parts)})."
+    return txt
+
+
 def facts(it: dict) -> list[str]:
     out = [depth_text(it)]
     if it.get("quality") is not None and it.get("q_n"):
@@ -151,7 +175,15 @@ def compose(cand: dict, meta: dict, cfg: dict) -> tuple[str, str, str]:
         return f"{url}#aktie={quote(str(ticker), safe='')}" if url else ""
 
     def setup_line(it: dict) -> str:
-        parts = [f"{setups[s['key']]['name']} ({de_date(s['date'], year=False)})" for s in it["setups"] if s["key"] in setups]
+        parts = []
+        for s in it["setups"]:
+            if s["key"] not in setups:
+                continue
+            part = f"{setups[s['key']]['name']} ({de_date(s['date'], year=False)})"
+            hits = [h for h in s.get("hits") or [] if isinstance(h[1], (int, float))]
+            if len(hits) >= 2:                      # eine Regel über mehrere Durchschnitte: alle nennen, die unter der Schwelle liegen
+                part += ": " + join_and([f"{pct(d)} unter dem {name}" for name, d in hits])
+            parts.append(part)
         return "Auslöser: " + "; ".join(parts)
 
     def type_line(it: dict) -> str:
@@ -181,6 +213,10 @@ def compose(cand: dict, meta: dict, cfg: dict) -> tuple[str, str, str]:
     if mt:
         T += [mt, ""]
         H.append(f'<p style="margin:0;">{e(mt)}</p>')
+    qt = quality_text(cand)
+    if qt:
+        T += [qt, ""]
+        H.append(f"<p {P}>{e(qt)}</p>")
     if cand.get("note"):
         T += [cand["note"], ""]
         H.append(f"<p {P}>{e(cand['note'])}</p>")
@@ -198,12 +234,13 @@ def compose(cand: dict, meta: dict, cfg: dict) -> tuple[str, str, str]:
             if compact:                          # schon bekannte Kandidaten: zwei Zeilen genügen
                 names = "; ".join(setups[s["key"]]["name"] for s in it["setups"] if s["key"] in setups)
                 when = days_text(it["days_ago"]) + (f", seither {pct(it['since'], 0, True)}" if isinstance(it.get("since"), (int, float)) else "")
-                lines = [f"{names}, {when}", " · ".join(facts(it))]
+                lines = [x for x in (multi_text(it), f"{names}, {when}", " · ".join(facts(it))) if x]
             else:
-                lines = [x for x in (setup_line(it), " · ".join(facts(it)), type_line(it)) if x]
+                lines = [x for x in (multi_text(it), setup_line(it), " · ".join(facts(it)), type_line(it)) if x]
             T.extend([f"{it['ticker']} · {it['name']}", sub, *lines] + ([link(it["ticker"])] if url else []) + [""])
             H.append(f'<div {ROW}><p style="margin:0;font-size:18px;line-height:1.3;"><b>{a(link(it["ticker"]), it["ticker"])}</b> · {e(it["name"])}</p>'
-                     f'<p style="margin:2px 0 0;font-size:14px;opacity:.8;">{e(sub)}</p>' + "".join(f"<p {P}>{e(x)}</p>" for x in lines) + "</div>")
+                     f'<p style="margin:2px 0 0;font-size:14px;opacity:.8;">{e(sub)}</p>'
+                     + "".join(f"<p {P}>{'<b>' + e(x) + '</b>' if x == multi_text(it) else e(x)}</p>" for x in lines) + "</div>")
         if len(group) > limit:
             more = f"und {len(group) - limit} weitere im Dashboard"
             T.extend([more, ""])
@@ -241,6 +278,8 @@ def compose(cand: dict, meta: dict, cfg: dict) -> tuple[str, str, str]:
         if isinstance(n_now, int) and isinstance(n_bt, int) and n_now > 1.5 * n_bt:
             warn += (f" Gesucht wird in {n_now} Aktien weltweit, geprüft wurden die Regeln an {n_bt} Aktien des S&P 500: "
                      "Ob sie an anderen Börsen genauso wirken, hat der Backtest nicht untersucht.")
+        if cand.get("min_quality"):
+            warn += " Die Schwelle beim Qualitätsscore ist deine Vorgabe. Geprüft wurden die Regeln ohne sie."
         T.extend([warn, ""])
         H.append(f"<p {P}>{e(warn)}</p>")
 

@@ -69,6 +69,7 @@ DEFAULTS: dict[str, Any] = {
             "pe": [5.0, 40.0], "ev_ebit": [4.0, 35.0], "p_ocf": [4.0, 40.0], "p_fcf": [5.0, 50.0],
         },
         "min_years_multiple": 3,
+        "tax_rate": 0.25,        # pauschale Steuer für den ROIC (Betriebsgewinn nach Steuern)
         "sec_pause": 0.15,
         "yahoo_pause": 1.0,
         "max_refresh_per_run": 600,
@@ -77,6 +78,7 @@ DEFAULTS: dict[str, Any] = {
         "setups": "auto",        # "auto" = alle Regeln, die der Backtest stützt; sonst eine Liste von Kürzeln, z. B. [lt_any50]
         "extra": [],             # eigene Regeln, die zusätzlich Kandidaten liefern, unabhängig vom Urteil des Backtests
         "backtest": "docs/data/backtest.json",
+        "min_quality": 6,        # nur Aktien mit mindestens so vielen Punkten im Qualitätsscore (0 = ohne Schwelle)
         "window_days": 10,       # so viele Handelstage bleibt eine Aktie nach dem Auslöser auf der Liste
         "near_points": 5.0,      # »Nah am Auslöser«: höchstens so viele Prozentpunkte fehlen
         "near_max": 8,

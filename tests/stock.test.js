@@ -1,0 +1,78 @@
+/* Aktienseite: das Gerüst als Text. Die Diagramme selbst entstehen erst im Browser. Aufruf: node --test tests/stock.test.js */
+const test = require('node:test');
+const assert = require('node:assert');
+const L = require('../docs/logic.js');
+
+global.self = global;                                             // die Seite hängt ihre Bausteine wie im Browser an »self«
+global.ScreenerCharts = require('../docs/charts.js');
+global.ScreenerInfo = require('../docs/info.js');
+require('../docs/stock.js');
+const S = global.ScreenerStock;
+
+const esc = (s) => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const base = { sector: 'Information Technology', peer: 'Software & Computer Services', ctry: 'US', cur: 'USD', idx: 'SW', hist_years: 10, signals: [], new_sig: [],
+  price: 91.11, chg_1d: -1.8, chg_1y: -43, mcap: 95.7e9, pe_ttm: 65.5, pe_med: 40, fpe1: 23, fpe2: 19, fpe3: 15.6, fpe4: 12.9, fpe5: 10.6, eps1: 3.96, eps2: 4.81, eps3: 5.84, eps4: 7.09, eps5: 8.61,
+  eps_g: 21.5, eps_g_src: 'Wachstum von Jahr +1 auf +2', ev_ebit: 54.5, ev_ebit_med: 35, p_ocf: 17.6, p_ocf_med: 40, p_fcf: 20.9, p_fcf_med: 50,
+  fv: 103.79, fv_n: 5, fv_pe: 55.6, fv_ebit: 57.18, fv_ocf: 207.41, fv_fcf: 217.93, fv_dcf: 103.79, upside: 13.9, quality: 9, q_n: 10,
+  q1: 1, q2: 1, q3: 1, q4: 1, q5: 1, q6: 0, q7: 1, q8: 1, q9: 1, q10: 1, rev_cagr: 29.4, rev_fc: 20.4, ebit_cagr: null, eps_fc: 17, nd_ebit: 2.1, ebit_pos: '7/11', ebit_maxdd: 0,
+  roe: 15.5, roce: 15.2, roic: 11.4, roa: 7.5, m_ebit: 13.7, m_ni: 13.2, m_fcf: 34.5, fcf_yield: 4.8, exp_ret: 21.8, net_debt: 3.8e9, eq_ratio: 50, debt_eq: 12,
+  div_yield: 0, payout: null, div_cagr5: null, div_streak: null, bb_yield: 1.9, pay_yield: 1.9, sh_chg5: 3.4,
+  tgt_mean: 154.88, tgt_low: 72, tgt_high: 266, tgt_n: 46, tgt_upside: 70, rec_key: 'strong_buy', rec_mean: 1.4,
+  rk_val: 73, rk_grf: 68, rk_gr: 96, rk_roce: 42, rk_roe: 45, rk_bal: 56, rk_pay: 23, rk_q: 83, rk_mom: 3, industry: 'Software - Application', employees: 29187, country: 'United States' };
+const row = Object.assign({ ticker: 'NOW', name: 'ServiceNow', w: 0.2 }, base);
+const peers = Array.from({ length: 10 }, (_, i) => Object.assign({}, base, { ticker: 'P' + i, name: 'Peer <' + i + '>', w: 1 - i * 0.05, fpe1: 15 + i, roce: 20 + i, roic: 12 + i, rk_val: 40 + i }));
+const f = { signals: '<p class="note">Kein Signal aktiv.</p>', vh: '<div class="kv"></div>', technik: '<div class="kv"></div>', notes: '' };
+const ctxFor = (rows) => ({ L, META: { n_rows: rows.length }, esc, deDate: (s) => s, rows });
+
+test('die Aktienseite hat alle Abschnitte, und die Sprungleiste kennt sie', () => {
+  const html = S.page(row, f, ctxFor([row].concat(peers)));
+  S.SECTIONS.forEach((s) => assert.ok(html.includes('<section id="' + s[0] + '"'), 'Abschnitt ' + s[0] + ' fehlt'));
+  assert.deepStrictEqual(S.SECTIONS.map((s) => s[1]), ['Überblick', 'Kurs', 'Bewertung', 'Wachstum', 'Rentabilität', 'Bilanz', 'Ausschüttung', 'Vergleich', 'Qualität', 'VH-System']);
+  const nav = S.nav();
+  S.SECTIONS.forEach((s) => assert.ok(nav.includes('data-go="' + s[0] + '"')));
+  assert.ok(!/undefined|NaN|\[object/.test(html), 'Platzhalter im Text');
+});
+
+test('jede Kennzahl trägt ihren Info-Knopf, keiner ohne Erklärung', () => {
+  const html = S.page(row, f, ctxFor([row].concat(peers)));
+  const keys = [...html.matchAll(/data-info="([^"]*)"/g)].map((m) => m[1]);
+  assert.ok(keys.length >= 85, 'nur ' + keys.length + ' Knöpfe');       // weitere kommen im Browser dazu (Vergleichszeilen aus den Jahresreihen, VH-Tabelle)
+  keys.forEach((k) => assert.ok(k && global.ScreenerInfo.TEXT[k], 'Knopf ohne Erklärung: ' + k));
+  ['roic', 'roce', 'roe', 'roa', 'fv', 'fpe', 'radar', 'peer', 'takeaways', 'pe_ttm', 'g_rev', 'g_ebit', 'g_ni', 'g_fcf', 'g_eps', 'dps', 'tgt', 'quality', 'm_ebit', 'nd_ebit', 'pay_yield']
+    .forEach((k) => assert.ok(keys.indexOf(k) >= 0, 'kein Knopf für ' + k));
+  const dts = [...html.matchAll(/<dt>(.*?)<\/dt>/g)].map((m) => m[1]);
+  const bare = dts.filter((d) => !d.includes('data-info') && !/^(Spanne|Analysten|Sektor|Branche|Beschäftigte|Land)$/.test(d));
+  assert.deepStrictEqual(bare, []);                                // jede Kachel mit einer Kennzahl hat ihren Knopf
+});
+
+test('Vergleich mit der Branche: Mediane neben den eigenen Werten, Karten der größten Aktien', () => {
+  const html = S.page(row, f, ctxFor([row].concat(peers)));
+  assert.ok(html.includes('Vergleich: Branche Software &amp; Computer Services'));
+  assert.ok(/KGV aktuell.*?Branche 65,5/s.test(html));               // Kachel im Überblick: eigener Wert, darunter die Branche
+  assert.ok(html.includes('class="tracks"') && html.includes('Branche (Median)') && html.includes('Alle Aktien (Median)'));
+  const cards = [...html.matchAll(/class="pcard" data-t="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepStrictEqual(cards, ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7']);           // die acht größten nach Gewicht
+  assert.ok(html.includes('class="pcard self"') && html.includes('Peer &lt;0&gt;') && (html.match(/class="rmini"/g) || []).length === 9);
+  assert.ok(html.includes('data-chart="radar"') && html.includes('data-tracks="rent"') && html.includes('data-chart="r_roic"') && html.includes('data-chart="r_roce"'));
+  assert.ok(html.includes('data-chart="tgtline"') && html.includes('data-chart="g_fcf"') && html.includes('data-chart="peerpe"'));
+});
+
+test('ohne Vergleichsgruppe und ohne Bilanzdaten bleibt die Seite lesbar', () => {
+  const bare = { ticker: 'NEU', name: 'Neu & Co', price: 12.5, ctry: 'JP', cur: 'JPY', signals: [], new_sig: [], hist_years: 0 };
+  const html = S.page(bare, f, ctxFor([bare]));
+  assert.ok(html.includes('Für diese Aktie lässt sich kein Fair Value berechnen'));
+  assert.ok(html.includes('Für diese Aktie gibt es keine Vergleichsgruppe'));
+  assert.ok(html.includes('Yahoo liefert für diese Aktie keine Gewinnschätzungen') && html.includes('Für diese Aktie liegen keine Kursziele vor'));
+  assert.ok(html.includes('Qualität: <nw-x>nicht berechenbar') || html.includes('nicht <nw-x>berechenbar'));
+  assert.ok(!/undefined|NaN|\[object/.test(html));
+  assert.ok(!html.includes('Vergleich: '));                         // kein Verweis auf eine Gruppe, die es nicht gibt
+});
+
+test('Banken: Eigenkapitalrendite statt ROCE auf den Karten der Vergleichsgruppe', () => {
+  const bank = (t, w) => Object.assign({}, base, { ticker: t, name: t, w, sector: 'Financials', peer: 'Banks', roce: null, roic: null, roe: 12, rk_roce: null });
+  const rows = Array.from({ length: 10 }, (_, i) => bank('B' + i, 1 - i * 0.05));
+  const html = S.page(rows[0], f, ctxFor(rows));
+  const card = html.slice(html.indexOf('class="pcard self"'), html.indexOf('</div>', html.indexOf('class="pcard self"')));
+  assert.ok(card.includes('Eigenkapitalrendite') && !card.includes('ROIC'));
+  assert.ok(/Rentabilität.*?Eigenkapitalrendite 12/s.test(html));    // auch die Rangliste nennt die passende Rendite
+});

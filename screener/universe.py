@@ -90,12 +90,30 @@ def load_etf(path: str) -> pd.DataFrame | None:
     return df.drop_duplicates("ticker").reset_index(drop=True)
 
 
+def peer_groups(sp: pd.DataFrame, in_etf: dict) -> list[str]:
+    """Vergleichsgruppe je S&P-500-Aktie, in derselben Einteilung wie die ETF-Titel.
+
+    Die S&P-Liste führt Branchen nach GICS (über 120 feine Gruppen), die ETF-Liste nach ICB (gut 40). Verglichen wird
+    über die ganze Liste, also braucht es eine Einteilung für alle: die des ETF. Aktien, die nur im S&P 500 stehen,
+    bekommen die Gruppe, in der die meisten Aktien ihrer GICS-Branche liegen; ohne solche Nachbarn bleibt das Feld
+    leer, und der Vergleich läuft über den Sektor.
+    """
+    sub = sp["sub_industry"] if "sub_industry" in sp.columns else pd.Series([""] * len(sp))
+    own = [str(getattr(in_etf.get(t), "sub_industry", "") or "") for t in sp["ticker"]]
+    votes: dict[str, dict[str, int]] = {}
+    for gics, icb in zip(sub, own):
+        if icb and isinstance(gics, str) and gics:
+            votes.setdefault(gics, {})[icb] = votes.setdefault(gics, {}).get(icb, 0) + 1
+    best = {gics: max(sorted(v), key=v.get) for gics, v in votes.items()}
+    return [icb or best.get(gics if isinstance(gics, str) else "", "") for gics, icb in zip(sub, own)]
+
+
 def merge(sp: pd.DataFrame | None, etf: pd.DataFrame | None) -> pd.DataFrame:
     """Vereinigt beide Listen: zuerst die Aktien des S&P 500, dann die übrigen ETF-Titel nach Gewicht.
 
     `idx` nennt die Zugehörigkeit: S = S&P 500, W = Vanguard FTSE All-World, SW = beide.
     """
-    cols = ["symbol", "name", "sector", "sub_industry", "cik", "added", "ticker", "country", "weight", "isin", "idx"]
+    cols = ["symbol", "name", "sector", "sub_industry", "cik", "added", "ticker", "country", "weight", "isin", "idx", "peer"]
     parts = []
     in_etf = {} if etf is None else {r.ticker: r for r in etf.itertuples()}
     seen: set[str] = set()
@@ -105,12 +123,14 @@ def merge(sp: pd.DataFrame | None, etf: pd.DataFrame | None) -> pd.DataFrame:
         a["weight"] = [getattr(in_etf.get(t), "weight", float("nan")) for t in a["ticker"]]
         a["isin"] = [getattr(in_etf.get(t), "isin", "") for t in a["ticker"]]
         a["idx"] = ["SW" if t in in_etf else "S" for t in a["ticker"]]
+        a["peer"] = peer_groups(a, in_etf)
         parts.append(a)
         seen = set(a["ticker"])
     if etf is not None and len(etf):
         b = etf[~etf["ticker"].isin(seen)].copy()
         b["added"] = ""
         b["idx"] = "W"
+        b["peer"] = b["sub_industry"] if "sub_industry" in b.columns else ""
         parts.append(b.sort_values("weight", ascending=False, na_position="last"))
     if not parts:
         return pd.DataFrame(columns=cols)
