@@ -1,0 +1,54 @@
+# CLAUDE.md
+
+Aktien-Screener: rechnet jeden Börsentag rund 3.600 Aktien (S&P 500 und die Bestände des Vanguard FTSE All-World
+UCITS ETF) auf GitHub Actions durch und veröffentlicht das Ergebnis als Dashboard auf GitHub Pages.
+Ausführliche Beschreibung für Nutzer: `README.md`. Einstellungen: `config.yaml`, Standardwerte in `screener/config.py`.
+
+## Module
+
+**`screener/`** – Python-Paket, Einstieg `python -m screener.<modul>`
+- `run.py`: Hauptlauf (Daten holen, rechnen, Ergebnis nach `docs/data` schreiben); `--demo`, `--tickers`, `--limit`, `--out`
+- `signals.py`, `indicators.py`, `vh.py`, `elliott.py`: technische Signale, VH-System und Elliott/Fibonacci wie in den TradingView-Indikatoren
+- `fundamentals.py`, `sec.py`, `yfund.py`, `estimates.py`: Qualitätsscore, KGV, Fair Value und ihre Quellen (SEC, Yahoo)
+- `prices.py`, `universe.py`, `holdings.py`, `symbols.py`: Kurse, Aktienliste, ETF-Bestände und Zuordnung zu Yahoo-Kürzeln
+- `strategies.py`, `backtest.py`, `pit.py`, `export_prices.py`: geprüfte Regeln, Backtest, Bilanzdaten zum damaligen Wissensstand
+- `candidates.py`, `notify.py`: Kandidaten des Tages und die E-Mail
+- `store.py`: Zwischenspeicher mit einer Datei je Aktie; `demo.py`: erfundene Beispieldaten (DEMO01 …)
+
+**`docs/`** – das Dashboard, statisches HTML/JS ohne Build-Schritt und ohne Fremdbibliothek
+- `index.html`, `logic.js` (Filter/Sortierung ohne DOM), `stock.js` und `charts.js` (Aktienseite), `info.js` (Erklärtexte), `strategies.js` (Kandidaten, Backtest)
+- `docs/data/`: Ergebnisse der Läufe, vom Bot geschrieben (`latest.*` und `detail/` sind in `.gitignore`)
+
+**`tests/`** – pytest für `screener/` (`test_*.py`, Fixtures in `tests/fixtures/`), `node:test` für `docs/` (`*.test.js`).
+`conftest.py` entfernt die SMTP-Variablen, damit kein Test eine echte Mail schickt.
+
+**Workflows** (`.github/workflows/`), jeweils auch über *Run workflow* und über eine Änderung an der passenden `.github/*.request` startbar:
+- `screener.yml` – täglicher Lauf Mo–Fr 22:37 UTC, committet „Daten vom …“ auf `main` und veröffentlicht das Dashboard
+- `backtest.yml` – rechnet den Backtest neu und committet `docs/data/backtest.json`
+- `universe.yml` – holt samstags die ETF-Bestände und committet `data/universe/`
+
+## Testen
+
+```bash
+.venv/bin/python -m pytest tests -q
+node --test tests/*.test.js
+```
+
+Python immer über `.venv/bin/python` aufrufen, nie über `python`, `python3` oder ein globales `pip`.
+
+## Regeln
+
+- **`data/cache/` ist generiert und wird nie gelesen oder durchsucht.** Der Ordner ist zwar im Repository, enthält aber
+  Tausende Dateien (eine je Aktie und Quelle). Suchen immer ohne ihn, z. B. `git grep … -- ':!data/cache'` oder `grep -r --exclude-dir=cache`.
+- **Vor jeder Arbeit `git pull --rebase`.** Der Bot committet jeden Abend Daten auf `main`.
+- **Vor jedem Commit beide Testläufe ausführen** (siehe oben).
+- **Nach lokalen Läufen `git restore docs/data`.** Demo- oder Testdaten niemals committen. Ein echter Lauf ohne
+  `--out` ändert auch `data/` (Zwischenspeicher, Signalstand); dann `git restore data docs/data`. Besser gleich mit
+  `--out` in einen Ordner außerhalb des Repositorys schreiben.
+- **Ein Push startet den Dashboard-Lauf nicht.** Dafür `.github/screener.request` ändern (neue Zeile
+  „Anforderung vom JJJJ-MM-TT: Grund“), aber nur, wenn ich das ausdrücklich will. Dasselbe gilt für
+  `backtest.request` und `universe.request`.
+- Antworten auf Deutsch.
+- Code-Kommentare wie im bestehenden Code: Deutsch, ganze Sätze, sie erklären das Warum. Modul-Docstring bzw.
+  Kopfkommentar je Datei beschreibt kurz, was sie tut.
+- Commit-Nachrichten auf Deutsch im Stil der bisherigen: „Bereich: was sich ändert“, z. B. „Aktienseite: …“, „Lauf: …“.
