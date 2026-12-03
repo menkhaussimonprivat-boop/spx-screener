@@ -8,6 +8,7 @@ import pytest
 
 from screener import demo, fundamentals, prices, run, sec, signals
 from screener.config import DEFAULTS
+from tests import DEMO_END
 
 FIX = os.path.join(os.path.dirname(__file__), "fixtures")
 
@@ -41,7 +42,7 @@ def test_demo_run_writes_one_detail_file_per_stock(tmp_path):
 
 
 def test_chart_series_indices_are_relative_to_the_window():
-    df = demo.synth_prices(3, n=900)
+    df = demo.synth_prices(3, n=900, end=DEMO_END)
     out = signals.analyse(df, None, DEFAULTS)["_series"]["d"]
     assert len(out["t"]) == 380
     epoch = pd.Timestamp("1970-01-01")

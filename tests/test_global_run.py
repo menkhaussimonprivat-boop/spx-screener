@@ -8,6 +8,7 @@ import pytest
 
 from screener import config, demo, estimates, run, yfund
 from screener.store import Cache
+from tests import DEMO_END
 
 
 # ── Zwischenspeicher mit einer Datei je Aktie ──
@@ -81,14 +82,15 @@ def test_yahoo_refresh_fetches_statements_respects_cap_and_time_limit(monkeypatc
     uni = uni_rows(("A.T", "JP", 0.9, "W", float("nan")), ("B.T", "JP", 0.8, "W", float("nan")), ("C.T", "JP", 0.7, "W", float("nan")),
                    ("D.T", "JP", 0.6, "W", float("nan")), ("AAPL", "US", 4.7, "SW", 320193))
     calls = {"info": [], "stmt": []}
+    now = dt.date.today().isoformat()                                   # heute abgerufen: Ein festes Datum veraltet, und die Aktie wäre wieder fällig
 
     def fake_info(symbol, pause=0.0, retries=0, diag=None):
         calls["info"].append(symbol)
-        return None if symbol == "B.T" else {"marketCap": 1.0, "financialCurrency": "JPY", "fetched_at": "2026-12-02"}
+        return None if symbol == "B.T" else {"marketCap": 1.0, "financialCurrency": "JPY", "fetched_at": now}
 
     def fake_stmt(symbol, pause=0.0, fallback_currency=None):
         calls["stmt"].append((symbol, fallback_currency))
-        return {"source": "yahoo", "currency": "JPY", "years": [], "fetched_at": "2026-12-02"}
+        return {"source": "yahoo", "currency": "JPY", "years": [], "fetched_at": now}
 
     monkeypatch.setattr(estimates, "fetch", fake_info)
     monkeypatch.setattr(yfund, "fetch", fake_stmt)
@@ -189,7 +191,7 @@ def test_old_records_without_estimate_currency_are_fetched_again_first():
 # ── Zeilen für Aktien mit fremder Währung ──
 
 def world(tmp_path):
-    uni0, px, sec_cache, yh_cache = demo.build(n_tickers=3, seed=9)
+    uni0, px, sec_cache, yh_cache = demo.build(n_tickers=3, seed=9, end=DEMO_END)
     us, uk, jp = list(px)
     uni = uni_rows((us, "US", 1.0, "SW", 1), (uk, "GB", 0.5, "W", float("nan")), (jp, "JP", 0.4, "W", float("nan")))
     uni.loc[1, "symbol"] = uni.loc[1, "ticker"] = "SHEL.L"
@@ -313,7 +315,7 @@ def test_week_without_friday_trading_counts_as_finished_once_friday_is_reached()
     from screener import signals
     from tests.test_candidates_mail import with_divergence
 
-    _uni, px, _sec, _yh = demo.build(n_tickers=2, seed=4)
+    _uni, px, _sec, _yh = demo.build(n_tickers=2, seed=4, end=DEMO_END)
     df = with_divergence(next(iter(px.values())))                        # Divergenz, bestätigt in der letzten vollen Woche (endet freitags)
     last_friday = max(d for d in df.index if d.weekday() == 4)
     thu = df.loc[:last_friday].iloc[:-1]                                 # dieselbe Aktie an einer Börse, die freitags geschlossen hat
@@ -333,7 +335,7 @@ def test_backtest_export_stays_on_the_sp500(monkeypatch, tmp_path):
     from screener import export_prices, prices, universe
 
     asked = {}
-    _uni, px, _sec, _yh = demo.build(n_tickers=2, seed=4)
+    _uni, px, _sec, _yh = demo.build(n_tickers=2, seed=4, end=DEMO_END)
     frames = list(px.values())
     sp = pd.DataFrame({"symbol": ["AAA", "BBB"], "name": ["A", "B"], "sector": ["Energy", "Energy"], "sub_industry": ["", ""], "cik": [1, 2],
                        "added": ["2001-01-01", "2002-01-01"], "ticker": ["AAA", "BBB"]})

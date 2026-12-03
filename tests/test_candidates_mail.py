@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from screener import candidates, config, demo, notify, run
+from tests import DEMO_END
 
 
 def setup(key: str, feeds: bool = True, code: str = "gestuetzt") -> dict:
@@ -22,7 +23,7 @@ REPORT = {"meta": {"from": "2005-01-03", "to": "2026-11-27"},
 @pytest.fixture(scope="module")
 def world():
     """Acht erfundene Aktien; eine davon stürzt in den letzten Tagen ab."""
-    uni, px, sec_cache, yh = demo.build(n_tickers=8, seed=4)
+    uni, px, sec_cache, yh = demo.build(n_tickers=8, seed=4, end=DEMO_END)
     df = px["DEMO02"].copy()
     fall = [0.80, 0.62, 0.50, 0.42, 0.36, 0.33]
     for col in ("Open", "High", "Low", "Close"):

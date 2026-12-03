@@ -121,15 +121,19 @@ def _add_payouts(rnd: random.Random, df: pd.DataFrame, sec: dict, yh: dict, grow
         year["buybacks"] = max(0.0, year["net_income"]) * rnd.uniform(0.0, 0.7)
 
 
-def build(n_tickers: int = 40, seed: int = 11) -> tuple[pd.DataFrame, dict, dict, dict]:
-    """Universum, Kurse, SEC-Cache und Yahoo-Cache für die Demo."""
+def build(n_tickers: int = 40, seed: int = 11, end: str | None = None) -> tuple[pd.DataFrame, dict, dict, dict]:
+    """Universum, Kurse, SEC-Cache und Yahoo-Cache für die Demo.
+
+    Die Kurse enden am Tag `end`, ohne Angabe heute. Tests geben ein festes Datum an: Endet die Reihe heute,
+    verschieben sich die Wochenkerzen mit jedem Kalendertag, und ein Ergebnis knapp an einer Schwelle kippt.
+    """
     rnd = random.Random(seed)
     uni_rows, px, sec_cache, yh_cache = [], {}, {}, {}
     for i in range(1, n_tickers + 1):
         t = f"DEMO{i:02d}"
         sector = SECTORS[i % len(SECTORS)]
         growth = rnd.uniform(-0.02, 0.16)
-        df = synth_prices(seed * 100 + i, crash=(i % 6 == 0), vol=rnd.uniform(0.012, 0.03), growth=growth)
+        df = synth_prices(seed * 100 + i, crash=(i % 6 == 0), vol=rnd.uniform(0.012, 0.03), end=end, growth=growth)
         px[t] = df
         s, y = synth_fundamentals(seed * 100 + i, float(df["Close"].iloc[-1]), sector, df.index[-1], growth=growth)
         _add_payouts(rnd, df, s, y, growth)

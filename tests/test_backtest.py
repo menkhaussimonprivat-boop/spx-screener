@@ -10,6 +10,7 @@ import pytest
 
 from screener import backtest as bt
 from screener import config, demo, pit, signals, strategies
+from tests import DEMO_END
 
 
 def make_data(close: np.ndarray, open_: np.ndarray | None = None, div: np.ndarray | None = None, start: str = "2020-01-01") -> bt.Data:
@@ -229,7 +230,7 @@ def test_market_model_recovers_alpha_and_beta():
 
 def test_fixed_strategy_list_runs_on_demo_data():
     cfg = config.load_config(None)
-    uni, px, sec_cache, yh = demo.build(n_tickers=8, seed=3)
+    uni, px, sec_cache, yh = demo.build(n_tickers=8, seed=3, end=DEMO_END)
     from screener import export_prices
 
     D = bt.from_arrays(export_prices.to_arrays(px, "1900-01-01"), {r.ticker: r.sector for r in uni.itertuples()})

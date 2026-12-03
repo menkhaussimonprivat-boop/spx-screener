@@ -10,13 +10,14 @@ import pandas as pd
 import pytest
 
 from screener import demo, estimates, prices, run, sec, universe
+from tests import DEMO_END
 
 FIX = os.path.join(os.path.dirname(__file__), "fixtures")
 
 
 @pytest.fixture()
 def fake_world(monkeypatch, tmp_path):
-    uni, px, sec_cache, yh_cache = demo.build(n_tickers=12, seed=5)
+    uni, px, sec_cache, yh_cache = demo.build(n_tickers=12, seed=5, end=DEMO_END)
     uni["cik"] = range(1000, 1000 + len(uni))
     calls = {"sec": 0, "yahoo": 0, "prices": 0}
     with open(os.path.join(FIX, "sec_AAPL.json")) as fh:
