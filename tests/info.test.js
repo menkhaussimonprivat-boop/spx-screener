@@ -96,3 +96,10 @@ test('Erklärung öffnet beim Antippen, schließt bei Escape und beim zweiten An
   assert.strictEqual(body.children.length, 0);
   api.close();
 });
+
+test('PEG: der Eintrag nennt Rechnung, Wachstum und Grenzen, beide Werte teilen ihn sich', () => {
+  const text = I.TEXT.peg[1];
+  assert.ok(/KGV geteilt durch/.test(text) && /langfristige Analystenschätzung/.test(text) && /Jahr \+1 auf \+2/.test(text) && /Grenzen:/.test(text));
+  assert.ok(I.btn('peg_ttm').includes('data-info="peg"'));
+});
+

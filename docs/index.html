@@ -468,6 +468,9 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
         <div class="field"><span>Erwartetes KGV höchstens</span>
           <div class="inline"><input type="number" name="maxPe" min="0" step="1" inputmode="decimal" aria-label="Erwartetes KGV höchstens">
             <select name="peYear" aria-label="Jahr der Schätzung"><option value="1">im Jahr +1</option><option value="2">im Jahr +2</option><option value="3">im Jahr +3</option><option value="4">im Jahr +4</option><option value="5">im Jahr +5</option></select></div></div>
+        <div class="field"><span>PEG (erwartet) von / bis</span>
+          <div class="inline"><input type="number" name="minPeg" min="0" step="0.1" inputmode="decimal" aria-label="PEG mindestens" placeholder="von">
+            <input type="number" name="maxPeg" min="0" step="0.1" inputmode="decimal" aria-label="PEG höchstens" placeholder="z. B. 1"></div></div>
       </fieldset>
 
       <fieldset>
@@ -551,6 +554,7 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
     fpe3: { label: 'KGV +3', short: 'KGV+3', kind: 'num', est: 1 },
     fpe4: { label: 'KGV +4', short: 'KGV+4', kind: 'num', est: 1 },
     fpe5: { label: 'KGV +5', short: 'KGV+5', kind: 'num', est: 1 },
+    peg: { label: 'PEG', short: 'PEG', kind: 'num', digits: 2 },
     ev_ebit: { label: 'EV/EBIT', short: 'EV/EBIT', kind: 'num' },
     rev_cagr: { label: 'Umsatz 10 J', short: 'Umsatz', kind: 'pct', signed: 1 },
     ebit_cagr: { label: 'EBIT 10 J', short: 'EBIT', kind: 'pct', signed: 1 },
@@ -571,7 +575,7 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
   };
   var VIEWS = {
     signale: { label: 'Signale', sort: ['n_sig', 'desc'], cols: ['price', 'chg_1d', 'strip', 'n_sig', 'new_n', 'rsi_w', 'sma200w_dist', 'ladder_w', 'quality', 'upside'], mobile: ['quality', 'upside', 'fpe1'] },
-    bewertung: { label: 'Bewertung', sort: ['upside', 'desc'], cols: ['price', 'fv_sel', 'upside', 'pe_ttm', 'fpe1', 'fpe2', 'fpe3', 'fpe4', 'fpe5', 'ev_ebit', 'quality'], mobile: ['upside', 'fpe1', 'fpe3', 'quality'] },
+    bewertung: { label: 'Bewertung', sort: ['upside', 'desc'], cols: ['price', 'fv_sel', 'upside', 'peg', 'pe_ttm', 'fpe1', 'fpe2', 'fpe3', 'fpe4', 'fpe5', 'ev_ebit', 'quality'], mobile: ['upside', 'fpe1', 'peg', 'fpe3', 'quality'] },
     qualitaet: { label: 'Qualität', sort: ['quality', 'desc'], cols: ['quality', 'qbar', 'rev_cagr', 'ebit_cagr', 'nd_ebit', 'roe', 'roce', 'roic', 'exp_ret', 'upside'], mobile: ['quality', 'roce', 'exp_ret', 'upside'] },
     vh: { label: 'VH-System', sort: ['ladder_w', 'desc'], cols: ['price', 'candle_w', 'candle_d', 'candle_m', 'band_w', 'hole_w', 'ladder_w', 'ladder_d', 'whales_w', 'poc_dist_w'], mobile: ['candle_w', 'candle_d', 'candle_m', 'ladder_w', 'whales_w'] },
     technik: { label: 'Technik', sort: ['rsi_w', 'asc'], cols: ['price', 'chg_1d', 'chg_1m', 'chg_1y', 'rsi_d', 'rsi_w', 'sma100d_dist', 'sma50w_dist', 'sma200w_dist', 'hi52_dist'], mobile: ['rsi_w', 'sma200w_dist', 'hi52_dist'] }
@@ -881,7 +885,7 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
     f.fvMethod = fm.fvMethod.value || 'fv';
     f.peYear = parseInt(fm.peYear.value, 10) || 1;
     f.signals = Array.prototype.filter.call(fm.querySelectorAll('input[name=sig]'), function (c) { return c.checked; }).map(function (c) { return c.value; });
-    ['minSig', 'minUpside', 'minQuality', 'maxPe', 'maxRsiW', 'below200', 'below50', 'below100'].forEach(function (k) {
+    ['minSig', 'minUpside', 'minQuality', 'maxPe', 'minPeg', 'maxPeg', 'maxRsiW', 'below200', 'below50', 'below100'].forEach(function (k) {
       var v = fm[k].value.replace(',', '.');
       f[k] = v === '' || !isFinite(parseFloat(v)) ? null : parseFloat(v);
     });
@@ -899,7 +903,7 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
     fm.fvMethod.value = f.fvMethod;
     fm.peYear.value = String(f.peYear);
     Array.prototype.forEach.call(fm.querySelectorAll('input[name=sig]'), function (c) { c.checked = f.signals.indexOf(c.value) >= 0; });
-    ['minSig', 'minUpside', 'minQuality', 'maxPe', 'maxRsiW', 'below200', 'below50', 'below100'].forEach(function (k) { fm[k].value = f[k] === null ? '' : f[k]; });
+    ['minSig', 'minUpside', 'minQuality', 'maxPe', 'minPeg', 'maxPeg', 'maxRsiW', 'below200', 'below50', 'below100'].forEach(function (k) { fm[k].value = f[k] === null ? '' : f[k]; });
   }
   function saveState() {
     var h = L.encodeState(STATE);

@@ -103,3 +103,17 @@ test('Klassen für die Verteilung: zehn gleich breite bis zum Zweieinhalbfachen 
   assert.strictEqual(S.bins([1, 2], 2).cap, 10);                     // nie schmaler als eine Einheit je Klasse
   assert.strictEqual(S.bins([30], 13).cap, 40);                      // Obergrenze auf Zehner gerundet
 });
+
+test('Bewertung: PEG mit Median der Vergleichsgruppe, Info-Knopf und dem verwendeten Wachstum', () => {
+  const group = peers.map((p, i) => Object.assign({}, p, { peg: 1 + i / 10, peg_ttm: 2 + i / 10 }));      // Median 1,45 und 2,45
+  const r = Object.assign({}, row, { peg: 0.8, peg_ttm: 2.28, peg_g: 61.3, notes: [] });
+  const bew = (x) => S.page(x, f, ctxFor([x].concat(group))).split('<section id="s-bew">')[1].split('</section>')[0];
+  const html = bew(r);
+  assert.ok(html.includes('PEG, Jahr +1: ' + L.fmt(0.8, 2)) && html.includes('PEG, KGV aktuell: ' + L.fmt(2.28, 2)));
+  assert.ok(html.includes(L.fmt(1.45, 2)) && html.includes(L.fmt(2.45, 2)), 'Median der Vergleichsgruppe fehlt');
+  assert.ok(html.includes('data-info="peg"') && html.includes(L.fmtPct(61.3) + ' Gewinnwachstum'));
+  const none = bew(Object.assign({}, r, { peg: null, peg_ttm: null, peg_g: -3, notes: ['PEG: erwartetes Gewinnwachstum null oder negativ'] }));
+  assert.ok(none.includes('nicht berechenbar. Hinweis: erwartetes Gewinnwachstum null oder negativ.') && none.includes('data-info="peg"'));
+  assert.ok(!/undefined|NaN/.test(none));
+});
+

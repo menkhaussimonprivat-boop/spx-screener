@@ -212,3 +212,40 @@ test('Stärken und Risiken nach festen Schwellen', () => {
   const foreign = L.takeaways({ quality: 3, q_n: 6 }, {});
   assert.deepStrictEqual(foreign.minus, []);                              // wenige Punkte bei nur sechs berechenbaren Kriterien sind kein Risiko-Urteil
 });
+
+const pegRows = [{ ticker: 'LOW', peg: 0.8 }, { ticker: 'ONE', peg: 1 }, { ticker: 'HIGH', peg: 2.4 }, { ticker: 'NONE', peg: null }, { ticker: 'OLD' }]
+  .map((r) => Object.assign({ signals: [] }, r));
+const pickPeg = (over) => pegRows.filter((r) => L.matches(r, F(over))).map((r) => r.ticker);
+
+test('PEG-Filter: Ober- und Untergrenze schließen die Grenze ein, ohne Wert fällt die Aktie heraus', () => {
+  assert.deepEqual(pickPeg({}), ['LOW', 'ONE', 'HIGH', 'NONE', 'OLD']);
+  assert.deepEqual(pickPeg({ maxPeg: 1 }), ['LOW', 'ONE']);
+  assert.deepEqual(pickPeg({ minPeg: 1 }), ['ONE', 'HIGH']);
+  assert.deepEqual(pickPeg({ minPeg: 0.9, maxPeg: 2 }), ['ONE']);
+  assert.deepEqual(pickPeg({ minPeg: 0 }), ['LOW', 'ONE', 'HIGH']);          // 0 ist eine Grenze, kein „aus“
+});
+
+test('PEG: Sortierung mit fehlenden Werten am Ende, Adresszeile hin und zurück', () => {
+  assert.deepEqual(L.sortRows(pegRows, 'peg', 'asc').map((r) => r.ticker), ['LOW', 'ONE', 'HIGH', 'NONE', 'OLD']);
+  assert.deepEqual(L.sortRows(pegRows, 'peg', 'desc').map((r) => r.ticker), ['HIGH', 'ONE', 'LOW', 'NONE', 'OLD']);
+  const s = { filter: F({ minPeg: 0.5, maxPeg: 1.25 }), view: 'bewertung', sortKey: 'peg', sortDir: 'asc' };
+  assert.equal(L.encodeState(s), 'minPeg=0.5&maxPeg=1.25&ansicht=bewertung&sort=peg%3Aasc');
+  assert.deepEqual(L.decodeState('#' + L.encodeState(s)), s);
+  assert.equal(L.activeCount(s.filter), 2);
+});
+
+test('jeder Zahlenfilter hat ein Eingabefeld und steht in beiden Listen des Formulars', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'docs', 'index.html'), 'utf8');
+  const numeric = Object.keys(L.DEFAULT_FILTER).filter((k) => L.DEFAULT_FILTER[k] === null);
+  const lists = html.match(/\['minSig'[^\]]*\]/g);
+  assert.equal(lists.length, 2);                                             // Formular lesen und Formular füllen
+  numeric.forEach((k) => {
+    assert.ok(html.includes('name="' + k + '"'), 'Eingabefeld fehlt: ' + k);
+    lists.forEach((l) => assert.ok(l.includes("'" + k + "'"), 'Liste ohne ' + k));
+  });
+});
+
+test('CSV-Export führt die PEG-Spalten mit', () => {
+  assert.equal(L.toCsv([{ ticker: 'A', peg: 0.8, peg_ttm: null }], ['ticker', 'peg', 'peg_ttm']), 'ticker,peg,peg_ttm\nA,0.8,');
+});
+

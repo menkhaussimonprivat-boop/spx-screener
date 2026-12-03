@@ -203,6 +203,36 @@ def capital_projections(ni_est: list[float], ebit_est: list[float], div_est: lis
     return out
 
 
+def peg_ratios(fpe: float | None, pe: float | None, growth: float,
+               has_estimates: bool) -> tuple[dict[str, float | None], list[str]]:
+    """Forward- und Trailing-PEG: KGV geteilt durch das jährliche Gewinnwachstum in Prozent.
+
+    ``growth`` ist das ungekappte Wachstum als Anteil (0,15 = 15 %). Die Grenzen der Hochrechnung gelten hier nicht:
+    Mit 30 statt 60 % gerechnet sähe eine Aktie doppelt so teuer aus. Ohne positives Wachstum oder ohne KGV bleibt
+    der Wert leer, und die Notiz nennt den Grund.
+    """
+    values: dict[str, float | None] = {"peg": None, "peg_ttm": None}
+    if not _ok(growth):
+        # Ganz ohne Schätzungen steht der Grund schon in den Notizen.
+        return values, ["PEG: Gewinnwachstum nicht bestimmbar (Verlust oder Lücke)"] if has_estimates else []
+    if growth <= 0:
+        return values, ["PEG: erwartetes Gewinnwachstum null oder negativ"]
+    if fpe is None and pe is None:
+        return values, ["PEG: KGV fehlt (Verlust oder keine Gewinnangabe)"]
+    notes: list[str] = []
+    if fpe is None:
+        notes.append("Forward-PEG: erwartetes KGV fehlt")
+    else:
+        values["peg"] = fpe / (growth * 100.0)
+    if pe is None:
+        notes.append("Trailing-PEG: KGV der letzten zwölf Monate fehlt")
+    else:
+        values["peg_ttm"] = pe / (growth * 100.0)
+    if growth > 1.0:                             # meist die Erholung von einem winzigen Ausgangsgewinn
+        notes.append("PEG: Gewinnwachstum über 100 %, wenig aussagekräftig")
+    return values, notes
+
+
 def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: float,
             sector: str, cfg: dict) -> dict[str, Any]:
     """Rechnet alle Fundamental-Felder für eine Aktie. Fehlende Daten ergeben None, nie geratene Werte."""
@@ -312,11 +342,12 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
     ltg = _f(yh.get("ltg"))
     g_lo, g_hi = fc["eps_growth_clamp"]
     g_src = None
-    g_eps = NAN
+    g_raw = NAN                                  # Wachstum, wie es die Quelle meldet (für die PEG)
     if _ok(ltg) and -0.5 < ltg < 1.0:
-        g_eps, g_src = _clamp(ltg, g_lo, g_hi), "langfristige Analystenschätzung"
+        g_raw, g_src = ltg, "langfristige Analystenschätzung"
     elif _ok(eps1) and _ok(eps2) and eps1 > 0 and eps2 > 0:
-        g_eps, g_src = _clamp(eps2 / eps1 - 1.0, g_lo, g_hi), "Wachstum von Jahr +1 auf +2"
+        g_raw, g_src = eps2 / eps1 - 1.0, "Wachstum von Jahr +1 auf +2"
+    g_eps = _clamp(g_raw, g_lo, g_hi) if _ok(g_raw) else NAN      # begrenzt nur für die Hochrechnung
     eps_path = [eps1, eps2, NAN, NAN, NAN]
     if _ok(eps2) and _ok(g_eps):
         for k in range(2, 5):
@@ -336,6 +367,10 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
     out["pe_ttm"] = price / eps_ttm if _ok(eps_ttm) and eps_ttm > 0 and _ok(price) else None
     if not _ok(eps1):
         notes.append("keine Gewinnschätzungen von Yahoo")
+    peg, peg_notes = peg_ratios(out["fpe1"], out["pe_ttm"], g_raw, _ok(eps1))
+    out.update(peg)
+    out["peg_g"] = g_raw * 100.0 if _ok(g_raw) else None          # Quelle wie bei eps_g (eps_g_src)
+    notes.extend(peg_notes)
 
     # ── Prognose-Wachstum (Näherungen für die Kriterien 2 und 4) ──
     rev_base = _f(yh.get("rev_year_ago"))

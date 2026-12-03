@@ -63,7 +63,7 @@ GitHub dir eine E-Mail.
   Violett: VH-System. Türkis: RSI. Bernstein: Durchschnitte. Rot: Volumen.
 - **Filter** (links, am Handy über den Knopf *Filter*): Aktienliste (alle, nur S&P 500, nur ETF-Titel), Region und
   Land der Börse, Signale ankreuzen (eines davon oder alle), nur neue Signale, Mindestabstand zum Fair Value,
-  höchstes erwartetes KGV für ein Jahr deiner Wahl, Mindest-Qualität, Wochen-RSI, Abstand zu den Durchschnitten, Sektor.
+  höchstes erwartetes KGV für ein Jahr deiner Wahl, PEG von/bis, Mindest-Qualität, Wochen-RSI, Abstand zu den Durchschnitten, Sektor.
 - **Kürzel**: US-Aktien stehen unter ihrem Börsenkürzel (`AAPL`), alle anderen unter dem Kürzel von Yahoo mit
   Börsen-Endung (`7203.T` Tokio, `SAP.DE` Xetra, `0700.HK` Hongkong). Daneben steht das Land der Börse.
   Die Liste zeigt zuerst 150 Zeilen, der Knopf darunter lädt weitere.
@@ -107,7 +107,7 @@ Dasselbe gilt für die Spalten der Tabelle, die Kandidaten und den Backtest. Die
 |---|---|
 | Überblick | Sechs Kacheln (Börsenwert, KGV, erwartetes KGV, Fair Value, Qualität, Dividende), das Profil als Spinnennetz mit dem Median der Vergleichsgruppe als zweiter Fläche, daneben dieselben Ränge als Liste. Darunter Stärken und Risiken nach festen Schwellen und die aktiven Signale. |
 | Kurs | 10 Jahre Wochenschluss mit den Durchschnitten über 50 und 200 Wochen, Fair Value als gestrichelte Linie, aktuelle Hole-Zone, Signal-Marken am unteren Rand und Bandfarbe als Streifen. Darunter Wochen-RSI und Wochenvolumen (Kapitulation rot). Daneben 12 Monate Tagesschluss mit dem 100-Tage-Durchschnitt. „Kursentwicklung im Vergleich“: Veränderung über einen Monat und ein Jahr sowie der Abstand zum 52-Wochen-Hoch gegen den Median der Branche und aller Aktien. |
-| Bewertung | Kurs gegen die Fair-Value-Methoden, jede mit ihrem Abstand zum Kurs. „Kurs und Gewinn-Fair-Value“: Gewinn je Aktie jedes Geschäftsjahres mal mittleres KGV, gepunktet mit den geschätzten Gewinnen fortgeführt. „Bewertung im Vergleich“: KGV, erwartetes KGV, EV/EBIT und Kurs/Free Cashflow gegen den eigenen Median der letzten Jahre, die Branche und alle Aktien. Erwartetes KGV der größten Aktien der Branche als Balken, daneben die Verteilung des erwarteten KGV in der ganzen Branche (zehn gleich breite Klassen bis zum Zweieinhalbfachen des Medians, darüber eine offene Klasse; die Klasse der Aktie ist hervorgehoben). Vier kleine Diagramme mit KGV, EV/EBIT, Kurs/operativer Cashflow und Kurs/Free Cashflow je Geschäftsjahr, heute und für Jahr +1 bis +5. Kursziele der Analysten mit dem Weg vom heutigen Kurs dorthin. |
+| Bewertung | Kurs gegen die Fair-Value-Methoden, jede mit ihrem Abstand zum Kurs. „Kurs und Gewinn-Fair-Value“: Gewinn je Aktie jedes Geschäftsjahres mal mittleres KGV, gepunktet mit den geschätzten Gewinnen fortgeführt. „Bewertung im Vergleich“: KGV, erwartetes KGV, EV/EBIT und Kurs/Free Cashflow gegen den eigenen Median der letzten Jahre, die Branche und alle Aktien, dazu die PEG (mit erwartetem und aktuellem KGV) gegen Branche und alle Aktien. Erwartetes KGV der größten Aktien der Branche als Balken, daneben die Verteilung des erwarteten KGV in der ganzen Branche (zehn gleich breite Klassen bis zum Zweieinhalbfachen des Medians, darüber eine offene Klasse; die Klasse der Aktie ist hervorgehoben). Vier kleine Diagramme mit KGV, EV/EBIT, Kurs/operativer Cashflow und Kurs/Free Cashflow je Geschäftsjahr, heute und für Jahr +1 bis +5. Kursziele der Analysten mit dem Weg vom heutigen Kurs dorthin. |
 | Wachstum | Wachstum bisher und erwartet gegen Branche und alle Aktien. Umsatz, EBIT, Gewinn, Free Cashflow und Gewinn je Aktie je Geschäftsjahr, jeweils mit fünf Jahren nach vorn (siehe unten). |
 | Rentabilität | Eigenkapitalrendite, ROCE, ROIC, Gesamtkapitalrendite und die Margen: heute, vor drei Jahren, Median der Branche, Median aller Aktien. Dazu jede Rendite je Geschäftsjahr als Balken mit dem Median der Branche als Linie und fünf Jahren nach vorn. |
 | Bilanz | Nettoschulden, Verschuldungsgrad und Eigenkapitalquote im selben Vergleich, Eigenkapital, Finanzschulden und liquide Mittel im Zeitverlauf, Nettoschulden im Verhältnis zum EBIT je Geschäftsjahr und nach vorn. |
@@ -226,6 +226,18 @@ Kurs geteilt durch den erwarteten Gewinn je Aktie.
 - **Jahr +3 bis +5**: hochgerechnet. Grundlage ist die langfristige Wachstumsschätzung der Analysten,
   ersatzweise das Wachstum von Jahr +1 auf +2, begrenzt auf −10 % bis +30 % pro Jahr.
   Im Dashboard stehen diese Werte blasser als die echten Schätzungen.
+
+### PEG
+
+KGV geteilt durch das jährliche Gewinnwachstum in Prozent. Unter 1 gilt als günstig, über 2 als teuer.
+
+- **Forward-PEG** (Hauptwert in Tabelle, Filter und Aktienseite): erwartetes KGV für Jahr +1.
+  **Trailing-PEG** (Aktienseite und CSV): KGV der letzten zwölf Monate.
+- **Wachstum**: dieselbe Quelle wie bei der Hochrechnung (langfristige Analystenschätzung, ersatzweise Jahr +1 auf +2),
+  aber ohne die Begrenzung auf −10 % bis +30 %. Mit gekapptem Wachstum sähen schnell wachsende Aktien zu teuer aus.
+- **Kein Wert**, wenn das Wachstum null oder negativ ist oder das KGV fehlt. Der Grund steht in den Hinweisen zur Aktie.
+- **Grenzen**: Meist zählt nur das Wachstum eines Jahres. Erholt sich ein Gewinn von einem Tief, wirkt die Aktie
+  künstlich günstig; über 100 % Wachstum steht deshalb ein Hinweis dabei.
 
 ### Fair Value
 

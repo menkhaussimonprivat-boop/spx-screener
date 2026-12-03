@@ -7,7 +7,7 @@
 
   var DEFAULT_FILTER = {
     q: '', liste: '', region: '', land: '', sector: '', signals: [], sigMode: 'any', onlyNew: false, minSig: null,
-    fvMethod: 'fv', minUpside: null, minQuality: null, peYear: 1, maxPe: null,
+    fvMethod: 'fv', minUpside: null, minQuality: null, peYear: 1, maxPe: null, minPeg: null, maxPeg: null,
     maxRsiW: null, below200: null, below50: null, below100: null, completeOnly: false
   };
 
@@ -128,6 +128,10 @@
       var pe = num(row['fpe' + (f.peYear || 1)]);
       if (pe === null || pe <= 0 || pe > f.maxPe) return false;
     }
+    if (f.minPeg !== null || f.maxPeg !== null) {       /* ohne PEG erfüllt eine Aktie keine der beiden Grenzen */
+      var peg = num(row.peg);
+      if (peg === null || (f.minPeg !== null && peg < f.minPeg) || (f.maxPeg !== null && peg > f.maxPeg)) return false;
+    }
     if (f.maxRsiW !== null && (num(row.rsi_w) === null || row.rsi_w > f.maxRsiW)) return false;
     if (f.below200 !== null && (num(row.sma200w_dist) === null || row.sma200w_dist > -f.below200)) return false;
     if (f.below50 !== null && (num(row.sma50w_dist) === null || row.sma50w_dist > -f.below50)) return false;
@@ -164,7 +168,7 @@
   }
 
   /* Zustand in der Adresszeile, damit sich eine Filterung als Lesezeichen speichern lässt. */
-  var NUM_KEYS = ['minSig', 'minUpside', 'minQuality', 'maxPe', 'maxRsiW', 'below200', 'below50', 'below100'];
+  var NUM_KEYS = ['minSig', 'minUpside', 'minQuality', 'maxPe', 'minPeg', 'maxPeg', 'maxRsiW', 'below200', 'below50', 'below100'];
 
   function encodeState(s) {
     var f = s.filter, out = [];

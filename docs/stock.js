@@ -15,7 +15,7 @@
     ['s-bilanz', 'Bilanz'], ['s-aus', 'Ausschüttung'], ['s-peers', 'Vergleich'], ['s-qual', 'Qualität'], ['s-vh', 'VH-System']];
   var REC = { strong_buy: 'klar kaufen', buy: 'kaufen', hold: 'halten', underperform: 'untergewichten', sell: 'verkaufen', strong_sell: 'klar verkaufen' };
   /* Kennzahlen, für die der Median der Vergleichsgruppe und aller Aktien gebraucht wird */
-  var MED_KEYS = ['pe_ttm', 'fpe1', 'ev_ebit', 'p_fcf', 'rev_cagr', 'ebit_cagr', 'rev_fc', 'eps_fc', 'roe', 'roce', 'roic', 'roa', 'm_ebit', 'm_ni', 'm_fcf',
+  var MED_KEYS = ['pe_ttm', 'fpe1', 'peg', 'peg_ttm', 'ev_ebit', 'p_fcf', 'rev_cagr', 'ebit_cagr', 'rev_fc', 'eps_fc', 'roe', 'roce', 'roic', 'roa', 'm_ebit', 'm_ni', 'm_fcf',
     'nd_ebit', 'debt_eq', 'eq_ratio', 'div_yield', 'pay_yield', 'payout', 'chg_1m', 'chg_1y', 'hi52_dist'];
   var CRITERIA = [
     ['Umsatzwachstum über 5 % pro Jahr (10 Jahre)', 'rev_cagr', 'pct'],
@@ -88,6 +88,7 @@
     var cmp = ctx.cmp = compare(r, ctx), PM = cmp.PM, G = cmp.G;
     function pct(v, d, signed) { return L.fmtPct(v, d, signed); }
     function x1(v) { return L.fmt(v); }
+    function x2(v) { return L.fmt(v, 2); }
     function p1(v) { return L.fmtPct(v, 1); }
     function p1s(v) { return L.fmtPct(v, 1, true); }
     var groupWord = G.basis ? G.basis + ' ' + x1 : '';
@@ -141,9 +142,16 @@
     h += '<h4>Bewertung im Vergleich</h4>' + (C.tracks([
       trow('KGV aktuell', 'pe_ttm', r.pe_ttm, r.pe_med, cmp, x1, 'eigener Median'),
       trow('Erwartetes KGV, Jahr +1', 'fpe', r.fpe1, null, cmp, x1, '', { med: 'fpe1' }),
+      trow('PEG, Jahr +1', 'peg', r.peg, null, cmp, x2, ''),
+      trow('PEG, KGV aktuell', 'peg_ttm', r.peg_ttm, null, cmp, x2, ''),
       trow('EV/EBIT', 'ev_ebit', r.ev_ebit, r.ev_ebit_med, cmp, x1, 'eigener Median'),
       trow('Kurs / Free Cashflow', 'p_fcf', r.p_fcf, r.p_fcf_med, cmp, x1, 'eigener Median')
     ], { labels: trackLabels(cmp, 'Eigener Median der letzten Jahre') }) || '<p class="note">Keine Bewertungskennzahl berechenbar.</p>');
+    /* Ohne Wert fehlt oben die Zeile: Dann sagt dieser Satz, warum, und trägt den Info-Knopf. */
+    var pegNotes = (r.notes || []).filter(function (x) { return x.indexOf('PEG') >= 0; }).map(function (x) { return x.replace(/^PEG: /, ''); });
+    h += '<p class="note">' + lab('PEG', 'peg') + (isNum(r.peg) || isNum(r.peg_ttm)
+      ? ' gerechnet mit ' + L.fmtPct(r.peg_g) + ' Gewinnwachstum pro Jahr (' + esc(r.eps_g_src) + '), ohne die Grenzen der Hochrechnung.'
+      : ' für diese Aktie nicht berechenbar.') + (pegNotes.length ? ' Hinweis: ' + esc(pegNotes.join('. ')) + '.' : '') + '</p>';
     h += '<div class="cgrid two" data-peerfig hidden>' + fig('peerpe', 'Erwartetes KGV: die größten der Vergleichsgruppe', '', '', 'fpe') +
       fig('pedist', 'Erwartetes KGV: Verteilung in der Vergleichsgruppe', '', '', 'pe_dist') + '</div>';
 

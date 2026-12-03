@@ -61,6 +61,7 @@
     fv_line: ['Kurs und Gewinn-Fair-Value', 'Gewinn je Aktie jedes Geschäftsjahres mal mittleres KGV der letzten Jahre. Der gepunktete Teil rechnet mit den geschätzten Gewinnen.'],
     pe_ttm: ['KGV aktuell', 'Kurs geteilt durch den Gewinn je Aktie der letzten zwölf Monate laut Yahoo. Fehlt der Wert, zählt der Gewinn des letzten Geschäftsjahres.'],
     fpe: ['Erwartetes KGV', FPE],
+    peg: ['PEG-Verhältnis', 'KGV geteilt durch das jährliche Gewinnwachstum in Prozent. Unter 1 gilt als günstig, über 2 als teuer. Tabelle und Filter nehmen das erwartete KGV (Jahr +1). Wachstum: langfristige Analystenschätzung, sonst Jahr +1 auf +2, ohne die Grenzen der Hochrechnung. Grenzen: Ein einzelnes Jahr schwankt stark, eine Erholung vom Tief oder Wachstum nahe null verzerrt den Wert, Dividenden und Risiko fehlen. Ohne positives Wachstum oder KGV bleibt das Feld leer.'],
     ev_ebit: ['EV/EBIT', 'Unternehmenswert (Börsenwert plus Nettoschulden) geteilt durch das EBIT des letzten Geschäftsjahres. Die blassen Balken rechnen mit dem hochgerechneten EBIT der nächsten Jahre.'],
     p_ocf: ['Kurs zu operativem Cashflow', 'Börsenwert geteilt durch den operativen Cashflow des letzten Geschäftsjahres. Die blassen Balken rechnen mit dem hochgerechneten Cashflow.'],
     p_fcf: ['Kurs zu Free Cashflow', 'Börsenwert geteilt durch den Free Cashflow (operativer Cashflow minus Investitionen) des letzten Geschäftsjahres. Die blassen Balken rechnen mit dem hochgerechneten Cashflow.'],
@@ -150,7 +151,7 @@
     band_w: 'band', band_d: 'band', hole_w: 'hole', hole_d: 'hole', ladder_w: 'ladder', ladder_d: 'ladder', whales_w: 'whales', whales_d: 'whales',
     poc_dist_w: 'poc', poc_w: 'poc', poc_d: 'poc', overhead_w: 'overhead', liq_up_w: 'liq', liq_dn_w: 'liq', tgt_mean: 'tgt', tgt_upside: 'tgt',
     rk_val: 'ax_val', rk_grf: 'ax_grf', rk_gr: 'ax_gr', rk_roce: 'ax_prof', rk_roe: 'ax_prof', rk_bal: 'ax_bal', rk_pay: 'ax_pay', rk_q: 'ax_q', rk_mom: 'ax_mom',
-    m_pe: 'pe_hist', m_ev_ebit: 'ev_ebit', m_p_ocf: 'p_ocf', m_p_fcf: 'p_fcf'
+    m_pe: 'pe_hist', m_ev_ebit: 'ev_ebit', m_p_ocf: 'p_ocf', m_p_fcf: 'p_fcf', peg_ttm: 'peg'
   };
 
   function key(k) { return TEXT[k] ? k : (ALIAS[k] && TEXT[ALIAS[k]] ? ALIAS[k] : null); }

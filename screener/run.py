@@ -34,7 +34,7 @@ EMPTY_MAX = 21                                   # … und die Obergrenze, wenn 
 STREAK = 3                                       # so viele Fehlschläge in Folge gelten als Bremse von Yahoo, nicht als »nichts da«
 
 BASE_COLS = ["ticker", "name", "sector", "price", "date", "n_sig", "signals", "quality", "q_n", "fv", "upside",
-             "fpe1", "fpe2", "fpe3", "fpe4", "fpe5", "pe_ttm"]
+             "fpe1", "fpe2", "fpe3", "fpe4", "fpe5", "pe_ttm", "peg", "peg_ttm", "peg_g"]
 
 
 # ─────────────────────────── Hilfen ───────────────────────────
@@ -524,7 +524,8 @@ def status_of(meta: dict, rows: list[dict]) -> dict[str, Any]:
     out = {k: v for k, v in meta.items() if k not in ("signals", "sources")}
     out["missing"] = (meta.get("missing") or [])[:300]
     # Stichprobe zum Gegenprüfen: die größten Titel außerhalb der USA und einige US-Titel mit ihren Kennzahlen
-    keys = ("ticker", "ctry", "cur", "price", "mcap", "pe_ttm", "fpe1", "fpe2", "fv", "upside", "quality", "q_n", "hist_years", "src", "n_sig", "div_yield")
+    keys = ("ticker", "ctry", "cur", "price", "mcap", "pe_ttm", "fpe1", "fpe2", "peg", "peg_ttm", "peg_g", "fv", "upside", "quality", "q_n",
+            "hist_years", "src", "n_sig", "div_yield")
     by_weight = sorted(rows, key=lambda r: -(r.get("w") or 0.0))
     pick = [r for r in by_weight if r.get("ctry") != "US"][:70] + [r for r in by_weight if r.get("ctry") == "US"][:10]
     out["sample_cols"] = list(keys)

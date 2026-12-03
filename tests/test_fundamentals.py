@@ -110,3 +110,74 @@ def test_share_class_scaling():
     assert any("skaliert" in n for n in out["notes"]) and not any("skaliert" in n for n in base["notes"])
     assert out["pe_med"] == pytest.approx(base["pe_med"], rel=0.05)
     assert out["fv"] == pytest.approx(base["fv"], rel=0.05)
+
+
+def _peg(eps0=5.0, eps1=6.0, ltg=None, ttm=4.0, price=100.0):
+    """Nur Schätzungen und KGV: Mehr braucht die PEG nicht."""
+    yh = {"eps_0y": eps0, "eps_1y": eps1, "ltg": ltg, "trailingEps": ttm, "marketCap": 5e9}
+    return fa.analyse(None, yh, None, price, "Industrials", DEFAULTS)
+
+
+def _peg_notes(out):
+    return [n for n in out["notes"] if "PEG" in n]
+
+
+def test_peg_divides_pe_by_growth_in_percent():
+    out = _peg()                                       # KGV +1 = 20, KGV = 25, Wachstum 20 %
+    assert out["peg_g"] == pytest.approx(20.0)
+    assert out["peg"] == pytest.approx(1.0) and out["peg_ttm"] == pytest.approx(1.25)
+    assert not _peg_notes(out)
+
+
+def test_peg_uses_unclamped_growth():
+    out = _peg(ltg=0.6)
+    assert out["eps_g"] == pytest.approx(30.0)         # die Hochrechnung bleibt begrenzt
+    assert out["peg_g"] == pytest.approx(60.0) and out["peg"] == pytest.approx(20 / 60)
+    assert out["eps_g_src"] == "langfristige Analystenschätzung"
+    doubled = _peg(eps1=10.0)                          # genau 100 % von Jahr +1 auf +2, noch ohne Warnung
+    assert doubled["peg_g"] == pytest.approx(100.0) and doubled["peg"] == pytest.approx(0.2)
+    assert not _peg_notes(doubled)
+
+
+def test_peg_flags_growth_above_100_percent():
+    out = _peg(eps0=1.0, eps1=4.0)
+    assert out["peg_g"] == pytest.approx(300.0) and out["peg"] == pytest.approx(100 / 300)
+    assert _peg_notes(out) == ["PEG: Gewinnwachstum über 100 %, wenig aussagekräftig"]
+
+
+def test_peg_ignores_implausible_long_term_estimate():
+    out = _peg(ltg=1.5)                                # unplausibel: es zählt Jahr +1 auf +2
+    assert out["peg_g"] == pytest.approx(20.0) and out["eps_g_src"].startswith("Wachstum")
+
+
+@pytest.mark.parametrize("kw", [{"eps1": 5.0}, {"eps1": 4.0}, {"ltg": 0.0}, {"ltg": -0.05}])
+def test_peg_needs_positive_growth(kw):
+    out = _peg(**kw)
+    assert out["peg"] is None and out["peg_ttm"] is None
+    assert _peg_notes(out) == ["PEG: erwartetes Gewinnwachstum null oder negativ"]
+
+
+@pytest.mark.parametrize("kw", [{"eps0": -1.0}, {"eps1": -1.0}, {"eps1": None}])
+def test_peg_without_determinable_growth(kw):
+    out = _peg(**kw)
+    assert out["peg_g"] is None and out["peg"] is None and out["peg_ttm"] is None
+    assert _peg_notes(out) == ["PEG: Gewinnwachstum nicht bestimmbar (Verlust oder Lücke)"]
+
+
+def test_peg_without_pe():
+    out = _peg(ttm=-2.0)                               # Verlust in den letzten zwölf Monaten
+    assert out["peg"] == pytest.approx(1.0) and out["peg_ttm"] is None
+    assert _peg_notes(out) == ["Trailing-PEG: KGV der letzten zwölf Monate fehlt"]
+    out = _peg(eps0=-1.0, ltg=0.1)                     # kein erwartetes KGV, die Trailing-PEG steht trotzdem
+    assert out["peg"] is None and out["peg_ttm"] == pytest.approx(2.5)
+    assert _peg_notes(out) == ["Forward-PEG: erwartetes KGV fehlt"]
+    out = _peg(eps0=-1.0, ltg=0.1, ttm=-2.0)
+    assert out["peg"] is None and out["peg_ttm"] is None
+    assert _peg_notes(out) == ["PEG: KGV fehlt (Verlust oder keine Gewinnangabe)"]
+
+
+def test_peg_without_estimates_adds_no_second_note():
+    out = _peg(eps0=None, eps1=None)
+    assert out["peg"] is None and out["peg_ttm"] is None and out["peg_g"] is None
+    assert "keine Gewinnschätzungen von Yahoo" in out["notes"] and not _peg_notes(out)
+
