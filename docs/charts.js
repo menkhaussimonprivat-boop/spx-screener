@@ -189,7 +189,7 @@
     var k = node('i', 'key ' + (s.type === 'bar' ? 'rect' : s.kind === 'tick' ? 'tick' : s.kind === 'ring' ? 'ring' : s.kind === 'dot' ? 'dotk' : 'line'));
     if (s.kind === 'ring') k.style.borderColor = s.color; else k.style.background = s.color;
     if (s.opacity) k.style.opacity = s.opacity;
-    if (s.dash || s.ctx === 2) k.classList.add('dash');
+    if (s.dash) k.classList.add('dash');
     return k;
   }
   /* Schätzungen in Balken: 1 = Konsens der Analysten, 2 = eigene Hochrechnung. Je weiter weg von gemeldeten Zahlen, desto blasser. */
@@ -348,8 +348,9 @@
       (cfg.refs || []).forEach(function (r) {
         if (!isNum(r.y) || r.y < T.min || r.y > T.max) return;
         var ry = f1(Y(r.y));
-        g += '<line class="ref" x1="' + x0 + '" x2="' + f1(x1) + '" y1="' + ry + '" y2="' + ry + '"' + (r.color ? ' stroke="' + r.color + '"' : '') + '/>';
-        if (r.label) g += '<text class="reflab" x="' + (r.right ? f1(x1 - 4) : x0 + 5) + '" y="' + f1(Y(r.y) + (r.below ? 13 : -5)) + '"' + (r.right ? ' text-anchor="end"' : '') + '>' + attr(r.label) + '</text>';
+        var rc = r.cls ? ' ' + r.cls : '';                          /* z. B. „peer“: Median der Vergleichsgruppe in ihrer Farbe */
+        g += '<line class="ref' + rc + '" x1="' + x0 + '" x2="' + f1(x1) + '" y1="' + ry + '" y2="' + ry + '"' + (r.color ? ' stroke="' + r.color + '"' : '') + '/>';
+        if (r.label) g += '<text class="reflab' + rc + '" x="' + (r.right ? f1(x1 - 4) : x0 + 5) + '" y="' + f1(Y(r.y) + (r.below ? 13 : -5)) + '"' + (r.right ? ' text-anchor="end"' : '') + '>' + attr(r.label) + '</text>';
       });
 
       (cfg.marks || []).forEach(function (m) {
@@ -548,7 +549,8 @@
     return ((Math.round(a / step) % n) + n) % n;
   }
 
-  /* Spinnennetz mit ein oder zwei Flächen. cfg: { title, axes: [{ name, lines? }], series: [{ name, color, values }] } */
+  /* Spinnennetz mit ein oder zwei Flächen. cfg: { title, axes: [{ name, lines? }], series: [{ name, color, values, dash? }] }
+     Eine Reihe mit dash wird gestrichelt und ohne Füllung gezeichnet, so bleibt sie auch ohne Farbsehen unterscheidbar. */
   function radar(el, cfg) {
     var A = cfg.axes, n = A.length, S = cfg.series.filter(function (s) { return s && countValid(s.values) >= 3; });
     el.innerHTML = '';
@@ -557,7 +559,7 @@
     var c = { el: el, i: -1, w: 0 };
     if (S.length >= 2) {
       var lg = node('div', 'legend');
-      S.forEach(function (s) { var it = node('span'); it.appendChild(key({ type: 'bar', color: s.color })); it.appendChild(document.createTextNode(s.name)); lg.appendChild(it); });
+      S.forEach(function (s) { var it = node('span'); it.appendChild(key(s.dash ? { color: s.color, dash: true } : { type: 'bar', color: s.color })); it.appendChild(document.createTextNode(s.name)); lg.appendChild(it); });
       el.appendChild(lg);
     }
     var box = node('div', 'plot');
@@ -590,7 +592,7 @@
         g += '<line class="grid spoke" data-ax="' + i + '" x1="' + f1(cx) + '" y1="' + f1(cy) + '" x2="' + f1(e[0]) + '" y2="' + f1(e[1]) + '"/>';
       }
       S.slice().reverse().forEach(function (s) {
-        g += '<path d="' + radarPath(s.values, R, cx, cy) + '" fill="' + s.color + '" fill-opacity=".12" stroke="' + s.color + '" stroke-width="2" stroke-linejoin="round"/>';
+        g += '<path d="' + radarPath(s.values, R, cx, cy) + '" fill="' + (s.dash ? 'none' : s.color) + '" fill-opacity=".14" stroke="' + s.color + '" stroke-width="2"' + (s.dash ? ' stroke-dasharray="6 4"' : '') + ' stroke-linejoin="round"/>';
       });
       S.slice().reverse().forEach(function (s, k) {
         s.values.forEach(function (v, j) {
@@ -624,7 +626,7 @@
       tip.appendChild(node('b', 'th', A[i].name));
       S.forEach(function (s) {
         var line = node('div', 'tr'), v = s.values[i];
-        line.appendChild(key({ color: s.color }));
+        line.appendChild(key({ color: s.color, dash: s.dash }));
         line.appendChild(node('strong', '', isNum(v) ? (cfg.vfmt ? cfg.vfmt(v) : de(v, 0)) : '–'));
         line.appendChild(node('span', '', s.name));
         tip.appendChild(line);

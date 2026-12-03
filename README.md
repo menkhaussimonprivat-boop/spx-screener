@@ -62,6 +62,9 @@ GitHub dir eine E-Mail.
 - **Makro**: die Marktlage in 14 Kennzahlen, siehe den Abschnitt „Der Reiter Makro“.
 - **Signal-Streifen**: ein Feld je Signal. Hohe Felder stehen für Wochensignale, niedrige für Tagessignale.
   Violett: VH-System. Türkis: RSI. Bernstein: Durchschnitte. Rot: Volumen.
+- **Farben**: Dieselben vier Farben stehen im Filter und unter den passenden Spaltenüberschriften. Eine farbig
+  hinterlegte Zahl in der Tabelle löst gerade ein Signal aus. Auf der Aktienseite ist Blau die Aktie selbst,
+  Magenta die Branche (ersatzweise der Sektor) und Grau alle Aktien. Grün und Rot heißen besser und schlechter.
 - **Filter** (links, am Handy über den Knopf *Filter*): Aktienliste (alle, nur S&P 500, nur ETF-Titel), Region und
   Land der Börse, Signale ankreuzen (eines davon oder alle), nur neue Signale, Mindestabstand zum Fair Value,
   höchstes erwartetes KGV für ein Jahr deiner Wahl, PEG von/bis, Mindest-Qualität, Wochen-RSI, Abstand zu den Durchschnitten, Sektor.
@@ -539,6 +542,7 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `screener/export_prices.py` | Kurshistorie für den Backtest laden |
 | `screener/candidates.py`, `notify.py` | Kandidaten des Tages und die E-Mail |
 | `docs/index.html`, `docs/logic.js` | das Dashboard |
+| `docs/fonts/` | die Schrift Sofia Sans (SIL Open Font License), damit die Seite nichts bei fremden Servern nachlädt |
 | `docs/stock.js`, `docs/charts.js` | die Aktienseite und ihre Diagramme (eigener Code, keine Fremdbibliothek) |
 | `screener/macro.py`, `docs/macro.js` | Reiter Makro: Quellen und Rechnung, Darstellung |
 | `docs/info.js` | die Erklärungen hinter den Info-Symbolen: je Kennzahl die Rechenweise |
