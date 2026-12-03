@@ -3,3 +3,4 @@ Zusätzliche Zeilen der Form "refresh_max=1500" und "refresh_minutes=90" heben f
 für die Yahoo-Abrufe an (Standard: 600 Aktien und 40 Minuten).
 
 Anforderung vom 2026-12-02 (siebte): Lauf nach der Reparatur des Speicherschritts wiederholen.
+Anforderung vom 2026-12-03: PEG-Verhältnis erstmals berechnen und veröffentlichen.
