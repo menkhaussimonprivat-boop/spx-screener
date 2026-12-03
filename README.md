@@ -59,6 +59,7 @@ GitHub dir eine E-Mail.
 - **Ansichten** (Reiter oben): Signale, Bewertung, Qualität, VH-System, Technik. Jede Ansicht hat eigene
   Spalten und eine eigene Sortierung. Ein Klick auf eine Spaltenüberschrift sortiert um.
 - **Kandidaten** und **Backtest** (erster und letzter Reiter): siehe die beiden Abschnitte weiter unten.
+- **Makro**: die Marktlage in 14 Kennzahlen, siehe den Abschnitt „Der Reiter Makro“.
 - **Signal-Streifen**: ein Feld je Signal. Hohe Felder stehen für Wochensignale, niedrige für Tagessignale.
   Violett: VH-System. Türkis: RSI. Bernstein: Durchschnitte. Rot: Volumen.
 - **Filter** (links, am Handy über den Knopf *Filter*): Aktienliste (alle, nur S&P 500, nur ETF-Titel), Region und
@@ -95,6 +96,38 @@ der Zuordnung), `unmapped.csv` (was offen blieb, mit Grund) und `report.json` (�
 zugeordnete Titel werden nicht neu gesucht; ein Samstagslauf fragt nur neue Titel nach und dauert wenige Minuten.
 
 Nur eine der beiden Listen rechnen: in `config.yaml` unter `universe.sources` nur `sp500` oder nur `etf` eintragen.
+
+## Der Reiter Makro
+
+Oben eine Übersicht aller Kennzahlen mit Wert, Stand, Perzentil und Einordnung, darunter je Kennzahl der Verlauf.
+Das Perzentil vergleicht nur mit der eigenen Geschichte (Anteil der früheren Werte, die höchstens so hoch waren);
+unter fünf Jahren Historie gibt es keines. Wie jede Zahl gerechnet ist, wie man sie liest und wo ihre Grenzen
+liegen, steht hinter dem **i**. Keine Kennzahl sagt Zeitpunkt oder Richtung der nächsten Bewegung voraus.
+
+| Kennzahl | Quelle (alle ohne Schlüssel) | Historie ab |
+|---|---|---|
+| Buffett-Indikator (Börsenwert zu BIP) | FRED `NCBEILQ027S`, `GDP`; seit dem letzten Quartal mit `^W5000` (Yahoo) geschätzt | 1947 |
+| Shiller-KGV (CAPE) und Aktien-Risikoprämie (Excess CAPE Yield) | Robert Shiller, als CSV von `github.com/datasets/s-and-p-500` | 1881 |
+| Gleich- zu Börsenwert-gewichtet (RSP / SPY) | Yahoo | 2003 |
+| Aktien über dem 200-Tage-Schnitt | eigene Kursdaten, heutige Mitglieder | rund 9 Jahre |
+| Gewicht der 10 größten Firmen | eigene ETF-Bestände | wächst mit jedem Monatsstand |
+| Sektoren (zyklisch gegen defensiv, Tech gegen Gesundheit, jeder gegen den S&P 500) | SPDR-Sektor-ETFs, Yahoo | 1998 |
+| Margin Debt zum Börsenwert | FINRA Margin Statistics | 1997 |
+| Geldmenge M2 | FRED `M2SL` | 1959 |
+| Zinskurve 10 J − 3 M und 10 J − 2 J | FRED `T10Y3M`, `T10Y2Y` | 1982 / 1976 |
+| Realzins 10 Jahre | FRED `DFII10` | 2003 |
+| Kreditaufschlag Baa (dazu Hochzinsanleihen, nur letzte Jahre) | FRED `BAA10Y`, `BAMLH0A0HYM2` | 1986 |
+| VIX | FRED `VIXCLS` | 1990 |
+| Sahm-Regel | FRED `SAHMREALTIME` | 1959 |
+
+Die Werte entstehen bei jedem vollen Lauf (`screener/macro.py`) und landen in `docs/data/macro.json`. Diese Datei wird
+wie `latest.json` veröffentlicht, aber nicht gespeichert. Gespeichert wird je Quelle der letzte Rohstand in
+`data/state/macro/`: Fällt eine Quelle aus, rechnet der Lauf damit weiter und kennzeichnet die Kennzahl als
+„veraltet“; dasselbe gilt, wenn ein Wert ungewöhnlich alt ist. Einzeln rechnen, ohne den großen Lauf:
+
+```bash
+python -m screener.macro --out /tmp/makro
+```
 
 ## Die Aktienseite
 
@@ -507,11 +540,13 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `screener/candidates.py`, `notify.py` | Kandidaten des Tages und die E-Mail |
 | `docs/index.html`, `docs/logic.js` | das Dashboard |
 | `docs/stock.js`, `docs/charts.js` | die Aktienseite und ihre Diagramme (eigener Code, keine Fremdbibliothek) |
+| `screener/macro.py`, `docs/macro.js` | Reiter Makro: Quellen und Rechnung, Darstellung |
 | `docs/info.js` | die Erklärungen hinter den Info-Symbolen: je Kennzahl die Rechenweise |
 | `docs/strategies.js` | die Seiten Kandidaten und Backtest |
 | `docs/data/backtest.json`, `candidates.json` | Backtest-Bericht und Kandidaten des letzten Laufs |
 | `docs/data/status.json`, `signals_history.csv` | Kurzfassung des letzten Laufs (Abdeckung je Land, Abrufe, Hinweise) und Signal-Protokoll |
-| `docs/data/latest.json`, `latest.csv`, `detail/` | Ergebnis des letzten Laufs und Zeitreihen je Aktie: bei jedem Lauf neu erzeugt und veröffentlicht, nicht im Repository |
+| `data/state/macro/` | letzter Rohstand je Makro-Quelle |
+| `docs/data/latest.json`, `latest.csv`, `detail/`, `macro.json` | Ergebnis des letzten Laufs, Zeitreihen je Aktie und Makro-Kennzahlen: bei jedem Lauf neu erzeugt und veröffentlicht, nicht im Repository |
 | `data/universe/` | ETF-Bestände, die daraus gebaute Aktienliste und der Bericht zur Zuordnung |
 | `data/cache/sec/`, `yahoo/`, `abschluss/` | zwischengespeicherte SEC-Bilanzen, Yahoo-Kennzahlen und Yahoo-Abschlüsse, eine Datei je Aktie |
 | `data/state/signals.json` | aktive Signale je Aktie beim letzten Lauf (Vergleichsbasis für „neu“) |

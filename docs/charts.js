@@ -49,6 +49,29 @@
     return { min: +min.toPrecision(12), max: +max.toPrecision(12), step: step, ticks: ticks };
   }
 
+  /* Marken einer logarithmischen Achse zwischen lo und hi (beide positiv): je Zehnerpotenz so wenige Stufen wie möglich,
+     bei schmalen Spannen gewöhnliche runde Werte. */
+  function logTicks(lo, hi, count) {
+    var sets = [[1], [1, 3], [1, 2, 5], [1, 1.5, 2, 3, 5, 7]], need = Math.max(3, count - 1), k, e, out = [];
+    function within(v) { return v >= lo * (1 - 1e-9) && v <= hi * (1 + 1e-9); }
+    for (k = 0; k < sets.length; k++) {
+      out = [];
+      for (e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) {
+        sets[k].forEach(function (m) { var v = +(m * Math.pow(10, e)).toPrecision(12); if (within(v)) out.push(v); });
+      }
+      if (out.length >= need) return out;
+    }
+    var lin = niceTicks(lo, hi, count).ticks.filter(within);
+    return lin.length > out.length ? lin : out;
+  }
+
+  /* Beschriftung einer Marke der logarithmischen Achse: so viele Nachkommastellen, wie dieser Wert braucht. */
+  function logLabel(v) {
+    var d = 0;
+    while (d < 3 && Math.abs(v * Math.pow(10, d) - Math.round(v * Math.pow(10, d))) > 1e-6) d++;
+    return de(v, d);
+  }
+
   function de(v, digits) { return v.toLocaleString('de-AT', { minimumFractionDigits: digits, maximumFractionDigits: digits }); }
 
   /* Einheit für große Beträge: alle Werte eines Diagramms teilen sich eine. */
@@ -112,7 +135,9 @@
     var y1 = d1.getUTCFullYear(), y, k;
     if (years > 2.5) {
       var ystep = Math.max(1, Math.ceil(years / room));
-      for (y = d0.getUTCFullYear() + 1; y <= y1; y++) if ((y1 - y) % ystep === 0) out.push({ v: Date.UTC(y, 0, 1) / DAY, label: String(y) });
+      /* Sehr lange Reihen (Jahrzehnte): runde Jahreszahlen statt eines Rasters, das vom letzten Jahr aus zählt. */
+      var round = ystep >= 5 ? [5, 10, 20, 25, 50, 100].filter(function (s) { return s >= ystep; })[0] : null;
+      for (y = d0.getUTCFullYear() + 1; y <= y1; y++) if (round ? y % round === 0 : (y1 - y) % ystep === 0) out.push({ v: Date.UTC(y, 0, 1) / DAY, label: String(y) });
     } else {
       var k1 = y1 * 12 + d1.getUTCMonth(), mstep = Math.max(1, Math.ceil(years * 12 / room));
       for (k = d0.getUTCFullYear() * 12 + d0.getUTCMonth() + 1; k <= k1; k++) {
@@ -179,6 +204,8 @@
   /* Kartesisches Diagramm: Linien, Flächen und Balken über einer Zeit- oder Kategorienachse. */
   function xy(el, cfg) {
     var S = cfg.series.filter(function (s) { return s && countValid(s.y) > 0; });
+    /* Logarithmisch nur, wenn alle Werte positiv sind; sonst bleibt die Achse linear. */
+    var logScale = !!cfg.log && S.every(function (s) { return s.type !== 'bar' && s.y.every(function (v) { return !isNum(v) || v > 0; }); });
     el.innerHTML = '';
     el.className = 'chart';
     if (!S.length || (cfg.minPoints || 1) > Math.max.apply(null, S.map(function (s) { return countValid(s.y); }))) {
@@ -223,11 +250,16 @@
       if (cfg.zone) { ext(cfg.zone.y0); ext(cfg.zone.y1); }
       var hasBars = S.some(function (s) { return s.type === 'bar'; });
       if (hasBars || cfg.zero) ext(0);
-      if (!hasBars && !cfg.zero && !isNum(cfg.ymin)) { var dataLo = lo, padY = (hi - lo) * 0.05 || Math.abs(hi) * 0.05 || 1; lo -= padY; hi += padY; if (dataLo >= 0 && lo < 0) lo = 0; }
+      if (!logScale && !hasBars && !cfg.zero && !isNum(cfg.ymin)) { var dataLo = lo, padY = (hi - lo) * 0.05 || Math.abs(hi) * 0.05 || 1; lo -= padY; hi += padY; if (dataLo >= 0 && lo < 0) lo = 0; }
       if (isNum(cfg.ymin)) lo = cfg.ymin;
       if (isNum(cfg.ymax)) hi = cfg.ymax;
-      var T = cfg.yticks ? { min: lo, max: hi, step: cfg.yticks[1] - cfg.yticks[0], ticks: cfg.yticks } : niceTicks(lo, hi, Math.max(2, Math.round((H - 34) / 42)));
-      var yfmt = cfg.yfmt || tickFormat(T.step, cfg.div);
+      var nTicks = Math.max(2, Math.round((H - 34) / 42)), T;
+      if (logScale) {
+        var pad = Math.pow(hi / lo, 0.04) || 1;
+        if (hi === lo) pad = 1.1;
+        T = { min: lo / pad, max: hi * pad, step: 0, ticks: logTicks(lo / pad, hi * pad, nTicks) };
+      } else T = cfg.yticks ? { min: lo, max: hi, step: cfg.yticks[1] - cfg.yticks[0], ticks: cfg.yticks } : niceTicks(lo, hi, nTicks);
+      var yfmt = cfg.yfmt || (logScale ? logLabel : tickFormat(T.step, cfg.div));
       var ylab = T.ticks.map(yfmt);
       var ml = isNum(cfg.ml) ? cfg.ml : Math.min(66, Math.max(26, Math.max.apply(null, ylab.map(function (s) { return s.length; })) * 6.4 + 10));
       var ends = S.filter(function (s) { return s.end && s.type !== 'bar'; });
@@ -242,9 +274,12 @@
         if (xmax === xmin) xmax = xmin + 1;
       }
       function X(v) { return band ? x0 + bw * (v + 0.5) : x0 + (v - xmin) / (xmax - xmin) * pw; }
-      function Y(v) { return y1 - (v - T.min) / ((T.max - T.min) || 1) * (y1 - y0); }
+      function Y(v) {
+        if (logScale) return y1 - Math.log(Math.max(v, T.min) / T.min) / (Math.log(T.max / T.min) || 1) * (y1 - y0);
+        return y1 - (v - T.min) / ((T.max - T.min) || 1) * (y1 - y0);
+      }
       function px(s, i) { return X(s.x ? s.x[i] : (band ? i : xs[i])); }
-      var base = Y(Math.max(T.min, Math.min(T.max, 0)));
+      var base = logScale ? y1 : Y(Math.max(T.min, Math.min(T.max, 0)));
       var g = '', f1 = function (v) { return +v.toFixed(1); };
 
       T.ticks.forEach(function (v, k) {
@@ -663,7 +698,7 @@
   }
 
   return {
-    isNum: isNum, sma: sma, rsi: rsi, niceTicks: niceTicks, unit: unit, tickFormat: tickFormat, maxAbs: maxAbs, cagr: cagr, growth: growth,
+    isNum: isNum, sma: sma, rsi: rsi, niceTicks: niceTicks, logTicks: logTicks, logLabel: logLabel, unit: unit, tickFormat: tickFormat, maxAbs: maxAbs, cagr: cagr, growth: growth,
     lastIndex: lastIndex, countValid: countValid, nearest: nearest, interp: interp, timeTicks: timeTicks, dateLabel: dateLabel,
     barPath: barPath, linePath: linePath, rankWord: rankWord, de: de, xy: xy, range: range, meters: meters,
     radarPoint: radarPoint, radarPath: radarPath, radarAxis: radarAxis, radar: radar, radarMini: radarMini, trackScale: trackScale, tracks: tracks

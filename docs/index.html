@@ -428,6 +428,35 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
   table.study td, table.study thead th.plain { padding: 6px 7px; }
   table.study td.name { min-width: 104px; max-width: 128px; }
 }
+/* Seite: Makro */
+.mkover { background: var(--surface); border: 1px solid var(--line); margin: 14px 0 6px; }
+.mkrow { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) 118px minmax(0, 1.2fr); gap: 4px 14px; align-items: center; padding: 7px 12px; border-top: 1px solid var(--line); }
+.mkrow.head { border-top: 0; border-bottom: 2px solid var(--ink); font-weight: 600; font-size: 13px; }
+.mkrow.head + .mkgroup { border-top: 0; }
+.mkgroup { padding: 8px 12px 3px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; background: var(--tint); }
+.mklink { background: none; border: 0; padding: 0; text-align: left; font-weight: 600; font-size: 14px; }
+.mklink:hover { color: var(--accent); text-decoration: underline; }
+.mkname { display: flex; align-items: center; }
+.mkname .info { flex: none; }
+.mkdetail .note a { color: var(--accent); }
+.mkval b { font-size: 17px; }
+.mkval small { display: block; color: var(--muted); font-size: 12px; }
+.mkpct { display: flex; align-items: center; gap: 8px; }
+.mkpct .mbar { flex: 1; display: block; }
+.mkpct b { width: 26px; text-align: right; }
+.mkword { font-size: 13.5px; }
+.mkdetail { scroll-margin-top: 12px; border-top: 1px solid var(--line); padding-top: 2px; }
+.mkdetail h4 { font-size: 17px; margin-bottom: 8px; }
+.mkdetail .limits { margin-bottom: 12px; }
+.mkcharts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 12px; }
+.mkdetail .cgrid { margin-top: 18px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.mkdetail .tablewrap { margin-top: 10px; }
+@media (max-width: 640px) {
+  .mkrow { grid-template-columns: minmax(0, 1fr) auto; }
+  .mkrow.head { display: none; }
+  .mkval { text-align: right; }
+  .mkdetail .cgrid { grid-template-columns: minmax(0, 1fr); }
+}
 </style>
 </head>
 <body>
@@ -518,6 +547,7 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
 <script src="charts.js"></script>
 <script src="stock.js"></script>
 <script src="strategies.js"></script>
+<script src="macro.js"></script>
 <script>
 (function () {
   'use strict';
@@ -657,8 +687,8 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
     var s = currentSort();
     return L.sortRows(ROWS.filter(function (r) { return L.matches(r, STATE.filter); }), s[0], s[1], STATE.filter);
   }
-  /* Kandidaten und Backtest sind eigene Seiten: ohne Filter, mit eigenen Daten, die erst beim Öffnen geladen werden. */
-  var PAGES = { kandidaten: { label: 'Kandidaten', file: 'data/candidates.json' }, backtest: { label: 'Backtest', file: 'data/backtest.json' } };
+  /* Kandidaten, Makro und Backtest sind eigene Seiten: ohne Filter, mit eigenen Daten, die erst beim Öffnen geladen werden. */
+  var PAGES = { kandidaten: { label: 'Kandidaten', file: 'data/candidates.json' }, makro: { label: 'Makro', file: 'data/macro.json' }, backtest: { label: 'Backtest', file: 'data/backtest.json' } };
   var PAGE_DATA = {};
   function loadPage(name) {
     if (!(name in PAGE_DATA)) {
@@ -672,6 +702,14 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
   function renderPage(name) {
     var out = $('out'), X = window.ScreenerStrategies;
     out.innerHTML = '<div class="empty"><p>Wird geladen</p></div>';
+    if (name === 'makro') {
+      loadPage(name).then(function (d) {
+        if (STATE.view !== name) return;
+        out.innerHTML = window.ScreenerMacro.html(d);
+        window.ScreenerMacro.mount(out, d, window.ScreenerCharts);
+      });
+      return;
+    }
     /* Die Backtest-Seite braucht auch die Kandidaten: Dort steht, welche Regeln als eigene Regel dazugenommen sind. */
     Promise.all([loadPage('kandidaten'), name === 'backtest' ? loadPage('backtest') : null]).then(function (d) {
       if (STATE.view !== name) return;
@@ -870,7 +908,7 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
       .map(function (c) { return '<option value="' + esc(c) + '">' + esc(L.countryName(c)) + ' (' + lands[c] + ')</option>'; }).join('');
     $('scopeBox').hidden = Object.keys(lands).length < 2 && Object.keys(lists).length < 2;      /* nur eine Liste, ein Land: nichts zu wählen */
     function tabBtn(k, label) { return '<button type="button" role="tab" data-view="' + k + '">' + esc(label) + '</button>'; }
-    $('tabs').innerHTML = tabBtn('kandidaten', PAGES.kandidaten.label) + Object.keys(VIEWS).map(function (k) { return tabBtn(k, VIEWS[k].label); }).join('') + tabBtn('backtest', PAGES.backtest.label);
+    $('tabs').innerHTML = tabBtn('kandidaten', PAGES.kandidaten.label) + Object.keys(VIEWS).map(function (k) { return tabBtn(k, VIEWS[k].label); }).join('') + tabBtn('makro', PAGES.makro.label) + tabBtn('backtest', PAGES.backtest.label);
   }
   function formToState() {
     var fm = $('filters'), f = STATE.filter;

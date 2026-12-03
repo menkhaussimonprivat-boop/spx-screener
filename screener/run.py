@@ -548,7 +548,8 @@ def _refresh_text(stats: dict) -> str:
     return "; ".join(parts) or "nichts"
 
 
-def summary_markdown(meta: dict, rows: list[dict], cand: dict | None = None, mail: str | None = None) -> str:
+def summary_markdown(meta: dict, rows: list[dict], cand: dict | None = None, mail: str | None = None,
+                     makro: dict | None = None) -> str:
     counts: dict[str, int] = {}
     for r in rows:
         for s in r.get("signals") or []:
@@ -579,6 +580,11 @@ def summary_markdown(meta: dict, rows: list[dict], cand: dict | None = None, mai
                 lines.append(f"- {cand['note']}")
         if mail:
             lines.append(f"- E-Mail: {mail}")
+    if makro:
+        lines += ["", "### Makro", "", f"- Indikatoren mit Wert: **{makro['ok']}** von {makro['n']}"]
+        for key, label in (("stale", "Veraltet"), ("missing", "Ohne Daten"), ("failed", "Quellen ohne Antwort")):
+            if makro.get(key):
+                lines.append(f"- {label}: {', '.join(makro[key])}")
     if 0 < len(rows) <= 30:                      # kleine Läufe: Werte je Aktie zum Gegenprüfen
         def num(v: Any, nd: int = 1, suffix: str = "") -> str:
             return "–" if v is None or (isinstance(v, float) and not math.isfinite(v)) else f"{v:.{nd}f}{suffix}"
@@ -742,7 +748,15 @@ def main(argv: list[str] | None = None) -> int:
     meta, rows, details = run(cfg, uni, px, sec_cache, yh_cache, demo=args.demo, refresh_stats=refresh_stats, partial=partial,
                               stmt_cache=stmt_cache, fx=fx, px_report=px_report)
     write_outputs(rows, meta, cfg, details)
-    cand, mail = None, None
+    cand, mail, makro = None, None, None
+    if not partial and not args.demo:             # Reiter »Makro«: braucht die ganze Liste, Beispieldaten gibt es dafür nicht
+        try:
+            from . import macro
+
+            makro = macro.run(cfg, uni, px, out=cfg["output"]["dir"], state=os.path.join(state_dir(cfg), "macro"),
+                              fetch=not args.no_refresh)
+        except Exception:
+            log.exception("Makro-Indikatoren fehlgeschlagen")
     if not partial:                              # Kandidaten brauchen die ganze Liste, ein Testlauf hat sie nicht
         try:
             from . import candidates, notify
@@ -753,7 +767,7 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:                        # die Daten des Laufs sind geschrieben und bleiben gültig
             log.exception("Kandidaten oder E-Mail fehlgeschlagen")
             mail = mail or "Fehler bei den Kandidaten, es wurde keine Mail gesendet (Einzelheiten im Protokoll)"
-    md = summary_markdown(meta, rows, cand, mail)
+    md = summary_markdown(meta, rows, cand, mail, makro)
     log.info("Fertig: %d Aktien, %d ohne Kurse, %d Rechenfehler, %.0f s Rechenzeit",
              meta["n_rows"], len(meta["missing"]), len(meta["errors"]), meta["seconds"])
     step = os.environ.get("GITHUB_STEP_SUMMARY")

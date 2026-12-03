@@ -31,7 +31,7 @@ test('jede Spalte der Tabelle hat eine Erklärung', () => {
 
 test('jeder Schlüssel, den Aktienseite, Kandidaten und Backtest nennen, ist im Glossar', () => {
   const used = new Set();
-  ['stock.js', 'strategies.js', 'index.html'].forEach((f) => {
+  ['stock.js', 'strategies.js', 'index.html', 'macro.js'].forEach((f) => {
     const src = read(f);
     for (const m of src.matchAll(/\blab\((?:[^()]|\([^()]*\))*?, '([a-z_0-9]+)'\)/g)) used.add(m[1]);
     for (const m of src.matchAll(/\binfo\('([a-z_0-9]+)'\)/g)) used.add(m[1]);
@@ -103,3 +103,15 @@ test('PEG: der Eintrag nennt Rechnung, Wachstum und Grenzen, beide Werte teilen 
   assert.ok(I.btn('peg_ttm').includes('data-info="peg"'));
 });
 
+
+test('jeder Makro-Indikator hat einen Eintrag mit Lesart, Grenzen und Quelle', () => {
+  const py = fs.readFileSync(path.join(__dirname, '..', 'screener', 'macro.py'), 'utf8');
+  const block = py.slice(py.indexOf('INDICATORS: list'), py.indexOf('def compute('));
+  const keys = [...block.matchAll(/^\s{4}\("([a-z0-9_]+)", "[a-z]+", /gm)].map((m) => m[1]);
+  assert.ok(keys.length >= 14, `nur ${keys.length} Indikatoren gefunden`);
+  keys.forEach((k) => {
+    assert.ok(I.has('mk_' + k), `Indikator ${k} ohne Erklärung`);
+    const text = I.text('mk_' + k);
+    assert.ok(/Lesart: /.test(text) && /Grenzen: /.test(text) && /Quelle: /.test(text), `${k}: Lesart, Grenzen oder Quelle fehlt`);
+  });
+});

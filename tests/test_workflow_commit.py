@@ -50,6 +50,9 @@ def repo(tmp_path):
     def after_run():
         (work / "docs/data/latest.json").write_text('{"neu": 2}', encoding="utf-8")
         (work / "docs/data/latest.csv").write_text("ticker\nAAPL\n", encoding="utf-8")
+        (work / "docs/data/macro.json").write_text('{"v": 1}', encoding="utf-8")
+        (work / "data/state/macro").mkdir(parents=True, exist_ok=True)
+        (work / "data/state/macro/shiller.json").write_text('{"series": {}}', encoding="utf-8")
         (work / "docs/data/candidates.json").write_text('{"v": 1}', encoding="utf-8")
         (work / "docs/data/status.json").write_text('{"n_rows": 1}', encoding="utf-8")
         (work / "data/cache/sec.json").unlink()                         # die Sammeldatei wird beim Umstieg aufgelöst …
@@ -84,7 +87,9 @@ def test_commit_step_stores_data_but_not_the_detail_files(repo, with_gitignore):
     assert res.returncode == 0, res.stderr
     files = stored()
     assert {"docs/data/candidates.json", "docs/data/status.json", "data/cache/sec/AAPL.json", "data/cache/sec/M_M.NS.json",
-            "data/state/signals.json"} <= files
+            "data/state/signals.json",
+            "data/state/macro/shiller.json"} <= files
+    assert "docs/data/macro.json" not in files and (work / "docs/data/macro.json").exists()     # veröffentlicht, nicht gespeichert
     assert "data/cache/sec.json" not in files                          # die alte Sammeldatei ist auch im Repository weg
     # Große Ergebnisdatei und Zeitreihen: veröffentlicht, aber nicht gespeichert (auch die früher gespeicherte Fassung verschwindet)
     assert not any(f.startswith("docs/data/detail") or f in ("docs/data/latest.json", "docs/data/latest.csv") for f in files)
@@ -192,7 +197,7 @@ def test_repository_ignores_what_the_run_must_not_store():
         ignored = fh.read().split()
     script = step_script("Ergebnis im Repository speichern")
     assert ":(exclude)" not in script
-    for rel in ("docs/data/detail", "docs/data/latest.json", "docs/data/latest.csv"):
+    for rel in ("docs/data/detail", "docs/data/latest.json", "docs/data/latest.csv", "docs/data/macro.json"):
         assert rel in ignored or rel + "/" in ignored, rel
         assert rel in script.split("--ignore-unmatch --")[1], rel
 

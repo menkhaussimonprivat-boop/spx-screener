@@ -7,3 +7,5 @@ __pycache__/
 docs/data/detail/
 docs/data/latest.json
 docs/data/latest.csv
+# Makro-Indikatoren: ebenfalls nur veröffentlicht; den letzten Stand je Quelle hält data/state/macro fest
+docs/data/macro.json

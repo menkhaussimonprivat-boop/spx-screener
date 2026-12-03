@@ -66,6 +66,21 @@ test('Zeitachse: Jahre bei langen, Monate bei kurzen Spannen', () => {
   assert.strictEqual(C.dateLabel(day('2026-03-09')), '09.03.2026');
 });
 
+test('logarithmische Achse: runde Marken innerhalb der Spanne', () => {
+  assert.deepStrictEqual(C.logTicks(1, 10000, 5), [1, 10, 100, 1000, 10000]);
+  assert.deepStrictEqual(C.logTicks(8, 90, 4), [10, 20, 50]);
+  assert.deepStrictEqual(C.logTicks(90, 310, 5), [100, 150, 200, 300]);
+  const narrow = C.logTicks(101, 118, 4);                       // schmale Spanne: gewöhnliche runde Werte
+  assert.ok(narrow.length >= 3 && narrow.every((v) => v >= 101 && v <= 118));
+  assert.strictEqual(C.logLabel(1.5), '1,5');
+  assert.strictEqual(C.logLabel(200), '200');
+});
+
+test('Zeitachse über Jahrzehnte: runde Jahreszahlen', () => {
+  const day = (iso) => Math.round(Date.parse(iso + 'T00:00:00Z') / 864e5);
+  assert.deepStrictEqual(C.timeTicks(day('1881-01-01'), day('2026-11-01'), 8).map((t) => t.label), ['1900', '1920', '1940', '1960', '1980', '2000', '2020']);
+});
+
 test('Balkenform: gerade Grundlinie, runde Kante am Daten-Ende', () => {
   assert.strictEqual(C.barPath(10, 100, 40, 12, 4), 'M10 100V44Q10 40 14 40H18Q22 40 22 44V100Z');     // nach oben
   assert.strictEqual(C.barPath(10, 100, 130, 12, 4), 'M10 100V126Q10 130 14 130H18Q22 130 22 126V100Z'); // nach unten

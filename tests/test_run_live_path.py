@@ -151,3 +151,14 @@ def test_summary_shows_values_per_stock_for_small_runs(fake_world):
     assert md.count("\n| DEMO") == 2
     big = run.summary_markdown(dict(data["meta"], partial=False), data["rows"] * 20)
     assert "| DEMO01 |" not in big and "Testlauf" not in big
+
+
+def test_full_run_writes_macro_file_even_without_sources(fake_world):
+    """Die Makro-Indikatoren laufen mit; sind alle Quellen weg (hier sperrt conftest das Internet), bricht nichts ab."""
+    w = fake_world
+    assert run.main(["--config", w["cfg"]]) == 0
+    macro = json.loads((w["tmp"] / "out" / "macro.json").read_text(encoding="utf-8"))
+    assert len(macro["indicators"]) == 14
+    (w["tmp"] / "out" / "macro.json").unlink()
+    assert run.main(["--config", w["cfg"], "--tickers", "DEMO01,DEMO02", "--no-refresh"]) == 0      # Testlauf: keine Makrodaten
+    assert not (w["tmp"] / "out" / "macro.json").exists()

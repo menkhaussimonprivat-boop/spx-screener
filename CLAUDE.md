@@ -13,14 +13,15 @@ Ausführliche Beschreibung für Nutzer: `README.md`. Einstellungen: `config.yaml
 - `prices.py`, `universe.py`, `holdings.py`, `symbols.py`: Kurse, Aktienliste, ETF-Bestände und Zuordnung zu Yahoo-Kürzeln
 - `strategies.py`, `backtest.py`, `pit.py`, `export_prices.py`: geprüfte Regeln, Backtest, Bilanzdaten zum damaligen Wissensstand
 - `candidates.py`, `notify.py`: Kandidaten des Tages und die E-Mail
+- `macro.py`: Makro-Indikatoren (`docs/data/macro.json`), letzter Rohstand je Quelle in `data/state/macro/`
 - `store.py`: Zwischenspeicher mit einer Datei je Aktie; `demo.py`: erfundene Beispieldaten (DEMO01 …)
 
 **`docs/`** – das Dashboard, statisches HTML/JS ohne Build-Schritt und ohne Fremdbibliothek
-- `index.html`, `logic.js` (Filter/Sortierung ohne DOM), `stock.js` und `charts.js` (Aktienseite), `info.js` (Erklärtexte), `strategies.js` (Kandidaten, Backtest)
-- `docs/data/`: Ergebnisse der Läufe, vom Bot geschrieben (`latest.*` und `detail/` sind in `.gitignore`)
+- `index.html`, `logic.js` (Filter/Sortierung ohne DOM), `stock.js` und `charts.js` (Aktienseite), `info.js` (Erklärtexte), `strategies.js` (Kandidaten, Backtest), `macro.js` (Reiter Makro)
+- `docs/data/`: Ergebnisse der Läufe, vom Bot geschrieben (`latest.*`, `macro.json` und `detail/` sind in `.gitignore`)
 
 **`tests/`** – pytest für `screener/` (`test_*.py`, Fixtures in `tests/fixtures/`), `node:test` für `docs/` (`*.test.js`).
-`conftest.py` entfernt die SMTP-Variablen, damit kein Test eine echte Mail schickt.
+`conftest.py` entfernt die SMTP-Variablen, damit kein Test eine echte Mail schickt, und sperrt die Makro-Abrufe.
 
 **Workflows** (`.github/workflows/`), jeweils auch über *Run workflow* und über eine Änderung an der passenden `.github/*.request` startbar:
 - `screener.yml` – täglicher Lauf Mo–Fr 22:37 UTC, committet „Daten vom …“ auf `main` und veröffentlicht das Dashboard
