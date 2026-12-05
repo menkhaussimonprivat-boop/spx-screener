@@ -23429,16 +23429,19 @@
 "yname": "Gulf Development Public Company Limited"
 },
 "THE013010016": {
-"checked": "2026-12-02",
+"checked": "2026-12-05",
 "country": "TH",
-"how": "name",
+"how": "offen",
 "nopx": [
+"BANPU-R.BK",
 "BANPU.BK"
 ],
-"score": 1.0,
-"symbol": "BANPU-R.BK",
-"v": 2,
-"yname": "Banpu Public Company Limited"
+"symbol": null,
+"tried": [
+"ISIN: kein Treffer",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "TRAAEFES91A9": {
 "checked": "2026-12-02",

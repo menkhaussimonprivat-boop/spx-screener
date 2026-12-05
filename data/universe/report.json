@@ -6,13 +6,13 @@
  "n_open": 55,
  "weight_share": 99.82,
  "lookups": {
-  "neu": 102,
-  "offen": 60,
+  "neu": 0,
+  "offen": 0,
   "abgebrochen": 0,
-  "suchen": 399,
-  "ohne_kurse": 5,
-  "zweiter_durchgang": 1,
-  "gerettet": 10
+  "suchen": 0,
+  "ohne_kurse": 1,
+  "zweiter_durchgang": 0,
+  "gerettet": 0
  },
  "how": {
   "isin": 3397,
@@ -583,7 +583,7 @@
   }
  ],
  "price_check": {
-  "geprueft": 3521,
+  "geprueft": 3520,
   "mit_kursen": 3520
  }
 }
