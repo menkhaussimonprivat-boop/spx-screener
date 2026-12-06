@@ -545,6 +545,56 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
   .mkval { text-align: right; }
   .mkdetail .cgrid { grid-template-columns: minmax(0, 1fr); }
 }
+/* Watchlists: Leiste über der Liste, Stern in der Aktienseite. Ausgewählt = dunkle Fläche wie beim Reiter, Aktien tragen die Kante „diese Aktie“ (Kobaltblau),
+   Aktien ohne aktuelle Daten die Hinweisfarbe (Bernstein). */
+.wlbar { display: grid; gap: 6px; background: var(--tint); padding: 9px 12px 10px; margin: 0 0 10px; }
+body.is-page #wlbar { display: none; }
+#wlBody { display: grid; gap: 8px; }
+.wl-chips, .wl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.wl-title { margin-right: 4px; font: 700 17px/1.2 var(--cond); }
+.wl-chip { padding: 5px 11px; background: var(--surface); border: 1px solid var(--field); border-radius: 2px; font: 600 16px/1.2 var(--cond); }
+.wl-chip:hover { background: var(--hover); }
+.wl-chip[aria-pressed=true] { background: var(--solid); border-color: var(--solid); color: var(--on-band); }
+.wl-chip .n { margin-left: 7px; font-weight: 500; color: var(--muted); }
+.wl-chip[aria-pressed=true] .n { color: var(--on-band-soft); }
+.wl-chip.new { background: none; border-style: dashed; }
+.wl-form { display: flex; gap: 6px; flex: 1 1 300px; max-width: 540px; }
+.wl-form input { flex: 1; min-width: 0; padding: 6px 9px; background: var(--surface); border: 1px solid var(--field); border-radius: 2px; }
+.wl-tickers { display: flex; flex-wrap: wrap; gap: 5px; max-height: 120px; overflow-y: auto; }
+.wl-tk { display: inline-flex; align-items: stretch; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--self); border-radius: 2px; }
+.wl-tk button { background: none; border: 0; padding: 3px 7px; font: 700 15px/1.2 var(--cond); }
+.wl-tk button:first-child:hover { color: var(--self-t); text-decoration: underline; }
+.wl-tk button + button { padding: 3px 8px 3px 3px; color: var(--muted); font-weight: 500; font-size: 18px; line-height: 1; }
+.wl-tk button + button:hover { color: var(--neg); }
+.wl-tk .x { padding: 3px 7px; font: 700 15px/1.2 var(--cond); color: var(--sma-t); }
+.wl-tk.miss { border-left-color: var(--sma); }
+.wl-msg { margin: 0; font-size: 14px; }
+.wl-msg:empty { display: none; }
+.wl-msg.bad { color: var(--neg); }
+.wl-msg.warn { color: var(--sma-t); }
+.wl-more summary { cursor: pointer; width: fit-content; color: var(--muted); font-size: 13.5px; }
+.wl-more p { margin: 6px 0; max-width: 74ch; color: var(--muted); font-size: 13.5px; }
+.wl-more .btn { margin-right: 6px; }
+.d-head .bar { position: relative; }
+.d-head .ttl { display: flex; align-items: center; gap: 4px 12px; min-width: 0; }
+.wl-star { flex: none; padding: 3px 9px; background: none; border: 1px solid var(--on-band-soft); border-radius: 2px; color: var(--on-band); font: 600 15px/1.2 var(--cond); white-space: nowrap; }
+.wl-star:hover, .wl-star[aria-expanded=true] { background: rgba(255, 255, 255, .14); }
+.wl-star .g { margin-right: 4px; }
+.wl-star.on .g { color: var(--c-yellow); }
+.wlpop { position: absolute; z-index: 6; left: 18px; top: 100%; width: min(340px, calc(100% - 28px)); max-height: 70vh; overflow-y: auto; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--field); border-top: 3px solid var(--rule); border-radius: 2px; padding: 10px 12px; box-shadow: 0 6px 22px rgba(10, 14, 40, .26); font-size: 15px; }
+.wlpop .wp-h { margin-bottom: 4px; font: 700 17px/1.3 var(--cond); }
+.wlpop .wp-note { margin: 4px 0 8px; color: var(--muted); font-size: 14px; white-space: normal; }
+.wlpop .wl-form { margin-top: 10px; flex: none; max-width: none; }
+.wlpop button:focus-visible, .wlpop input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 899px) {
+  .wlbar { margin: 0 14px 8px; }
+  .wl-tk button { padding-top: 7px; padding-bottom: 7px; }
+  .wl-tk button + button { padding: 7px 10px 7px 4px; }
+  .d-head .ttl { gap: 4px 8px; }
+  .wlpop { left: 14px; }
+}
+@media (max-width: 560px) { .wl-star .t { display: none; } .wl-star .g { margin-right: 0; } }
 </style>
 </head>
 <body>
@@ -623,6 +673,16 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
       <div class="tabs" role="tablist" aria-label="Ansicht" id="tabs"></div>
       <p class="count" id="count"></p>
     </div>
+    <div class="wlbar" id="wlbar">
+      <div id="wlBody"></div>
+      <p class="wl-msg" id="wlMsg" role="status"></p>
+      <details class="wl-more">
+        <summary>Sichern und auf ein anderes Gerät übertragen</summary>
+        <p>Die Watchlists liegen nur in diesem Browser auf diesem Gerät, nicht auf dem Server. Mit „Sichern“ entsteht eine Datei, mit „Laden“ liest du sie in einem anderen Browser wieder ein. Listen mit gleichem Namen werden zusammengeführt, nichts wird gelöscht.</p>
+        <button class="btn" type="button" data-act="wlExport">Sichern</button><button class="btn" type="button" data-act="wlImport">Laden</button>
+        <input type="file" id="wlFile" accept="application/json,.json" hidden>
+      </details>
+    </div>
     <div id="out"></div>
     <p class="foot" id="foot"></p>
   </main>
@@ -631,6 +691,7 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
 <dialog id="detail" aria-labelledby="dTitle"></dialog>
 
 <script src="logic.js"></script>
+<script src="watchlists.js"></script>
 <script src="info.js"></script>
 <script src="charts.js"></script>
 <script src="stock.js"></script>
@@ -646,6 +707,10 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
   var STATE_SIGNALS = { rsi_w_os: 1, u_sma200w: 1, u_sma50w: 1, u_sma100d: 1 };
   var narrow = window.matchMedia('(max-width: 899px)');
   var PAGE_SIZE = 150, SHOWN = PAGE_SIZE;
+  /* Watchlists: Die Listen liegen im Browser (watchlists.js), nicht im Repository. WD ist der zuletzt gelesene Stand für die Anzeige;
+     geändert wird immer über WS.update, das vorher neu liest. WL_EDIT: '' | 'new' | 'rename' (welches Namensfeld offen ist). */
+  var W = window.ScreenerWatchlists, WS, WD = null, WL_EDIT = '', BY_TICKER = Object.create(null);
+  try { WS = W.createStore(window.localStorage); } catch (e) { WS = W.createStore(null); }      /* schon der Zugriff auf den Speicher kann scheitern */
 
   /* Welche Spalte zu welcher Signalfamilie gehört: Farbe unter der Überschrift. */
   var COLFAM = { rsi_d: 'rsi', rsi_w: 'rsi', sma100d_dist: 'sma', sma50w_dist: 'sma', sma200w_dist: 'sma',
@@ -786,7 +851,14 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
   }
   function filtered() {
     var s = currentSort();
-    return L.sortRows(ROWS.filter(function (r) { return L.matches(r, STATE.filter); }), s[0], s[1], STATE.filter);
+    return L.sortRows(poolRows().filter(function (r) { return L.matches(r, STATE.filter); }), s[0], s[1], STATE.filter);
+  }
+  function wlData() { return WD || (WD = WS.get()); }
+  function wlActive() { return STATE.watch ? W.find(wlData(), STATE.watch) : null; }
+  /* Die Aktien, aus denen die Filter wählen: alle oder die der gewählten Watchlist. Aktien, die es in den Daten nicht (mehr) gibt, fehlen hier, bleiben aber in der Liste. */
+  function poolRows() {
+    var l = wlActive();
+    return l ? l.tickers.map(function (t) { return BY_TICKER[t]; }).filter(Boolean) : ROWS;
   }
   /* Kandidaten, Makro und Backtest sind eigene Seiten: ohne Filter, mit eigenen Daten, die erst beim Öffnen geladen werden. */
   var PAGES = { kandidaten: { label: 'Kandidaten', file: 'data/candidates.json' }, makro: { label: 'Makro', file: 'data/macro.json' }, backtest: { label: 'Backtest', file: 'data/backtest.json' } };
@@ -843,8 +915,8 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
       renderPage(STATE.view);
       return;
     }
-    var view = VIEWS[STATE.view], rows = filtered(), s = currentSort(), out = $('out');
-    $('count').innerHTML = '<b>' + rows.length.toLocaleString('de-AT') + '</b> von ' + ROWS.length.toLocaleString('de-AT') + ' Aktien';
+    var view = VIEWS[STATE.view], rows = filtered(), s = currentSort(), out = $('out'), wl = wlActive(), pool = poolRows();
+    $('count').innerHTML = '<b>' + rows.length.toLocaleString('de-AT') + '</b> von ' + pool.length.toLocaleString('de-AT') + ' Aktien' + (wl ? ' der Watchlist „' + esc(wl.name) + '“' : '');
     $('applyBtn').textContent = rows.length + ' Ergebnisse zeigen';
     var nf = L.activeCount(STATE.filter);
     $('filterBtn').textContent = nf ? 'Filter (' + nf + ')' : 'Filter';
@@ -854,8 +926,13 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
       out.innerHTML = '<div class="empty"><p>Noch keine Ergebnisse vorhanden.</p><p>Starte den ersten Lauf im GitHub-Repository unter „Actions“, Workflow „Screener“, „Run workflow“.</p></div>';
       return;
     }
+    if (wl && !pool.length) {
+      out.innerHTML = '<div class="empty"><p>' + (wl.tickers.length ? 'Keine Aktie der Watchlist „' + esc(wl.name) + '“ steht in den aktuellen Daten.' : 'Die Watchlist „' + esc(wl.name) + '“ ist noch leer.') + '</p>' +
+        '<p>' + (wl.tickers.length ? 'Die Ticker bleiben in der Liste.' : 'Gib oben einen Ticker ein, oder öffne eine Aktie und wähle „Watchlist“.') + '</p></div>';
+      return;
+    }
     if (!rows.length) {
-      out.innerHTML = '<div class="empty"><p>Keine Aktie erfüllt alle gewählten Filter.</p><button class="btn" type="button" data-act="reset">Filter zurücksetzen</button></div>';
+      out.innerHTML = '<div class="empty"><p>Keine Aktie' + (wl ? ' der Watchlist „' + esc(wl.name) + '“' : '') + ' erfüllt alle gewählten Filter.</p><button class="btn" type="button" data-act="reset">Filter zurücksetzen</button></div>';
       return;
     }
     /* Bei tausenden Aktien nicht alles auf einmal zeichnen: erst ein Stück, der Rest auf Knopfdruck. */
@@ -949,7 +1026,7 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
     if (!r) return;
     var d = $('detail'), f = {}, h = '';
     h += '<div class="d-head"><div class="bar"><button class="close" type="button" data-act="closeDetail">Zurück<span class="only-wide"> zur Liste</span></button>';
-    h += '<h2 id="dTitle">' + esc(r.ticker) + '</h2>';
+    h += '<div class="ttl"><h2 id="dTitle">' + esc(r.ticker) + '</h2>' + wlStar(r.ticker) + '</div>';
     h += '<div class="px num">' + L.fmtPrice(r.price) + (L.curOf(r) ? '\u00a0' + esc(L.curOf(r)) : '') + '<small class="' + tone(r.chg_1d, 0.0001).trim() + '">' + L.fmtPct(r.chg_1d, 1, true) + '</small></div>';
     h += '<p>' + esc(r.name) + (r.sector ? ', ' + esc(r.sector) : '') + (L.ctryOf(r) !== 'US' ? ', Börse: ' + esc(L.countryName(L.ctryOf(r))) : '') + '</p></div>' + S.nav() + '</div>';
 
@@ -1002,6 +1079,194 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
     openTicker = r.ticker;
     loadDetail(r.ticker).then(function (det) { if (openTicker === r.ticker && d.open) S.mount(d, r, det, ctx); });
   }
+
+  /* ── Watchlists ──
+     Die gewählte Liste schränkt die Aktien ein, bevor die Filter greifen (poolRows). Darum folgen alle Ansichten, der Zähler, die Sortierung und der CSV-Export ihr von allein. */
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  function wlSay(text, bad) { var m = $('wlMsg'); m.textContent = text || ''; m.className = 'wl-msg' + (bad ? ' bad' : ''); }
+  /* Eine gewählte Liste, die es nicht mehr gibt (gelöscht, anderer Browser), wird still verlassen. */
+  function wlCheckActive() { if (STATE.watch && !W.find(wlData(), STATE.watch)) delete STATE.watch; }
+  function wlRefresh() {
+    wlCheckActive();
+    renderWl();
+    if (!PAGES[STATE.view]) render();
+    var star = document.querySelector('#detail .wl-star');
+    if (star && openTicker) { star.className = 'wl-star' + (W.listsOf(wlData(), openTicker).length ? ' on' : ''); star.innerHTML = starInner(openTicker); }
+  }
+  /* Änderung am Speicher: liest vorher neu (zwei Tabs überschreiben sich nicht) und merkt sich den Stand für die Anzeige. */
+  function wlUpdate(fn) { var res = WS.update(fn); WD = res.data; return res; }
+  /* Ticker, wie ihn der Nutzer tippt, zum Ticker der Daten: BRK-B findet BRK.B. */
+  function wlResolve(t) {
+    var k = W.normTicker(t);
+    if (!k) return '';
+    if (BY_TICKER[k]) return k;
+    k = k.replace(/-/g, '.');
+    return BY_TICKER[k] ? k : '';
+  }
+  function renderWl() {
+    var d = wlData(), cur = wlActive(), h = '';
+    h += '<div class="wl-chips" role="group" aria-label="Watchlist wählen"><span class="wl-title">Watchlist</span>' +
+      '<button type="button" class="wl-chip" data-wl="" aria-pressed="' + (cur ? 'false' : 'true') + '">Alle Aktien</button>';
+    d.lists.forEach(function (l) {
+      h += '<button type="button" class="wl-chip" data-wl="' + esc(l.id) + '" aria-pressed="' + (cur && cur.id === l.id ? 'true' : 'false') + '">' + esc(l.name) + '<span class="n num">' + l.tickers.length + '</span></button>';
+    });
+    h += '<button type="button" class="wl-chip new" data-act="wlNew">+ Neue Liste</button></div>';
+    if (!d.lists.length && !WL_EDIT) h += '<p class="wl-msg">Beobachte ausgewählte Aktien: Lege eine Liste an, trage Ticker ein oder merke Aktien über „Watchlist“ auf ihrer Seite vor. Die Listen bleiben in diesem Browser gespeichert.</p>';
+    if (WL_EDIT === 'new' || WL_EDIT === 'rename') {
+      h += '<form class="wl-form" data-wlform="' + WL_EDIT + '"><label class="sr" for="wlName">Name der Watchlist</label><input id="wlName" name="name" type="text" maxlength="' + W.MAX_NAME + '" autocomplete="off" placeholder="Name, z. B. Dividendenwerte" value="' + (WL_EDIT === 'rename' && cur ? esc(cur.name) : '') + '">' +
+        '<button class="btn primary" type="submit">' + (WL_EDIT === 'new' ? 'Anlegen' : 'Speichern') + '</button><button class="btn" type="button" data-act="wlCancel">Abbrechen</button></form>';
+    }
+    if (cur) {
+      h += '<div class="wl-row"><form class="wl-form" data-wlform="add"><label class="sr" for="wlAdd">Ticker hinzufügen</label>' +
+        '<input id="wlAdd" name="t" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ticker, z. B. NVDA, AMD"><button class="btn primary" type="submit">Hinzufügen</button></form>' +
+        '<button class="btn" type="button" data-act="wlRename">Umbenennen</button><button class="btn" type="button" data-act="wlDelete">Löschen</button></div>';
+      var miss = [];
+      if (cur.tickers.length) {
+        h += '<div class="wl-tickers" role="list" aria-label="Aktien in „' + esc(cur.name) + '“">';
+        cur.tickers.forEach(function (t) {
+          var r = BY_TICKER[t];
+          if (!r) miss.push(t);
+          h += '<span class="wl-tk' + (r ? '' : ' miss') + '" role="listitem">' +
+            (r ? '<button type="button" data-t="' + esc(r.ticker) + '" title="' + esc(r.name) + '">' + esc(t) + '</button>' : '<span class="x" title="In den aktuellen Daten nicht enthalten">' + esc(t) + '</span>') +
+            '<button type="button" data-act="wlRemove" data-wt="' + esc(t) + '" aria-label="' + esc(t) + ' aus der Watchlist entfernen" title="Entfernen">×</button></span>';
+        });
+        h += '</div>';
+      }
+      if (miss.length) h += '<p class="wl-msg warn">Nicht in den aktuellen Daten: ' + esc(miss.join(', ')) + '. Sie bleiben in der Liste und erscheinen wieder, sobald sie in den Daten stehen.</p>';
+    }
+    if (!WS.persistent()) h += '<p class="wl-msg bad">Dieser Browser speichert die Watchlists nicht (privater Modus oder gesperrter Speicher). Sie gehen beim Schließen der Seite verloren. „Sichern“ unten legt sie als Datei ab.</p>';
+    $('wlBody').innerHTML = h;
+  }
+  function wlFocus(id, select) { var el = $(id); if (el) { el.focus(); if (select && el.select) el.select(); } }
+
+  /* Stern in der Kopfzeile der Aktienseite und das Fenster darunter: je Liste ein Haken */
+  function starInner(t) {
+    var n = W.listsOf(wlData(), t).length;
+    return '<span class="g" aria-hidden="true">' + (n ? '★' : '☆') + '</span><span class="t">Watchlist' + (n ? ' (' + n + ')' : '') + '</span>';
+  }
+  function wlStar(t) {
+    var n = W.listsOf(wlData(), t).length;
+    return '<button type="button" class="wl-star' + (n ? ' on' : '') + '" data-act="wlMenu" data-wt="' + esc(t) + '" aria-haspopup="dialog" aria-expanded="false" aria-label="Watchlists für ' + esc(t) + (n ? ', steht in ' + n : '') + '">' + starInner(t) + '</button>';
+  }
+  function closePop() {
+    var pop = $('detail').querySelector('.wlpop');
+    if (pop) pop.remove();
+    var star = $('detail').querySelector('.wl-star');
+    if (star) star.setAttribute('aria-expanded', 'false');
+  }
+  function fillPop(pop, focusId) {
+    var t = pop.dataset.wt, k = W.normTicker(t), d = wlData(), h = '<div class="wp-h">' + esc(t) + ' in Watchlist</div>';
+    if (d.lists.length) {
+      d.lists.forEach(function (l) {
+        h += '<label class="check"><input type="checkbox" data-wlt="' + esc(l.id) + '" data-wt="' + esc(t) + '"' + (l.tickers.indexOf(k) >= 0 ? ' checked' : '') + '><span>' + esc(l.name) + '</span><span class="cnt num">' + l.tickers.length + '</span></label>';
+      });
+    } else h += '<div class="wp-note">Noch keine Watchlist. Lege die erste an, die Aktie kommt gleich hinein.</div>';
+    h += '<form class="wl-form" data-wlform="popnew" data-wt="' + esc(t) + '"><label class="sr" for="wlPopName">Neue Watchlist</label><input id="wlPopName" name="name" type="text" maxlength="' + W.MAX_NAME + '" autocomplete="off" placeholder="Neue Watchlist"><button class="btn" type="submit">Anlegen</button></form>';
+    h += '<div class="wp-note" id="wlPopMsg" role="status"></div>';
+    pop.innerHTML = h;
+    if (focusId) { var el = pop.querySelector('[data-wlt="' + focusId + '"]'); if (el) el.focus(); }
+  }
+  function wlMenu(t, btn) {
+    var d = $('detail'), old = d.querySelector('.wlpop');
+    closePop();
+    if (old && old.dataset.wt === t) return;                   /* zweiter Klick auf den Stern schließt. Nicht data-t: Das öffnet im Klick-Handler eine Aktie. */
+    var pop = document.createElement('div');
+    pop.className = 'wlpop'; pop.dataset.wt = t; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Watchlists für ' + t);
+    d.querySelector('.d-head .bar').appendChild(pop);
+    btn.setAttribute('aria-expanded', 'true');
+    fillPop(pop);
+    var first = pop.querySelector('input'); if (first) first.focus();
+  }
+
+  /* Sichern und Laden */
+  function wlExport() {
+    var d = wlData();
+    if (!d.lists.length) { wlSay('Es gibt noch keine Watchlist zum Sichern.', true); return; }
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([W.exportJson(d)], { type: 'application/json' }));
+    a.download = 'watchlists.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    wlSay('Gesichert als watchlists.json.');
+  }
+  $('wlFile').addEventListener('change', function () {
+    var input = this, file = input.files && input.files[0];
+    if (!file) return;
+    if (file.size > 1000000) { wlSay('Die Datei ist zu groß für eine Watchlist-Sicherung.', true); input.value = ''; return; }
+    var rd = new FileReader();
+    rd.onerror = function () { wlSay('Die Datei ließ sich nicht lesen.', true); input.value = ''; };
+    rd.onload = function () {
+      var res = wlUpdate(function (d) { return W.importMerge(d, String(rd.result)); });
+      input.value = '';                                          /* dieselbe Datei lässt sich danach erneut wählen */
+      if (res.error) wlSay(res.error, true);
+      else {
+        var parts = [];
+        if (res.made) parts.push(plural(res.made, 'neue Watchlist', 'neue Watchlists'));
+        if (res.merged) parts.push(plural(res.merged, 'Watchlist ergänzt', 'Watchlists ergänzt'));
+        if (res.skipped) parts.push(plural(res.skipped, 'Watchlist übersprungen (Obergrenze)', 'Watchlists übersprungen (Obergrenze)'));
+        wlSay(parts.length ? 'Geladen: ' + parts.join(', ') + ', ' + plural(res.tickers, 'Aktie', 'Aktien') + ' übernommen.' : 'In der Datei steht nichts Neues.');
+      }
+      wlRefresh();
+    };
+    rd.readAsText(file);
+  });
+
+  /* Formulare: neue Liste, umbenennen, Ticker hinzufügen, neue Liste aus dem Stern-Fenster */
+  document.addEventListener('submit', function (ev) {
+    var f = ev.target.closest && ev.target.closest('[data-wlform]');
+    if (!f) return;
+    ev.preventDefault();
+    var kind = f.dataset.wlform, cur = wlActive(), res;
+    if (kind === 'new' || kind === 'rename') {
+      res = wlUpdate(function (d) { return kind === 'new' ? W.createList(d, f.name.value) : W.renameList(d, cur && cur.id, f.name.value); });
+      if (res.error) { wlSay(res.error, true); wlFocus('wlName'); return; }
+      var made = W.find(res.data, res.id);
+      if (kind === 'new') { STATE.watch = res.id; SHOWN = PAGE_SIZE; saveState(); }
+      WL_EDIT = '';
+      wlSay(kind === 'new' ? 'Watchlist „' + made.name + '“ angelegt. Trage jetzt Ticker ein.' : 'Umbenannt in „' + made.name + '“.');
+      wlRefresh();
+      if (kind === 'new') wlFocus('wlAdd');
+    } else if (kind === 'add') {
+      if (!cur) return;
+      var p = W.parseTickers(f.t.value), found = [], unknown = p.invalid.slice();
+      p.tickers.forEach(function (t) { var k = wlResolve(t); if (k) found.push(k); else unknown.push(t); });
+      if (!found.length && !unknown.length) { wlSay('Bitte einen Ticker eingeben.', true); wlFocus('wlAdd'); return; }
+      res = wlUpdate(function (d) { return W.addTickers(d, cur.id, found); });
+      if (res.error) { wlSay(res.error, true); wlRefresh(); return; }
+      var say = [];
+      if (res.added.length) say.push(res.added.length === 1 ? res.added[0] + ' hinzugefügt' : plural(res.added.length, 'Aktie', 'Aktien') + ' hinzugefügt (' + res.added.join(', ') + ')');
+      if (res.already.length) say.push('Stand schon drin: ' + res.already.join(', '));
+      if (res.full.length) say.push('Liste voll, nicht aufgenommen: ' + res.full.join(', '));
+      if (unknown.length) say.push('Nicht in den Daten gefunden: ' + unknown.join(', '));
+      wlSay(say.join('. ') + '.', unknown.length > 0 || res.full.length > 0);
+      wlRefresh();
+      wlFocus('wlAdd');
+      if (unknown.length) $('wlAdd').value = unknown.join(', ');        /* Unbekanntes bleibt zum Korrigieren im Feld stehen */
+    } else if (kind === 'popnew') {
+      var t = f.dataset.wt;
+      res = wlUpdate(function (d) { var c = W.createList(d, f.name.value); if (c.error) return c; var a = W.addTickers(c.data, c.id, [t]); a.id = c.id; return a; });
+      var pop = f.closest('.wlpop');
+      if (res.error) { var m = $('wlPopMsg'); if (m) { m.textContent = res.error; m.style.color = 'var(--neg)'; } return; }
+      wlRefresh();
+      if (pop && pop.isConnected) fillPop(pop, res.id);
+    }
+  });
+  /* Haken im Stern-Fenster: Aktie in eine Liste aufnehmen oder wieder herausnehmen */
+  document.addEventListener('change', function (ev) {
+    var cb = ev.target.closest && ev.target.closest('[data-wlt]');
+    if (!cb) return;
+    var id = cb.dataset.wlt, res = wlUpdate(function (d) { return W.toggleTicker(d, id, cb.dataset.wt); }), pop = cb.closest('.wlpop');
+    wlRefresh();
+    if (pop && pop.isConnected) { fillPop(pop, res.error ? '' : id); if (res.error) { var m = $('wlPopMsg'); if (m) m.textContent = res.error; } }
+  });
+  /* Ein anderer Tab hat die Listen geändert */
+  window.addEventListener('storage', function (ev) {
+    if (ev.key !== null && ev.key !== W.KEY) return;
+    WD = null;
+    wlRefresh();
+    var pop = $('detail').querySelector('.wlpop');
+    if (pop) fillPop(pop);
+  });
 
   /* ── Filter-Formular ── */
   function buildFilters() {
@@ -1069,15 +1334,40 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
   /* ── Ereignisse ── */
   document.addEventListener('click', function (ev) {
     var t = ev.target;
+    if (!t.closest('.wlpop') && !t.closest('[data-act=wlMenu]')) closePop();      /* Klick daneben schließt das Stern-Fenster */
     var act = t.closest('[data-act]');
     if (act) {
-      var a = act.dataset.act;
-      if (a === 'openFilters') document.body.classList.add('filters-open');
+      var a = act.dataset.act, wlc = wlActive();
+      if (a === 'wlNew') { WL_EDIT = 'new'; wlSay(''); renderWl(); wlFocus('wlName'); }
+      else if (a === 'wlRename') { if (wlc) { WL_EDIT = 'rename'; wlSay(''); renderWl(); wlFocus('wlName', true); } }
+      else if (a === 'wlCancel') { WL_EDIT = ''; wlSay(''); renderWl(); }
+      else if (a === 'wlDelete') {
+        if (wlc && confirm('Watchlist „' + wlc.name + '“ mit ' + plural(wlc.tickers.length, 'Aktie', 'Aktien') + ' löschen? Das lässt sich nicht rückgängig machen.')) {
+          var gone = wlUpdate(function (d) { return W.deleteList(d, wlc.id); });
+          if (!gone.error) { delete STATE.watch; SHOWN = PAGE_SIZE; saveState(); }
+          WL_EDIT = '';
+          wlSay(gone.error || 'Watchlist „' + wlc.name + '“ gelöscht.', !!gone.error);
+          wlRefresh();
+        }
+      }
+      else if (a === 'wlRemove') {
+        if (wlc) { var rm = wlUpdate(function (d) { return W.removeTicker(d, wlc.id, act.dataset.wt); }); wlSay(rm.error || act.dataset.wt + ' entfernt.', !!rm.error); wlRefresh(); }
+      }
+      else if (a === 'wlMenu') wlMenu(act.dataset.wt, act);
+      else if (a === 'wlExport') wlExport();
+      else if (a === 'wlImport') $('wlFile').click();
+      else if (a === 'openFilters') document.body.classList.add('filters-open');
       else if (a === 'closeFilters') document.body.classList.remove('filters-open');
       else if (a === 'closeDetail') $('detail').close();
       else if (a === 'reset') { STATE.filter = JSON.parse(JSON.stringify(L.DEFAULT_FILTER)); stateToForm(); saveState(); SHOWN = PAGE_SIZE; render(); }
       else if (a === 'more') { SHOWN += PAGE_SIZE; render(); }
       else if (a === 'csv') exportCsv();
+      return;
+    }
+    var chip = t.closest('[data-wl]');
+    if (chip) {
+      if (chip.dataset.wl) STATE.watch = chip.dataset.wl; else delete STATE.watch;
+      WL_EDIT = ''; wlSay(''); SHOWN = PAGE_SIZE; saveState(); renderWl(); render();
       return;
     }
     var tab = t.closest('[data-view]');
@@ -1119,9 +1409,12 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
   function start(data) {
     META = data.meta || {}; ROWS = L.unpack(data);
     META.signals = META.signals || [];
+    BY_TICKER = Object.create(null);
+    ROWS.forEach(function (r) { var k = W.normTicker(r.ticker); if (k) BY_TICKER[k] = r; });
     if (!location.hash) {
       try { var saved = localStorage.getItem('screener-state'); if (saved) STATE = L.decodeState(saved); } catch (e) { /* ohne gespeicherten Zustand starten */ }
     }
+    wlCheckActive();
     var uni = META.universe || {}, scope = uni.etf ? 'S&amp;P 500 und Vanguard FTSE All-World' : 'S&amp;P 500';
     $('stand').innerHTML = 'Kurse vom <b>' + esc(deDate(META.data_date)) + '</b>, berechnet am ' + esc(deStamp(META.generated_at)) +
       (META.demo || !ROWS.length ? '' : '. ' + ROWS.length.toLocaleString('de-AT') + ' Aktien aus ' + scope + '.');
@@ -1136,8 +1429,9 @@ table.study td .dim { font-weight: 400; white-space: nowrap; }
     $('foot').innerHTML = '<button class="btn" type="button" data-act="csv">Auswahl als CSV speichern</button> &nbsp; <a href="data/latest.csv">Alle Daten als CSV</a><br><br>' + esc(META.sources || '') + ' Signale und Kennzahlen sind Rechenergebnisse aus diesen Daten und können Fehler enthalten. Keine Anlageberatung.';
     buildFilters();
     stateToForm();
+    renderWl();
     render();
-    var open = /(?:^|[#&])aktie=([^&]+)/.exec(location.hash);
+    var open =/(?:^|[#&])aktie=([^&]+)/.exec(location.hash);
     if (open) openDetail(decodeURIComponent(open[1]).toUpperCase());
   }
   if (I) I.init(document, window);

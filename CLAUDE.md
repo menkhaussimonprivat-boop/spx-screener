@@ -17,7 +17,7 @@ Ausführliche Beschreibung für Nutzer: `README.md`. Einstellungen: `config.yaml
 - `store.py`: Zwischenspeicher mit einer Datei je Aktie; `demo.py`: erfundene Beispieldaten (DEMO01 …)
 
 **`docs/`** – das Dashboard, statisches HTML/JS ohne Build-Schritt und ohne Fremdbibliothek
-- `index.html`, `logic.js` (Filter/Sortierung ohne DOM), `stock.js` und `charts.js` (Aktienseite), `info.js` (Erklärtexte), `strategies.js` (Kandidaten, Backtest), `macro.js` (Reiter Makro)
+- `index.html`, `logic.js` (Filter/Sortierung ohne DOM), `stock.js` und `charts.js` (Aktienseite), `info.js` (Erklärtexte), `strategies.js` (Kandidaten, Backtest), `macro.js` (Reiter Makro), `watchlists.js` (Watchlists im Browser, `localStorage`, ohne DOM)
 - `docs/data/`: Ergebnisse der Läufe, vom Bot geschrieben (`latest.*`, `macro.json` und `detail/` sind in `.gitignore`)
 
 **`tests/`** – pytest für `screener/` (`test_*.py`, Fixtures in `tests/fixtures/`), `node:test` für `docs/` (`*.test.js`).

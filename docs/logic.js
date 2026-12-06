@@ -185,6 +185,7 @@
     if (f.fvMethod !== 'fv') add('fvm', f.fvMethod);
     if (f.peYear !== 1) add('jahr', f.peYear);
     NUM_KEYS.forEach(function (k) { if (f[k] !== null) add(k, f[k]); });
+    if (s.watch) add('wl', s.watch);          /* gewählte Watchlist (ihre Kennung gilt nur in diesem Browser) */
     if (s.view && s.view !== 'signale') add('ansicht', s.view);
     if (s.sortKey) add('sort', s.sortKey + ':' + (s.sortDir || 'desc'));
     return out.join('&');
@@ -209,6 +210,7 @@
       else if (k === 'fvm') { if (FV_METHODS.some(function (m) { return m[0] === v; })) f.fvMethod = v; }
       else if (k === 'jahr') { var y = parseInt(v, 10); if (y >= 1 && y <= 5) f.peYear = y; }
       else if (NUM_KEYS.indexOf(k) >= 0) { var n = parseFloat(v); if (isFinite(n)) f[k] = n; }
+      else if (k === 'wl') { if (/^[a-z0-9]{1,24}$/.test(v)) s.watch = v; }     /* fehlt der Schlüssel, bleibt der Zustand ohne watch */
       else if (k === 'ansicht') s.view = v;
       else if (k === 'sort') { var p = v.split(':'); s.sortKey = p[0] || null; s.sortDir = p[1] === 'asc' ? 'asc' : 'desc'; }
     });

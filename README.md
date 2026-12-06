@@ -68,6 +68,14 @@ GitHub dir eine E-Mail.
 - **Filter** (links, am Handy über den Knopf *Filter*): Aktienliste (alle, nur S&P 500, nur ETF-Titel), Region und
   Land der Börse, Signale ankreuzen (eines davon oder alle), nur neue Signale, Mindestabstand zum Fair Value,
   höchstes erwartetes KGV für ein Jahr deiner Wahl, PEG von/bis, Mindest-Qualität, Wochen-RSI, Abstand zu den Durchschnitten, Sektor.
+- **Watchlists** (Leiste über der Liste): beliebig viele benannte Listen, um ausgewählte Aktien genauer zu beobachten.
+  *+ Neue Liste* legt eine an, ein Klick auf ihren Namen zeigt nur ihre Aktien, in jeder Ansicht und mit allen Filtern
+  und Sortierungen. Ticker trägst du im Feld darüber ein (mehrere auf einmal, getrennt durch Leerzeichen oder
+  Komma). Auf der Aktienseite gibt der Stern *Watchlist* oben die Aktie in beliebig viele Listen. Ein Ticker, der in den
+  Daten gerade fehlt, bleibt in der Liste und ist bernsteinfarben markiert. **Die Listen liegen nur im Browser auf
+  diesem Gerät** (nicht im Repository und nicht auf dem Server), bleiben dort aber über alle Besuche erhalten. Wer
+  den Browserspeicher löscht, verliert sie. Unter *Sichern und auf ein anderes Gerät übertragen* gibt es eine Datei
+  zum Sichern und zum Laden auf einem anderen Gerät (Listen gleichen Namens werden zusammengeführt).
 - **Kürzel**: US-Aktien stehen unter ihrem Börsenkürzel (`AAPL`), alle anderen unter dem Kürzel von Yahoo mit
   Börsen-Endung (`7203.T` Tokio, `SAP.DE` Xetra, `0700.HK` Hongkong). Daneben steht das Land der Börse.
   Die Liste zeigt zuerst 150 Zeilen, der Knopf darunter lädt weitere.
@@ -542,6 +550,7 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `screener/export_prices.py` | Kurshistorie für den Backtest laden |
 | `screener/candidates.py`, `notify.py` | Kandidaten des Tages und die E-Mail |
 | `docs/index.html`, `docs/logic.js` | das Dashboard |
+| `docs/watchlists.js` | Watchlists: Listen, Speicher im Browser, Sichern und Laden (ohne DOM, getestet) |
 | `docs/fonts/` | die Schrift Sofia Sans (SIL Open Font License), damit die Seite nichts bei fremden Servern nachlädt |
 | `docs/stock.js`, `docs/charts.js` | die Aktienseite und ihre Diagramme (eigener Code, keine Fremdbibliothek) |
 | `screener/macro.py`, `docs/macro.js` | Reiter Makro: Quellen und Rechnung, Darstellung |
