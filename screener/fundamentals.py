@@ -30,6 +30,12 @@ from .prices import close_on_or_before, dividends_between, split_factor_after
 NAN = float("nan")
 FINANCIAL_SECTORS = {"Financials"}
 REAL_ESTATE_SECTORS = {"Real Estate"}
+# Ab diesem Faktor gilt Yahoos Gewinn je Aktie als falsch. In einer Stichprobe vom Dezember 2026 lagen unauffällige Aktien
+# höchstens um das 1,8-Fache neben ihrem Nettogewinn je Aktie, die falschen Werte um das 25- bis 7600-Fache.
+EPS_MISMATCH = 5.0
+# Unter diesem KGV übersteigt der Gewinn eines Jahres den ganzen Börsenwert, meist nach einem Kurssturz oder durch einen
+# Sondergewinn. Dann gibt es keinen Fair Value: Gewinne und Multiplikatoren aus der Zeit davor taugen nicht als Maßstab.
+MIN_PE_FOR_FV = 1.0
 
 
 def _f(x: Any) -> float:
@@ -87,6 +93,27 @@ def _last(series: list[float]) -> float:
         if _ok(v):
             return v
     return NAN
+
+
+def check_trailing_eps(reported: float, ni_ttm: float, shares_now: float, shares_implied: float,
+                       eps_fy: float) -> tuple[float, bool]:
+    """Gewinn je Aktie der letzten zwölf Monate: Yahoos »trailingEps«, solange er zu den übrigen Zahlen passt.
+
+    Yahoo liefert den Wert bei einzelnen Aktien grob falsch (PSSA3.SA: 43 938 statt 5,8), und mit ihm stimmten KGV und
+    Gewinn-Fair-Value nicht mehr. Als falsch gilt er erst, wenn er zu keinem Vergleichswert passt: Nettogewinn der letzten
+    zwölf Monate je Aktie (Aktienzahl aus Börsenwert durch Kurs oder wie von Yahoo genannt) und Gewinn je Aktie des
+    letzten Abschlusses. Dann tritt der Nettogewinn je Aktie an seine Stelle. Rückgabe: (Gewinn je Aktie, ersetzt?).
+    """
+    def per_share(shares: float) -> float:
+        return ni_ttm / shares if _ok(ni_ttm) and _ok(shares) and shares > 0 else NAN
+
+    ref = per_share(shares_now)
+    if not (_ok(reported) and reported > 0 and _ok(ref) and ref > 0):
+        return reported, False                       # Verlust oder kein Vergleich möglich: nichts zu entscheiden
+    others = (ref, per_share(shares_implied), eps_fy)
+    if all(abs(math.log(reported / x)) > math.log(EPS_MISMATCH) for x in others if _ok(x) and x > 0):
+        return ref, True
+    return reported, False
 
 
 def projections(eps_path: list[float], rev_path: list[float], eps_base: float, ni: list[float], ebit: list[float],
@@ -278,6 +305,8 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
         from .yfund import fix_share_basis
 
         shares_adj = [_f(x) for x in fix_share_basis(years, px, shares_now if _ok(shares_now) else None)]
+    # Gewinn je Aktie laut letztem Abschluss, noch mit dessen eigener Aktienzahl (unabhängig vom Börsenwert)
+    eps_fy = ni[last] / shares_adj[last] if n and _ok(ni[last]) and _ok(shares_adj[last]) and shares_adj[last] > 0 else NAN
     if n and _ok(shares_now) and _ok(shares_adj[last]) and shares_adj[last] > 0:
         k = shares_now / shares_adj[last]
         if k < 0.75 or k > 1.33:              # z. B. mehrere Aktienklassen: Historie auf heutige Basis skalieren
@@ -325,7 +354,10 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
     p_ocf_med, p_fcf_med = med(p_ocf_h, "p_ocf"), med(p_fcf_h, "p_fcf")
 
     # ── Aktuelle Basiswerte ──
-    eps_ttm = _f(yh.get("trailingEps"))
+    eps_ttm, eps_replaced = check_trailing_eps(_f(yh.get("trailingEps")), _f(yh.get("netIncomeToCommon")), shares_now,
+                                               _f(yh.get("impliedSharesOutstanding")), eps_fy)
+    if eps_replaced:
+        notes.append("Gewinn je Aktie von Yahoo passt nicht zum Nettogewinn: ersetzt durch Nettogewinn der letzten zwölf Monate je Aktie")
     if not _ok(eps_ttm) and n and _ok(ni[last]) and _ok(shares_now) and shares_now > 0:
         eps_ttm = ni[last] / shares_now
     ebit_now = ebit[last] if n else NAN
@@ -528,6 +560,9 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
         fv = {k: v for k, v in fv.items() if k == "ocf"}
         notes.append("Immobilienwert: nur Methode über den operativen Cashflow")
     fv = {k: v for k, v in fv.items() if _ok(v) and v > 0}
+    if out["pe_ttm"] is not None and out["pe_ttm"] < MIN_PE_FOR_FV:
+        fv = {}
+        notes.append("KGV aktuell unter 1 (Gewinn eines Jahres höher als der Börsenwert): kein Fair Value")
     for key in ("pe", "ebit", "ocf", "fcf", "dcf"):
         out[f"fv_{key}"] = fv.get(key)
     fv_all = _median(list(fv.values()))

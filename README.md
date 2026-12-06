@@ -299,6 +299,14 @@ Fünf Methoden, der Gesamtwert ist ihr Median. Im Filter kannst du auch eine ein
 mindestens drei Jahre mit positivem Wert. Extreme Multiplikatoren werden begrenzt (KGV zum Beispiel auf 5 bis 40).
 Bei Finanzwerten zählt nur die Gewinn-Methode, bei Immobilienwerten nur der operative Cashflow.
 
+Den Gewinn je Aktie der letzten zwölf Monate nennt Yahoo, bei einzelnen Aktien aber grob falsch. Liegt er mehr als
+das Fünffache neben dem Nettogewinn je Aktie und neben dem letzten Abschluss, rechnet der Screener mit dem
+Nettogewinn der letzten zwölf Monate je Aktie und vermerkt das bei der Aktie. Das gilt auch für das aktuelle KGV.
+
+**Kein Fair Value bei einem KGV unter 1.** Dann übersteigt der Gewinn eines Jahres den ganzen Börsenwert, meist nach
+einem Kurssturz oder durch einen Sondergewinn. Gewinne und Multiplikatoren aus der Zeit davor ergäben ein Vielfaches
+des Kurses, deshalb bleiben alle fünf Methoden leer.
+
 *Zum Fair Value* im Dashboard: +30 % heißt, der Fair Value liegt 30 % über dem Kurs.
 
 ## Kandidaten und tägliche E-Mail

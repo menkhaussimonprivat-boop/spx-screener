@@ -51,7 +51,7 @@
     exp_ret: ['Renditeerwartung', 'Cashflow-Rendite plus erwartetes Gewinnwachstum pro Jahr, das Wachstum begrenzt auf −10 bis +20 %. Eine Faustformel, keine Prognose.'],
 
     /* Bewertung */
-    fv: ['Fair Value', 'Median der verfügbaren Methoden: Gewinn, EBIT, operativer Cashflow, Free Cashflow und DCF. Bei Banken und Versicherern zählt nur die Gewinn-Methode, bei Immobilienwerten nur der operative Cashflow.'],
+    fv: ['Fair Value', 'Median der verfügbaren Methoden: Gewinn, EBIT, operativer Cashflow, Free Cashflow und DCF. Bei Banken und Versicherern zählt nur die Gewinn-Methode, bei Immobilienwerten nur der operative Cashflow. Liegt das KGV aktuell unter 1, gibt es keinen Fair Value.'],
     upside: ['Abstand zum Fair Value', 'Fair Value geteilt durch Kurs, minus 1. Positiv heißt: Der Kurs liegt unter dem errechneten Wert. In der Tabelle gilt die links gewählte Methode.'],
     fv_pe: ['Fair Value nach Gewinn', 'Median des Kurs-Gewinn-Verhältnisses am Ende der letzten bis zu zehn Geschäftsjahre (begrenzt auf 5 bis 40), mal Gewinn je Aktie der letzten zwölf Monate.'],
     fv_ebit: ['Fair Value nach EBIT', 'Median von Unternehmenswert zu EBIT der letzten Geschäftsjahre (begrenzt auf 4 bis 35), mal aktuelles EBIT, minus Nettoschulden, geteilt durch die Aktienzahl.'],
@@ -59,7 +59,7 @@
     fv_fcf: ['Fair Value nach Free Cashflow', 'Median von Börsenwert zu Free Cashflow der letzten Geschäftsjahre (begrenzt auf 5 bis 50), mal aktueller Free Cashflow je Aktie. Free Cashflow ist der operative Cashflow minus Investitionen.'],
     fv_dcf: ['Fair Value nach DCF', 'Abgezinste künftige Free Cashflows. Ausgangswert ist der Durchschnitt der letzten drei Jahre. Fünf Jahre Wachstum wie erwartet (begrenzt auf 0 bis 15 %), fünf Jahre Abschmelzen auf 2,5 %, danach ewige Rente. Abzinsung mit 9 %, minus Nettoschulden, je Aktie.'],
     fv_line: ['Kurs und Gewinn-Fair-Value', 'Gewinn je Aktie jedes Geschäftsjahres mal mittleres KGV der letzten Jahre. Der gepunktete Teil rechnet mit den geschätzten Gewinnen.'],
-    pe_ttm: ['KGV aktuell', 'Kurs geteilt durch den Gewinn je Aktie der letzten zwölf Monate laut Yahoo. Fehlt der Wert, zählt der Gewinn des letzten Geschäftsjahres.'],
+    pe_ttm: ['KGV aktuell', 'Kurs geteilt durch den Gewinn je Aktie der letzten zwölf Monate laut Yahoo. Passt Yahoos Angabe weder zum Nettogewinn noch zum letzten Abschluss (mehr als das Fünffache daneben), zählt der Nettogewinn der letzten zwölf Monate je Aktie. Fehlt der Wert, zählt der Gewinn des letzten Geschäftsjahres.'],
     fpe: ['Erwartetes KGV', FPE],
     peg: ['PEG-Verhältnis', 'KGV geteilt durch das jährliche Gewinnwachstum in Prozent. Unter 1 gilt als günstig, über 2 als teuer. Tabelle und Filter nehmen das erwartete KGV (Jahr +1). Wachstum: langfristige Analystenschätzung, sonst Jahr +1 auf +2, ohne die Grenzen der Hochrechnung. Grenzen: Ein einzelnes Jahr schwankt stark, eine Erholung vom Tief oder Wachstum nahe null verzerrt den Wert, Dividenden und Risiko fehlen. Ohne positives Wachstum oder KGV bleibt das Feld leer.'],
     ev_ebit: ['EV/EBIT', 'Unternehmenswert (Börsenwert plus Nettoschulden) geteilt durch das EBIT des letzten Geschäftsjahres. Die blassen Balken rechnen mit dem hochgerechneten EBIT der nächsten Jahre.'],

@@ -142,7 +142,7 @@
       });
       h += '<div class="kv"><div class="h">Methode</div><div class="h">Wert je Aktie</div><div class="h">' + lab('Kurs dazu', 'upside') + '</div>' + rows + '</div>' +
         '<p class="note">Positiver Abstand heißt: Der Kurs liegt unter dem errechneten Wert. Die Multiplikator-Methoden nehmen an, dass die Aktie wieder so bewertet wird wie im Median der letzten Jahre.</p>';
-    } else h += '<p class="note">Für diese Aktie lässt sich kein Fair Value berechnen. Es fehlen Bilanzdaten oder die Kennzahlen sind negativ.</p>';
+    } else h += '<p class="note">Für diese Aktie lässt sich kein Fair Value berechnen. Es fehlen Bilanzdaten, die Kennzahlen sind negativ, oder das KGV aktuell liegt unter 1.</p>';
     h += '<div class="figwide">' + fig('fvline', 'Kurs und Gewinn-Fair-Value', '', '', 'fv_line') + '</div>';
 
     h += '<h4>Bewertung im Vergleich</h4>' + (C.tracks([
@@ -352,6 +352,8 @@
 
   function fairValueLine(rootEl, det, r, ctx) {
     var L = ctx.L, fy = det.fy, med = fy.med && fy.med.pe, el = slot(rootEl, 'fvline');
+    /* Dieselbe Grenze wie im Lauf (MIN_PE_FOR_FV): Wo es keinen Fair Value gibt, soll ihn auch kein Diagramm zeigen. */
+    if (isNum(r.pe_ttm) && r.pe_ttm < 1) { el.innerHTML = '<p class="note">Ohne Fair Value: Das KGV aktuell liegt unter 1.</p>'; return; }
     if (!isNum(med)) { el.innerHTML = '<p class="note">Kein mittleres KGV berechenbar: zu wenige Jahre mit Gewinn.</p>'; return; }
     var w = det.w, t = w.t.slice(), price = w.c.slice(), fx = [], fyv = [], lastEnd = null;
     fy.end.forEach(function (e, i) { if (isNum(fy.eps[i]) && fy.eps[i] > 0 && days(e) >= w.t[0] - 370) { fx.push(days(e)); fyv.push(fy.eps[i] * med); } lastEnd = e; });

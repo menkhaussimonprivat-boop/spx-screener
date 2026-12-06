@@ -117,3 +117,29 @@ test('Bewertung: PEG mit Median der Vergleichsgruppe, Info-Knopf und dem verwend
   assert.ok(!/undefined|NaN/.test(none));
 });
 
+
+test('Diagramm „Kurs und Gewinn-Fair-Value“: bei einem KGV unter 1 nur der Hinweis', () => {
+  /* mount() zeichnet im Browser. Hier stehen Attrappen für die Elemente und die Zeichenfunktionen. */
+  const C = global.ScreenerCharts, orig = Object.assign({}, C), titles = [];
+  Object.keys(C).forEach((k) => { if (typeof C[k] === 'function' && k !== 'isNum') C[k] = () => ''; });          // die Zahlenprüfung bleibt echt
+  C.xy = (el, opt) => { titles.push(opt.title); };
+  const draw = (pe) => {
+    const found = {};
+    const el = () => ({ innerHTML: '', textContent: '', hidden: false, dataset: {}, classList: { toggle() {}, add() {}, remove() {} },
+      addEventListener() {}, setAttribute() {}, querySelector: (q) => (found[q] = found[q] || el()), querySelectorAll: () => [] });
+    const rootEl = el(), r = Object.assign({}, row, { pe_ttm: pe });
+    const known = { end: ['2024-12-31', '2025-12-31'], eps: [3, 53], med: { pe: 10 }, est: {} };
+    const det = { w: { t: [20000, 20007], c: [10, 11] }, fy: new Proxy(known, { get: (o, k) => (k in o ? o[k] : [null, null]) }) };   // übrige Jahresreihen leer
+    titles.length = 0;
+    S.mount(rootEl, r, det, ctxFor([r]));
+    return rootEl.querySelector('[data-chart="fvline"]').innerHTML;
+  };
+  try {
+    assert.ok(draw(0.1).includes('Ohne Fair Value'));
+    assert.ok(!titles.includes('Kurs und Fair Value nach Gewinn'));
+    assert.ok(!draw(12).includes('Ohne Fair Value'));
+    assert.ok(titles.includes('Kurs und Fair Value nach Gewinn'));
+  } finally {
+    Object.assign(C, orig);
+  }
+});

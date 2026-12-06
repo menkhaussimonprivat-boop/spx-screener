@@ -181,3 +181,64 @@ def test_peg_without_estimates_adds_no_second_note():
     assert out["peg"] is None and out["peg_ttm"] is None and out["peg_g"] is None
     assert "keine Gewinnschätzungen von Yahoo" in out["notes"] and not _peg_notes(out)
 
+
+# ── Yahoos Gewinn je Aktie gegen den Nettogewinn geprüft (Lauf mit Kursen vom 2026-12-03) ──
+
+def _yahoo_stock(price, trailing_eps, ni_ttm, shares, ni_years, implied=None):
+    """Aktie mit vier Jahren Yahoo-Abschlüssen, wie sie außerhalb der USA ankommen."""
+    ends = ["2022-12-31", "2023-12-31", "2024-12-31", "2025-12-31"]
+    years = [{"end": end, "revenue": 10.0 * ni, "net_income": ni, "shares": shares} for end, ni in zip(ends, ni_years)]
+    idx = pd.bdate_range("2022-01-03", "2026-12-03")
+    px = pd.DataFrame({"Close": price, "Stock Splits": 0.0}, index=idx)
+    yh = {"marketCap": price * shares, "impliedSharesOutstanding": implied or shares, "trailingEps": trailing_eps,
+          "netIncomeToCommon": ni_ttm}
+    return fa.analyse({"source": "yahoo", "years": years}, yh, px, price, "Financials", DEFAULTS)
+
+
+def _replaced(out):
+    return any("passt nicht zum Nettogewinn" in n for n in out["notes"])
+
+
+@pytest.mark.parametrize("price,trailing,ni_ttm,shares,ni_years", [
+    # PSSA3.SA: 43 938 statt 5,8 je Aktie, Fair Value vorher 386 371 bei Kurs 43,90
+    (43.90, 43938.3, 3.691e9, 640.4e6, [1.140e9, 2.266e9, 2.645e9, 3.381e9]),
+    # 2488.KL: 12,78 statt 0,51, Fair Value vorher 115,82 bei Kurs 4,71
+    (4.71, 12.78, 878.0e6, 1730.2e6, [678e6, 690e6, 751e6, 827e6]),
+    # YKBNK.IS: derselbe Fehler nach unten, 0,06 statt 5,99
+    (32.94, 0.06, 50.2e9, 8.39e9, [52.7e9, 68.0e9, 29.0e9, 47.1e9]),
+])
+def test_broken_trailing_eps_is_replaced_by_net_income_per_share(price, trailing, ni_ttm, shares, ni_years):
+    out = _yahoo_stock(price, trailing, ni_ttm, shares, ni_years)
+    eps = ni_ttm / shares
+    assert out["pe_ttm"] == pytest.approx(price / eps)
+    assert out["fv_pe"] == pytest.approx(out["pe_med"] * eps)
+    assert out["fv"] == out["fv_pe"] and out["upside"] == pytest.approx((out["fv"] / price - 1) * 100)
+    assert _replaced(out)
+
+
+@pytest.mark.parametrize("trailing,ni_ttm,ni_fy,implied", [
+    (1.30, 100e6, 100e6, None),      # kleine Abweichung (verwässerte Aktienzahl, Vorzugsdividende)
+    (0.07, 7e6, 2800e6, None),       # Gewinn eingebrochen: weit unter dem Abschluss, aber vom Nettogewinn gedeckt
+    (1.00, 1000e6, 100e6, None),     # Nettogewinn passt nicht, der letzte Abschluss stützt Yahoos Wert
+    (1.00, 1000e6, -50e6, 1000e6),   # nur Yahoos eigene Aktienzahl stützt den Wert (mehrere Aktiengattungen)
+    (1.00, -300e6, 100e6, None),     # Verlust laut Nettogewinn: kein Vergleich möglich
+])
+def test_plausible_trailing_eps_is_kept(trailing, ni_ttm, ni_fy, implied):
+    shares = 100e6
+    out = _yahoo_stock(20.0, trailing, ni_ttm, shares, [ni_fy] * 4, implied)
+    assert out["pe_ttm"] == pytest.approx(20.0 / trailing)
+    assert not _replaced(out)
+
+
+@pytest.mark.parametrize("trailing,n_methods", [
+    (300.0, 0),      # KGV 0,9: der Gewinn eines Jahres übersteigt den Börsenwert (Fall TERA.IS, RALYH.IS)
+    (260.0, 5),      # KGV knapp über 1: alle Methoden bleiben
+])
+def test_no_fair_value_below_a_pe_of_one(trailing, n_methods):
+    rec, yh, px = _aapl()
+    out = fa.analyse(rec, dict(yh, trailingEps=trailing), px, 270.0, "Information Technology", DEFAULTS)
+    assert out["pe_ttm"] == pytest.approx(270.0 / trailing)                      # das KGV selbst bleibt stehen
+    assert out["fv_n"] == n_methods
+    assert [out[f"fv_{k}"] is None for k in ("pe", "ebit", "ocf", "fcf", "dcf")] == [n_methods == 0] * 5
+    assert (out["fv"] is None and out["upside"] is None) == (n_methods == 0)
+    assert any("KGV aktuell unter 1" in n for n in out["notes"]) == (n_methods == 0)
