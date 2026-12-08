@@ -142,7 +142,7 @@
       });
       h += '<div class="kv"><div class="h">Methode</div><div class="h">Wert je Aktie</div><div class="h">' + lab('Kurs dazu', 'upside') + '</div>' + rows + '</div>' +
         '<p class="note">Positiver Abstand heißt: Der Kurs liegt unter dem errechneten Wert. Die Multiplikator-Methoden nehmen an, dass die Aktie wieder so bewertet wird wie im Median der letzten Jahre.</p>';
-    } else h += '<p class="note">Für diese Aktie lässt sich kein Fair Value berechnen. Es fehlen Bilanzdaten, die Kennzahlen sind negativ, oder das KGV aktuell liegt unter 1.</p>';
+    } else h += '<p class="note">Für diese Aktie lässt sich kein Fair Value berechnen. Es fehlen Bilanzdaten oder die Aktienzahl früherer Jahre, die Kennzahlen sind negativ, oder das KGV aktuell liegt unter 1. Den Grund nennen meist die „Hinweise zu den Daten“ unter „Unternehmen und Daten“.</p>';
     h += '<div class="figwide">' + fig('fvline', 'Kurs und Gewinn-Fair-Value', '', '', 'fv_line') + '</div>';
 
     h += '<h4>Bewertung im Vergleich</h4>' + (C.tracks([

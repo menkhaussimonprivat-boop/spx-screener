@@ -70,10 +70,12 @@ def test_refresh_order_new_big_stocks_first_then_stale_with_signals():
 
 
 def test_statements_only_for_stocks_without_usable_sec_data():
-    uni = uni_rows(("AAPL", "US", 4.7, "SW", 320193), ("NEW", "US", 0.1, "W", 111), ("ASML", "US", 0.5, "W", 937966), ("7203.T", "JP", 0.6, "W", float("nan")))
-    sec_cache = {"AAPL": {"years": [{"end": "2025-09-27", "revenue": 1.0}]}, "ASML": {"years": []}}       # ASML: Meldungen ohne auswertbare Zahlen
+    uni = uni_rows(("AAPL", "US", 4.7, "SW", 320193), ("NEW", "US", 0.1, "W", 111), ("ASML", "US", 0.5, "W", 937966), ("7203.T", "JP", 0.6, "W", float("nan")),
+                   ("V", "US", 0.9, "SW", 1403161))
+    sec_cache = {"AAPL": {"years": [{"end": "2025-09-27", "revenue": 1.0, "shares": 15e9}]}, "ASML": {"years": []},     # ASML: Meldungen ohne auswertbare Zahlen
+                 "V": {"years": [{"end": "2025-09-30", "revenue": 1.0, "shares": None}]}}                              # Visa: Aktienzahl nur je Klasse gemeldet
     need = {r.ticker for r in uni.itertuples() if run.needs_statements(r, sec_cache)}
-    assert need == {"ASML", "7203.T"}                                   # NEW wartet auf den ersten SEC-Abruf
+    assert need == {"ASML", "7203.T", "V"}                              # NEW wartet auf den ersten SEC-Abruf
 
 
 def test_yahoo_refresh_fetches_statements_respects_cap_and_time_limit(monkeypatch):
@@ -232,6 +234,31 @@ def test_rows_for_a_london_stock_reporting_in_dollars(tmp_path):
     assert us["src"] == "sec" and us["hist_years"] >= 10 and us["cur"] in ("USD", None)
     jp = by["7203.T"]
     assert jp["src"] is None and jp["cur"] is None and jp["quality"] is None and jp["price"] > 0     # Kurs und Signale ja, Kennzahlen noch nicht
+
+
+def test_sec_data_without_share_counts_takes_them_from_yahoo(tmp_path):
+    uni, px, sec_cache, yh, stmt, fx, _ = world(tmp_path)
+    us = uni.loc[0, "ticker"]
+    years = sec_cache[us]["years"]
+    sec_cache = {us: {**sec_cache[us], "years": [{**y, "shares": None, "shares_filed": None} for y in years]}}
+    cfg = config.load_config(None)
+    rows, _missing, errors, _details = run.build_rows(uni.iloc[:1], px, sec_cache, yh, cfg, {}, fx)
+    r = rows[0]
+    assert not errors and r["src"] == "sec" and r["hist_years"] >= 10
+    assert r["pe_med"] is None and r["fv_pe"] is None and r["fv_ebit"] is None       # ohne Aktienzahl keine Multiplikatoren
+    assert any(n.startswith("Aktienzahl früherer Geschäftsjahre fehlt") for n in r["notes"])
+    # Yahoo nennt die Aktienzahl für die letzten vier Jahre, den Rest des Abschlusses liefert weiter die SEC.
+    stmt = {us: {"source": "yahoo", "currency": "USD", "fetched_at": "2026-12-01",
+                 "years": [{"end": y["end"], "revenue": 1.0, "net_income": 1.0, "shares": y["shares"]} for y in years[-4:]]}}
+    rows, _missing, errors, details = run.build_rows(uni.iloc[:1], px, sec_cache, yh, cfg, stmt, fx)
+    r = rows[0]
+    assert not errors and r["src"] == "sec" and r["hist_years"] >= 10
+    assert r["pe_med"] is not None and r["fv_pe"] is not None and r["fv"] is not None
+    assert "Aktienzahl für 4 Geschäftsjahre von Yahoo, die SEC-Daten nennen keine" in r["notes"]
+    assert not any(n.startswith("Aktienzahl früherer Geschäftsjahre fehlt") for n in r["notes"])
+    fy = details[us]["fy"]
+    assert fy["rev"][-1] == pytest.approx(years[-1]["revenue"])                        # Umsatz weiter von der SEC
+    assert all(pd.isna(v) for v in fy["sh"][:-4]) and not any(pd.isna(v) for v in fy["sh"][-4:])
 
 
 def test_stocks_without_recent_prices_count_as_missing(tmp_path):

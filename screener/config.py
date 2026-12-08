@@ -57,7 +57,7 @@ DEFAULTS: dict[str, Any] = {
     "fundamentals": {
         "max_age_days": 7,       # Bilanzen und Schätzungen höchstens so alt (SEC-Daten und Aktien mit aktiven Signalen)
         "max_age_days_quiet": 21,  # Yahoo-Kennzahlen von Aktien ohne Signal: seltener auffrischen
-        "statement_age_days": 45,  # Jahresabschlüsse von Yahoo (Aktien ohne SEC-Daten)
+        "statement_age_days": 45,  # Jahresabschlüsse von Yahoo (Aktien ohne SEC-Daten oder ohne Aktienzahl darin)
         "refresh_minutes": 40,     # nach so vielen Minuten endet das Auffrischen, der Rest folgt im nächsten Lauf
         "history_years": 10,
         "discount_rate": 0.09,   # DCF

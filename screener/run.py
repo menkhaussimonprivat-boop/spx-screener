@@ -145,12 +145,18 @@ def has_years(rec: dict | None) -> bool:
     return bool(rec) and any(y.get("revenue") is not None or y.get("net_income") is not None for y in rec.get("years") or [])
 
 
+def lacks_shares(rec: dict | None) -> bool:
+    """SEC-Abschlüsse mit Zahlen, aber in keinem Geschäftsjahr mit Aktienzahl (etwa bei mehreren Aktienklassen)."""
+    return has_years(rec) and not any(y.get("shares") is not None for y in rec.get("years") or [])
+
+
 def needs_statements(r: Any, sec_cache: dict) -> bool:
     """Aktien ohne verwertbare SEC-Daten bekommen ihre Abschlüsse von Yahoo: Firmen ohne SEC-Kennung und solche,
-    deren SEC-Meldungen keine auswertbaren Zahlen enthalten (etwa Abschlüsse nach IFRS)."""
+    deren SEC-Meldungen keine auswertbaren Zahlen enthalten (etwa Abschlüsse nach IFRS). Fehlt in den SEC-Daten nur
+    die Aktienzahl, kommt sie ebenfalls aus Yahoos Abschlüssen (siehe yfund.fill_shares)."""
     rec = sec_cache.get(r.ticker)
     if has_years(rec):
-        return False
+        return lacks_shares(rec)
     return pd.isna(getattr(r, "cik", float("nan"))) or rec is not None
 
 
@@ -373,9 +379,12 @@ def build_rows(uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, 
         }
         try:
             base = sec_cache.get(r.ticker)
+            st = stmt_cache.get(r.ticker)
+            st = st if st and not st.get("empty") else None
             if not has_years(base):                 # keine verwertbaren SEC-Daten: Abschlüsse von Yahoo, falls vorhanden
-                st = stmt_cache.get(r.ticker)
-                base = st if st and not st.get("empty") else base
+                base = st or base
+            elif st and lacks_shares(base):         # SEC-Daten ohne Aktienzahl: die Aktienzahl je Jahr von Yahoo
+                base = yfund.fill_shares(base, st)
             rec, yh, money_notes = yfund.localise(base, yh_raw, fx)
             q_cur, unit = yfund.quote_unit(yh_raw.get("currency") if isinstance(yh_raw.get("currency"), str) else None)
             row.update(signals.analyse(df, yh.get("floatShares"), cfg))

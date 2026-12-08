@@ -157,6 +157,24 @@ def test_share_basis_follows_a_later_split_only_if_the_numbers_say_so():
     assert yfund.fix_share_basis(adjusted, px, 1000.0) == [1000.0, 1000.0]                        # schon bereinigt: bleibt
 
 
+def test_fill_shares_takes_only_missing_counts_from_matching_years():
+    sec = {"cik": 1403161, "years": [{"end": "2023-09-30", "revenue": 1.0, "shares": None, "shares_filed": None},
+                                     {"end": "2024-09-30", "revenue": 2.0, "shares": 5.0, "shares_filed": "2024-11-13"},
+                                     {"end": "2025-09-30", "revenue": 3.0, "shares": None, "shares_filed": None},
+                                     {"end": "2016-09-30", "revenue": 0.5, "shares": None, "shares_filed": None}]}
+    stmt = {"source": "yahoo", "years": [{"end": "2023-09-29", "shares": 2000.0}, {"end": "2024-09-30", "shares": 1990.0},
+                                         {"end": "2025-09-30", "shares": 1970.0}, {"end": "2022-09-30", "shares": None}]}
+    out = yfund.fill_shares(sec, stmt)
+    ys = out["years"]
+    assert ys[0]["shares"] == 2000.0 and ys[0]["shares_src"] == "yahoo"          # Stichtag einen Tag daneben (52/53-Wochen-Jahr)
+    assert ys[1]["shares"] == 5.0 and "shares_src" not in ys[1]                   # SEC-Wert bleibt
+    assert ys[2]["shares"] == 1970.0 and ys[2]["shares_filed"] is None
+    assert ys[3]["shares"] is None                                                 # zu alt für Yahoo: bleibt leer
+    assert sec["years"][0]["shares"] is None and out["cik"] == 1403161             # Original unverändert
+    assert yfund.fill_shares(sec, {"years": [{"end": "2025-09-30", "shares": None}]}) is sec
+    assert yfund.fill_shares(sec, None) is sec
+
+
 def test_analyse_works_on_localised_yahoo_statements():
     """Vier Jahre Yahoo-Daten einer Londoner Aktie: Kennzahlen in Pence, lange Kriterien leer."""
     cfg = config.load_config(None)

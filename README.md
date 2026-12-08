@@ -226,7 +226,9 @@ deshalb eine Annäherung. Stop der Leiter ist ein Schluss unter der Unterkante d
 
 **Quellen**: Für Firmen, die bei der US-Börsenaufsicht melden: Jahresabschlüsse aus den Pflichtmeldungen
 (SEC EDGAR), bis zu elf Geschäftsjahre. Für alle anderen: Jahresabschlüsse von Yahoo Finance, höchstens vier
-Geschäftsjahre. Kurse, Börsenwert und Analystenschätzungen kommen für alle von Yahoo Finance. Kurse werden täglich
+Geschäftsjahre. Firmen mit mehreren Aktienklassen (Visa) melden der SEC die Aktienzahl nur je Klasse, und die
+Schnittstelle der SEC lässt diese Werte weg. Nennen die SEC-Daten in keinem Jahr eine Aktienzahl, kommt sie aus
+Yahoos Abschlüssen, die übrigen Zahlen bleiben von der SEC. Kurse, Börsenwert und Analystenschätzungen kommen für alle von Yahoo Finance. Kurse werden täglich
 geholt, SEC-Daten etwa wöchentlich, Yahoo-Kennzahlen wöchentlich bei Aktien mit aktivem Signal und sonst alle drei
 Wochen, Yahoo-Abschlüsse alle sechs Wochen.
 

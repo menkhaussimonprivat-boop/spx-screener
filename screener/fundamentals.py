@@ -301,10 +301,18 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
         notes.append("Börsenwert aus Bilanz-Aktienzahl geschätzt")
     shares_now = mcap_now / price if _ok(mcap_now) and _ok(price) and price > 0 else NAN
 
-    if n and (sec or {}).get("source") == "yahoo":        # Yahoo-Abschlüsse: Basis der Aktienzahl je Jahr prüfen
+    # Aktienzahl von Yahoo (ganzer Abschluss oder nur die Aktienzahl ergänzt): Basis je Jahr prüfen. Yahoo nennt kein
+    # Meldedatum, die Bereinigung um spätere Splits über »shares_filed« greift dort nicht.
+    from_yahoo = [(sec or {}).get("source") == "yahoo" or y.get("shares_src") == "yahoo" for y in years]
+    if any(from_yahoo):
         from .yfund import fix_share_basis
 
-        shares_adj = [_f(x) for x in fix_share_basis(years, px, shares_now if _ok(shares_now) else None)]
+        fixed = fix_share_basis(years, px, shares_now if _ok(shares_now) else None)
+        shares_adj = [_f(f) if yahoo else s for f, yahoo, s in zip(fixed, from_yahoo, shares_adj)]
+        filled = sum(1 for y in years if y.get("shares_src") == "yahoo")
+        if filled:
+            notes.append(f"Aktienzahl für {filled} {'Geschäftsjahr' if filled == 1 else 'Geschäftsjahre'} von Yahoo, "
+                         "die SEC-Daten nennen keine")
     # Gewinn je Aktie laut letztem Abschluss, noch mit dessen eigener Aktienzahl (unabhängig vom Börsenwert)
     eps_fy = ni[last] / shares_adj[last] if n and _ok(ni[last]) and _ok(shares_adj[last]) and shares_adj[last] > 0 else NAN
     if n and _ok(shares_now) and _ok(shares_adj[last]) and shares_adj[last] > 0:
@@ -352,6 +360,10 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
 
     pe_med, ev_ebit_med = med(pe_h, "pe"), med(ev_ebit_h, "ev_ebit")
     p_ocf_med, p_fcf_med = med(p_ocf_h, "p_ocf"), med(p_fcf_h, "p_fcf")
+    # Ohne Aktienzahl kein Börsenwert je Geschäftsjahr: Die Bilanzdaten sind da, die Bewertung der Vorjahre aber nicht.
+    if n >= min_y and sum(1 for s in shares_adj if _ok(s)) < min_y:
+        notes.append("Aktienzahl früherer Geschäftsjahre fehlt: keine historischen Multiplikatoren, "
+                     "daher kein Fair Value aus Gewinn, EBIT oder Cashflow")
 
     # ── Aktuelle Basiswerte ──
     eps_ttm, eps_replaced = check_trailing_eps(_f(yh.get("trailingEps")), _f(yh.get("netIncomeToCommon")), shares_now,

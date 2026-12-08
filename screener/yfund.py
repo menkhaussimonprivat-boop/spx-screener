@@ -391,3 +391,31 @@ def fix_share_basis(years: list[dict], px: pd.DataFrame | None, shares_now: floa
             s = s * factor
         out.append(s)
     return out
+
+
+def fill_shares(sec: dict, stmt: dict | None, tol_days: int = 10) -> dict:
+    """SEC-Abschluss, in dem die Aktienzahl fehlt: Aktienzahl je Geschäftsjahr aus Yahoos Abschluss übernehmen.
+
+    Firmen mit mehreren Aktienklassen (Visa) melden Aktienzahl und Gewinn je Aktie nur je Klasse, und die
+    Schnittstelle der SEC lässt solche Werte weg. Ohne Aktienzahl gibt es keinen Börsenwert je Geschäftsjahr und damit
+    weder historische Multiplikatoren noch einen Fair Value. Yahoo nennt die Aktienzahl für die letzten vier, fünf
+    Jahre. Gleiche Geschäftsjahre erkennt die Funktion am Stichtag, bis auf wenige Tage genau (52/53-Wochen-Jahre).
+    Übernommene Werte tragen »shares_src«, damit fundamentals.analyse ihre Split-Basis wie bei Yahoo-Abschlüssen prüft.
+    Das Original bleibt unverändert, die Funktion gibt eine Kopie zurück.
+    """
+    yahoo = [(dt.date.fromisoformat(y["end"]), s) for y in (stmt or {}).get("years") or []
+             if y.get("end") and (s := _num(y.get("shares"))) is not None and s > 0]
+    if not yahoo:
+        return sec
+    years = []
+    for y in sec.get("years") or []:
+        z = dict(y)
+        if _num(z.get("shares")) is None and z.get("end"):
+            end = dt.date.fromisoformat(z["end"])
+            near = min(yahoo, key=lambda p: abs((p[0] - end).days))
+            if abs((near[0] - end).days) <= tol_days:
+                z.update(shares=near[1], shares_filed=None, shares_src="yahoo")
+        years.append(z)
+    out = dict(sec)
+    out["years"] = years
+    return out
