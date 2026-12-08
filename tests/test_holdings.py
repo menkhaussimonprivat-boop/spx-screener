@@ -77,3 +77,67 @@ def test_normalise_keeps_stocks_only_and_sorts_by_weight():
 def test_error_answer_raises():
     with pytest.raises(holdings.HoldingsError):
         holdings.parse_page({"errors": [{"message": "Cannot query field"}]})
+
+
+def norm(isin, name, country, weight):
+    return {"isin": isin, "name": name, "desc": name, "vg_ticker": name[:4].upper(), "country": country, "kind": "EQ.STOCK",
+            "sector": "Financials", "icb_industry": "Financials", "icb_sector": "Banks", "weight": weight}
+
+
+def test_combine_joins_two_funds_and_keeps_the_weights_of_the_first():
+    world = [norm("US0378331005", "Apple Inc", "US", 4.7), norm("JP3633400001", "Toyota Motor Corp", "JP", 0.6),
+             norm("CNE0000016L5", "Nur im All-World", "CN", 0.01),
+             norm("US8168511090", "Sempra", "US", 0.05), norm("US8168511090", "Sempra", "US", 0.01)]   # zwei Linien, eine ISIN
+    allcap = [norm("US0378331005", "Apple Inc", "US", 4.2), norm("JP3633400001", "Toyota Motor Corp", "JP", 0.5),
+              norm("JP3000000001", "Kleiner Wert KK", "JP", 0.002), norm("US8168511090", "Sempra", "US", 0.04)]
+    rows = holdings.combine({"W": world, "A": allcap})
+    by = {}
+    for r in rows:
+        by.setdefault(r["name"], []).append(r)
+    assert by["Apple Inc"][0]["funds"] == "WA" and by["Apple Inc"][0]["weight"] == 4.7       # Gewicht des All-World-ETF
+    assert by["Kleiner Wert KK"][0]["funds"] == "A" and by["Kleiner Wert KK"][0]["weight"] == 0.002
+    assert by["Nur im All-World"][0]["funds"] == "W"
+    assert [r["funds"] for r in by["Sempra"]] == ["WA", "WA"] and len(rows) == 6                # beide Linien bleiben
+    assert rows[0]["name"] == "Apple Inc" and rows[-1]["name"] == "Kleiner Wert KK"             # nach Gewicht
+
+
+def raw_fund(name, items):
+    return {"fund": name, "currency": "USD", "as_of": "2026-10-31", "endpoint": "www.de.vanguard", "port_id": "1",
+            "total": len(items), "items": items}
+
+
+def test_main_writes_both_funds_into_one_list(monkeypatch, tmp_path):
+    import csv
+
+    lists = {"9679": [item("Apple Inc", "AAPL", "US", 4.7), item("Toyota Motor Corp", "7203", "JP", 0.6)],
+             "8617": [item("Apple Inc", "AAPL", "US", 4.2), item("Kleiner Wert KK", "3657", "JP", 0.002)]}
+    for i, it in enumerate(lists["9679"] + lists["8617"]):
+        it["isin"] = {"Apple Inc": "US0378331005", "Toyota Motor Corp": "JP3633400001"}.get(it["issuerName"], f"JP{i:010d}")
+    calls = []
+
+    def fake_fetch(port_ids=holdings.PORT_IDS, **kw):
+        calls.append(port_ids)
+        return raw_fund("Fonds " + port_ids[0], lists[port_ids[0]])
+
+    monkeypatch.setattr(holdings, "fetch", fake_fetch)
+    assert holdings.main(["--out", str(tmp_path), "--no-resolve"]) == 0
+    assert calls == [holdings.FUNDS["W"][1], holdings.FUNDS["A"][1]]
+    rows = list(csv.DictReader(open(tmp_path / "holdings.csv", encoding="utf-8")))
+    assert {r["name"]: r["funds"] for r in rows} == {"Apple Inc": "WA", "Toyota Motor Corp": "W", "Kleiner Wert KK": "A"}
+    meta = json.load(open(tmp_path / "holdings_meta.json", encoding="utf-8"))
+    assert meta["fund"] == "Fonds 9679" and set(meta["funds"]) == {"W", "A"} and meta["n_stocks"] == 3
+
+
+def test_main_keeps_the_old_list_when_one_fund_is_missing(monkeypatch, tmp_path):
+    def fake_fetch(port_ids=holdings.PORT_IDS, **kw):
+        if port_ids == holdings.FUNDS["A"][1]:
+            raise holdings.HoldingsError("HTTP 403")
+        return raw_fund("Fonds W", [item("Apple Inc", "AAPL", "US", 4.7)])
+
+    monkeypatch.setattr(holdings, "fetch", fake_fetch)
+    (tmp_path / "holdings.csv").write_text("alt", encoding="utf-8")
+    assert holdings.main(["--out", str(tmp_path), "--no-resolve"]) == 1
+    assert (tmp_path / "holdings.csv").read_text(encoding="utf-8") == "alt"
+    err = json.load(open(tmp_path / "holdings_error.json", encoding="utf-8"))
+    assert "Global All Cap" in err["fund"] and "403" in err["error"]
+    assert holdings.main(["--out", str(tmp_path), "--no-resolve", "--funds", "W"]) == 0          # nur der erste Fonds geht weiter

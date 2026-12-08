@@ -10,9 +10,10 @@ DEFAULTS: dict[str, Any] = {
         # Öffentlicher Datensatz mit den aktuellen S&P-500-Mitgliedern (inkl. SEC-Kennung CIK).
         "url": "https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv",
         "snapshot": "data/sp500_snapshot.csv",
-        # Bestände des Vanguard FTSE All-World UCITS ETF, erzeugt vom Ablauf »Aktienliste« (screener/holdings.py).
+        # Bestände des Vanguard FTSE All-World UCITS ETF und des Vanguard FTSE Global All Cap Index Fund in einer Datei,
+        # erzeugt vom Ablauf »Aktienliste« (screener/holdings.py). Der Name stammt aus der Zeit mit nur dem ersten Fonds.
         "etf": "data/universe/ftse_all_world.csv",
-        "sources": ["sp500", "etf"],  # sp500, etf oder beides
+        "sources": ["sp500", "etf", "allcap"],  # sp500, etf (FTSE All-World), allcap (FTSE Global All Cap), beliebig kombiniert
     },
     "prices": {
         "period": "10y",       # Kurshistorie je Aktie
@@ -72,7 +73,9 @@ DEFAULTS: dict[str, Any] = {
         "tax_rate": 0.25,        # pauschale Steuer für den ROIC (Betriebsgewinn nach Steuern)
         "sec_pause": 0.15,
         "yahoo_pause": 1.0,
-        "max_refresh_per_run": 600,
+        # Mit den Nebenwerten des All-Cap-Fonds sind es rund 7.500 Aktien; bei 600 je Lauf kämen die Aktien ohne Signal
+        # nicht mehr alle drei Wochen an die Reihe. Die Zeitgrenze (refresh_minutes) bleibt die eigentliche Bremse.
+        "max_refresh_per_run": 1000,
     },
     "candidates": {
         "setups": "auto",        # "auto" = alle Regeln, die der Backtest stützt; sonst eine Liste von Kürzeln, z. B. [lt_any50]

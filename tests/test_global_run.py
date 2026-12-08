@@ -56,7 +56,7 @@ def uni_rows(*rows):
                           "country": c, "weight": w, "isin": "", "idx": idx} for t, c, w, idx, cik in rows])
 
 
-def test_refresh_order_new_big_stocks_first_then_stale_with_signals():
+def test_refresh_order_new_sp500_first_then_stale_with_signals_then_other_new_stocks():
     today = dt.date(2026, 12, 2)
     uni = uni_rows(("AOS", "US", float("nan"), "S", 1), ("7203.T", "JP", 0.6, "W", float("nan")), ("SAP.DE", "DE", 0.9, "W", float("nan")),
                    ("OLD.L", "GB", 0.1, "W", float("nan")), ("HOT.L", "GB", 0.1, "W", float("nan")), ("FRESH.PA", "FR", 0.2, "W", float("nan")),
@@ -64,8 +64,9 @@ def test_refresh_order_new_big_stocks_first_then_stale_with_signals():
     cache = {"OLD.L": {"fetched_at": "2026-11-01"}, "HOT.L": {"fetched_at": "2026-11-20"}, "FRESH.PA": {"fetched_at": "2026-11-28"},
              "EMPTY.T": {"empty": True, "fetched_at": "2026-12-01"}, "EMPTY2.T": {"empty": True, "fetched_at": "2026-11-27"}}
     order = run.refresh_order(uni, cache, {"HOT.L"}, today, 7, 21)
-    assert order[:3] == ["AOS", "SAP.DE", "7203.T"]                     # ohne Daten: S&P zuerst, dann nach Gewicht im ETF
-    assert order[3] == "HOT.L"                                          # mit aktivem Signal schon nach einer Woche fällig
+    assert order[0] == "AOS"                                            # ohne Daten und im S&P 500: zuerst
+    assert order[1] == "HOT.L"                                          # mit aktivem Signal schon nach einer Woche fällig, vor den neuen
+    assert order[2:4] == ["SAP.DE", "7203.T"]                           # übrige ohne Daten nach Gewicht im ETF
     assert set(order[4:]) == {"OLD.L", "EMPTY2.T"} and "FRESH.PA" not in order and "EMPTY.T" not in order
 
 

@@ -124,10 +124,13 @@ def _incomplete(rec: dict | None) -> bool:
 
 
 def refresh_order(uni: pd.DataFrame, cache: dict, hot: set[str], today: dt.date, age_hot: int, age_quiet: int) -> list[str]:
-    """Reihenfolge der Abrufe: zuerst Aktien ohne Daten (große zuerst), dann veraltete mit aktiven Signalen, dann der Rest.
+    """Reihenfolge der Abrufe: zuerst Aktien des S&P 500 ohne Daten, dann veraltete mit aktiven Signalen, dann die
+    übrigen ohne Daten (große zuerst), dann der Rest.
 
     Wie »ohne Daten« zählen Aktien, deren letzter Abruf in eine Bremse von Yahoo fiel, und alte Datensätze, denen eine
-    inzwischen benötigte Angabe fehlt.
+    inzwischen benötigte Angabe fehlt. Aktien mit Signal stehen vor den übrigen neuen: Kommen viele Aktien auf einmal
+    dazu (etwa die Nebenwerte des All-Cap-Fonds), füllen sie sonst über Tage jeden Lauf, und die Kennzahlen der Aktien,
+    die gerade Kandidaten sind, veralten.
     """
     never, due_hot, due_quiet = [], [], []
     for r in uni.itertuples():
@@ -138,7 +141,10 @@ def refresh_order(uni: pd.DataFrame, cache: dict, hot: set[str], today: dt.date,
             never.append((0 if str(getattr(r, "idx", "S")).startswith("S") else 1, -_weight(r), r.ticker))
         elif _stale(rec, age_hot if r.ticker in hot else age_quiet, r.ticker, today):
             (due_hot if r.ticker in hot else due_quiet).append((-age, r.ticker))
-    return [x[-1] for x in sorted(never)] + [x[-1] for x in sorted(due_hot)] + [x[-1] for x in sorted(due_quiet)]
+    never.sort()
+    sp_first = [x[-1] for x in never if x[0] == 0]
+    rest = [x[-1] for x in never if x[0] != 0]
+    return sp_first + [x[-1] for x in sorted(due_hot)] + rest + [x[-1] for x in sorted(due_quiet)]
 
 
 def has_years(rec: dict | None) -> bool:
@@ -567,7 +573,9 @@ def summary_markdown(meta: dict, rows: list[dict], cand: dict | None = None, mai
     uni = meta.get("universe") or {}
     lines = [f"## Screener-Lauf {meta['generated_at']}", "",
              f"- Aktien mit Ergebnis: **{meta['n_rows']}** von {meta['n_universe']}"
-             + (f" (S&P 500: {uni.get('sp500')}, Vanguard FTSE All-World: {uni.get('etf')}, Bestände vom {uni.get('etf_as_of')})" if uni.get("etf") else ""),
+             + (f" (S&P 500: {uni.get('sp500')}, Vanguard FTSE All-World: {uni.get('etf')}"
+                + (f", Vanguard FTSE Global All Cap: {uni.get('allcap')}" if uni.get("allcap") else "")
+                + f", Bestände vom {uni.get('etf_as_of')})" if uni.get("etf") or uni.get("allcap") else ""),
              f"- Kursdatum: {meta['data_date']}",
              f"- Ohne Kursdaten: {len(meta['missing'])}" + (f" ({', '.join(meta['missing'][:20])})" if meta["missing"] else "")
              + "".join(f"\n  - {why}: {len(syms)}" for why, syms in (meta.get("missing_why") or {}).items()),
@@ -655,7 +663,10 @@ def run(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: di
         "n_with_fundamentals": sum(1 for r in rows if r.get("hist_years")),
         "n_with_estimates": sum(1 for r in rows if r.get("fpe1") is not None),
         "universe": {"sp500": sum(1 for x in idx if "S" in x), "etf": sum(1 for x in idx if "W" in x),
-                     "etf_as_of": etf.get("as_of"), "etf_open": etf.get("n_open"), "etf_weight_share": etf.get("weight_share")},
+                     "allcap": sum(1 for x in idx if "A" in x),
+                     # Offene Titel je Fonds: Beim All-Cap-Fonds zählen auch die noch nicht gesuchten mit.
+                     "etf_as_of": etf.get("as_of"), "etf_open": (etf.get("funds") or {}).get("W", {}).get("n_open", etf.get("n_open")),
+                     "allcap_open": (etf.get("funds") or {}).get("A", {}).get("n_open"), "etf_weight_share": etf.get("weight_share")},
         "signals": signals.signal_list(cfg),
         "thresholds": {
             "recent_days": cfg["signals"]["recent_days"], "recent_weeks": cfg["signals"]["recent_weeks"],
@@ -669,7 +680,7 @@ def run(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: di
         "seconds": round(time.time() - t0, 1),
         "sources": "Kurse, Schätzungen und Abschlüsse außerhalb der USA: Yahoo Finance (über yfinance). Bilanzdaten USA: SEC EDGAR. "
                    "Aktienliste: S&P 500 (github.com/datasets/s-and-p-500-companies) und die Bestände des "
-                   "Vanguard FTSE All-World UCITS ETF laut Fondsseite.",
+                   "Vanguard FTSE All-World UCITS ETF und des Vanguard FTSE Global All Cap Index Fund laut Fondsseite.",
     }
     return meta, rows, details
 

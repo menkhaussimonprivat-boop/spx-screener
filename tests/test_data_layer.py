@@ -180,6 +180,35 @@ def test_one_peer_grouping_for_the_whole_list():
     assert universe.merge(sp, None)["peer"].tolist() == [""] * 4            # ohne ETF-Liste gibt es keine gemeinsame Einteilung
 
 
+def test_universe_with_the_all_cap_fund(tmp_path):
+    """Die ETF-Liste trägt in »funds« die Fonds je Titel; universe.sources wählt, welche Fonds mitrechnen."""
+    import pandas as pd
+
+    path = tmp_path / "liste.csv"
+    pd.DataFrame({"ticker": ["AAPL", "XYZ", "7203.T", "3657.T", "ALT.L"], "symbol": ["AAPL", "XYZ", "7203.T", "3657.T", "ALT.L"],
+                  "name": ["Apple Inc", "Xyz Corp", "Toyota Motor Corp", "Kleiner Wert KK", "Alt plc"],
+                  "sector": ["Information Technology", "Industrials", "Consumer Discretionary", "Industrials", "Financials"],
+                  "sub_industry": ["a", "b", "c", "d", "e"], "country": ["US", "US", "JP", "JP", "GB"],
+                  "weight": [4.7, 0.003, 0.6, 0.002, 0.01], "isin": ["i1", "i2", "i3", "i4", "i5"], "cik": [320193, 1, "", "", ""],
+                  "funds": ["WA", "A", "WA", "A", ""]}).to_csv(path, index=False)
+    assert universe.load_etf(str(path), "W")["ticker"].tolist() == ["AAPL", "7203.T", "ALT.L"]      # leer = ältere Zeile: All-World
+    assert universe.load_etf(str(path), "A")["ticker"].tolist() == ["AAPL", "XYZ", "7203.T", "3657.T"]
+    sp = pd.DataFrame({"symbol": ["AAPL", "XYZ", "AOS"], "name": ["Apple Inc.", "Xyz Corp", "A. O. Smith"], "sector": ["x"] * 3,
+                       "sub_industry": ["x"] * 3, "cik": [320193, 1, 91142], "added": [""] * 3, "ticker": ["AAPL", "XYZ", "AOS"]})
+    df = universe.merge(sp, universe.load_etf(str(path), "WA"))
+    by = {r.ticker: r for r in df.itertuples()}
+    assert by["AAPL"].idx == "SWA" and by["XYZ"].idx == "SA" and by["AOS"].idx == "S"
+    assert by["7203.T"].idx == "WA" and by["3657.T"].idx == "A" and by["ALT.L"].idx == "W"
+    assert by["AAPL"].weight == 4.7 and pd.isna(by["XYZ"].weight)        # S&P-Gewicht nur aus dem All-World-ETF
+    cfg = load_config(None)
+    cfg["universe"]["etf"] = str(path)
+    assert set(universe.load(cfg, offline=True)["ticker"]) >= {"3657.T", "7203.T", "ALT.L"}
+    cfg["universe"]["sources"] = ["etf"]
+    assert universe.load(cfg, offline=True)["ticker"].tolist() == ["AAPL", "7203.T", "ALT.L"]
+    cfg["universe"]["sources"] = ["allcap"]
+    assert set(universe.load(cfg, offline=True)["idx"]) == {"A"}
+
+
 def test_universe_falls_back_to_sp500_while_the_etf_list_is_missing(tmp_path):
     cfg = load_config(None)
     cfg["universe"]["etf"] = str(tmp_path / "fehlt.csv")

@@ -93,15 +93,19 @@ const world = [
   { ticker: '7203.T', name: 'Toyota', idx: 'W', ctry: 'JP', cur: 'JPY', signals: [] },
   { ticker: 'SHEL.L', name: 'Shell', idx: 'W', ctry: 'GB', cur: 'GBp', cur_m: 'GBP', signals: [] },
   { ticker: 'SAP.DE', name: 'SAP', idx: 'W', ctry: 'DE', cur: 'EUR', signals: [] },
+  { ticker: 'MSFT', name: 'Microsoft', idx: 'SWA', ctry: 'US', cur: 'USD', signals: [] },     // in allen drei Listen
+  { ticker: '6501.T', name: 'Hitachi', idx: 'WA', ctry: 'JP', cur: 'JPY', signals: [] },
+  { ticker: '3657.T', name: 'Nebenwert', idx: 'A', ctry: 'JP', cur: 'JPY', signals: [] },    // nur im All-Cap-Fonds
 ];
 const pickW = (f) => world.filter((r) => L.matches(r, f)).map((r) => r.ticker);
 
 test('Filter nach Liste, Region und Land der Börse', () => {
-  assert.deepEqual(pickW(F({ liste: 'S' })), ['AAPL', 'AOS']);
-  assert.deepEqual(pickW(F({ liste: 'W' })), ['AAPL', '7203.T', 'SHEL.L', 'SAP.DE']);
+  assert.deepEqual(pickW(F({ liste: 'S' })), ['AAPL', 'AOS', 'MSFT']);
+  assert.deepEqual(pickW(F({ liste: 'W' })), ['AAPL', '7203.T', 'SHEL.L', 'SAP.DE', 'MSFT', '6501.T']);
+  assert.deepEqual(pickW(F({ liste: 'A' })), ['MSFT', '6501.T', '3657.T']);
   assert.deepEqual(pickW(F({ region: 'Europa' })), ['SHEL.L', 'SAP.DE']);
-  assert.deepEqual(pickW(F({ region: 'Nordamerika' })), ['AAPL', 'AOS']);
-  assert.deepEqual(pickW(F({ land: 'JP' })), ['7203.T']);
+  assert.deepEqual(pickW(F({ region: 'Nordamerika' })), ['AAPL', 'AOS', 'MSFT']);
+  assert.deepEqual(pickW(F({ land: 'JP' })), ['7203.T', '6501.T', '3657.T']);
   assert.deepEqual(pickW(F({ liste: 'S', region: 'Europa' })), []);
   assert.equal(L.activeCount(F({ liste: 'W', land: 'JP' })), 2);
   assert.equal(L.regionOf({ ctry: 'XX' }), 'Übrige');
@@ -113,6 +117,7 @@ test('Liste, Region und Land stehen in der Adresszeile', () => {
   const back = L.decodeState(L.encodeState(s));
   assert.deepEqual([back.filter.liste, back.filter.region, back.filter.land], ['W', 'Asien-Pazifik', 'IN']);
   assert.equal(L.decodeState('liste=X').filter.liste, '');                                  // unbekannter Wert wird ignoriert
+  assert.equal(L.decodeState('liste=A').filter.liste, 'A');                                 // All-Cap-Liste
 });
 
 test('Ergebnisdatei als Tabelle wird zu Zeilen, die alte Form bleibt lesbar', () => {

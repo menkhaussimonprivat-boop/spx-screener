@@ -1,7 +1,9 @@
-"""Bestände des Vanguard FTSE All-World UCITS ETF von der öffentlichen Fondsseite.
+"""Bestände zweier Vanguard-Fonds von der öffentlichen Fondsseite: FTSE All-World UCITS ETF und FTSE Global All Cap Index Fund.
 
 Die Fondsseiten von Vanguard laden die Bestandsliste über eine öffentliche Schnittstelle (GraphQL).
 Dieses Modul ruft dieselbe Liste ab: Name, Börsenkürzel, Land, Sektor und Gewicht je Titel.
+Beide Fonds bilden Indizes derselben FTSE-Familie ab. Der All-Cap-Fonds hält zusätzlich die Nebenwerte, aber nicht
+jeden Titel des All-World (er bildet den Index mit einer Auswahl nach), deshalb zählen die Bestände beider zusammen.
 Die Liste erscheint monatlich neu; ein Abruf pro Woche genügt.
 """
 from __future__ import annotations
@@ -9,12 +11,18 @@ from __future__ import annotations
 import json
 import logging
 import time
-from typing import Any
+from typing import Any, Callable
 
 log = logging.getLogger("screener.holdings")
 
-# Beide Anteilsklassen (ausschüttend VWRL, thesaurierend VWCE) halten dieselben Aktien.
-PORT_IDS = ("9679", "9505")
+# Je Fonds zwei Anteilsklassen mit denselben Aktien; die zweite springt ein, wenn die erste nicht antwortet.
+# Das Kürzel vorn steht in der Aktienliste für die Zugehörigkeit (Spalte »funds«, im Dashboard »idx«).
+# Die Reihenfolge zählt: Das Gewicht eines Titels stammt aus dem ersten Fonds, der ihn hält (siehe combine).
+FUNDS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "W": ("Vanguard FTSE All-World UCITS ETF", ("9679", "9505")),
+    "A": ("Vanguard FTSE Global All Cap Index Fund", ("8617", "8618")),
+}
+PORT_IDS = FUNDS["W"][1]
 ENDPOINTS = (
     ("https://www.de.vanguard/gpx/graphql", {"X-Consumer-ID": "de7"}),
     ("https://www.vanguard.co.uk/gpx/graphql", {"X-Consumer-ID": "uk0"}),
@@ -158,6 +166,33 @@ def normalise(items: list[dict]) -> list[dict]:
     return out
 
 
+def combine(lists: dict[str, list[dict]]) -> list[dict]:
+    """Legt die normalisierten Bestände mehrerer Fonds zusammen. `funds` nennt die Fonds, die einen Titel halten.
+
+    Gleich ist ein Titel bei gleichem Schlüssel wie in der Zuordnung (ISIN). Das Gewicht kommt aus dem ersten Fonds
+    in `lists`, der ihn hält: So bleiben die Gewichte des All-World-ETF unverändert, auf denen die Makro-Kennzahl der
+    zehn größten Firmen beruht. Zwei Zeilen mit derselben ISIN innerhalb eines Fonds bleiben beide stehen, wie bisher;
+    die Aktienliste zählt ihre Gewichte später zusammen.
+    """
+    rows: list[dict] = []
+    by_key: dict[str, list[dict]] = {}
+    for code, items in lists.items():
+        new: dict[str, list[dict]] = {}
+        for h in items:
+            key = cache_key(h)
+            if key in by_key:                     # schon aus einem früheren Fonds bekannt: nur die Zugehörigkeit vermerken
+                for r in by_key[key]:
+                    if code not in r["funds"]:
+                        r["funds"] += code
+                continue
+            r = {**h, "funds": code}
+            rows.append(r)
+            new.setdefault(key, []).append(r)
+        by_key.update(new)
+    rows.sort(key=lambda r: (-(r["weight"] if r["weight"] == r["weight"] else -1.0), r["name"]))
+    return rows
+
+
 
 # ─────────────────────────── Zuordnung zu Yahoo-Kürzeln ───────────────────────────
 
@@ -204,9 +239,14 @@ def _due(old: dict | None, country: str, today: str, retry_days: int) -> bool:
 
 
 def resolve_all(items: list[dict], cache: dict, search=yahoo_search, max_lookups: int = 5000, pause: float = 0.25,
-                today: str | None = None, retry_days: int = 21) -> dict[str, int]:
+                today: str | None = None, retry_days: int = 21, deadline: float | None = None,
+                save: Callable[[], None] | None = None) -> dict[str, int]:
     """Füllt `cache` (Schlüssel: ISIN) mit dem Yahoo-Kürzel je Bestand. Bereits Zugeordnetes bleibt, Offenes wird nach
-    `retry_days` Tagen oder nach einer Änderung der Regeln erneut versucht. Bricht ab, wenn Yahoo die Suche bremst."""
+    `retry_days` Tagen oder nach einer Änderung der Regeln erneut versucht. Bricht ab, wenn Yahoo die Suche bremst.
+
+    Viele neue Titel auf einmal (etwa nach dem Hinzukommen eines Fonds) brauchen mehr Suchen, als in einen Lauf passen.
+    Deshalb endet die Suche zur Zeit `deadline` (Sekunden wie time.time()), und `save` sichert den Stand alle 250
+    Titel: Bricht der Ablauf trotzdem ab, ist die Arbeit bis dahin nicht verloren. Der nächste Lauf macht weiter."""
     import datetime as dt
 
     from . import symbols
@@ -229,7 +269,7 @@ def resolve_all(items: list[dict], cache: dict, search=yahoo_search, max_lookups
         old = cache.get(key)
         if not _due(old, h.get("country") or (old or {}).get("country") or "", today, retry_days):
             continue
-        if calls[0] >= max_lookups:
+        if calls[0] >= max_lookups or (deadline is not None and time.time() > deadline):
             stats["abgebrochen"] = 1
             break
         avoid = frozenset((old or {}).get("nopx") or [])
@@ -248,6 +288,8 @@ def resolve_all(items: list[dict], cache: dict, search=yahoo_search, max_lookups
         stats["neu" if res.get("symbol") else "offen"] += 1
         if (stats["neu"] + stats["offen"]) % 250 == 0:
             log.info("Zuordnung: %d neu, %d offen, %d Suchen", stats["neu"], stats["offen"], calls[0])
+            if save:
+                save()
     stats["suchen"] = calls[0]
     return stats
 
@@ -347,6 +389,26 @@ def sec_ciks(user_agent: str) -> dict[str, int]:
         return {}
 
 
+def _weight_fund(funds: str) -> str:
+    """Aus welchem Fonds das Gewicht einer Zeile stammt: dem ersten in FUNDS, der sie hält (siehe combine)."""
+    return next((c for c in FUNDS if c in funds), funds[:1])
+
+
+def _add_line(row: dict, h: dict, w: float) -> None:
+    """Weitere Zeile derselben Aktie. Stammt ihr Gewicht aus demselben Fonds wie das der Aktie (zweite Linie,
+    Treueaktien), zählt es dazu. Sonst nicht, denn die Gewichte zweier Fonds lassen sich nicht addieren: Dann zählt nur
+    die Zugehörigkeit, und das Gewicht des früheren Fonds in FUNDS (des All-World-ETF) hat Vorrang."""
+    funds = h.get("funds") or "W"
+    mine, theirs = _weight_fund(row["funds"]), _weight_fund(funds)
+    order = list(FUNDS)
+    if mine == theirs:
+        row["weight"] = round(row["weight"] + w, 5)
+    elif theirs in order and (mine not in order or order.index(theirs) < order.index(mine)):
+        row["weight"] = w
+    both = row["funds"] + funds
+    row["funds"] = "".join(c for c in FUNDS if c in both) + "".join(sorted({c for c in both if c not in FUNDS}))
+
+
 def build_universe(items: list[dict], cache: dict, priced: set[str] | None, ciks: dict[str, int]) -> tuple[list[dict], list[dict]]:
     """Fertige Liste (eine Zeile je Yahoo-Kürzel) und die Liste der nicht zugeordneten Bestände."""
     from . import symbols
@@ -368,8 +430,8 @@ def build_universe(items: list[dict], cache: dict, priced: set[str] | None, ciks
         if why:
             pending.append((h, why))
             continue
-        if sym in rows:                           # zwei Linien derselben Aktie (z. B. Thailand): Gewichte zusammenzählen
-            rows[sym]["weight"] = round(rows[sym]["weight"] + w, 5)
+        if sym in rows:                           # zwei Linien derselben Aktie (z. B. Thailand)
+            _add_line(rows[sym], h, w)
             continue
         us = symbols.suffix_of(sym) == ""
         name = h["name"]
@@ -378,20 +440,21 @@ def build_universe(items: list[dict], cache: dict, priced: set[str] | None, ciks
         rows[sym] = {"ticker": sym, "symbol": symbols.us_display(sym), "name": name, "sector": h["sector"],
                      "sub_industry": h["icb_sector"], "country": res.get("country") or h["country"], "weight": w,
                      "isin": h.get("isin", ""), "kind": h["kind"], "how": res.get("how", ""), "yname": res.get("yname", ""),
-                     "score": res.get("score", ""), "cik": ciks.get(sym.upper(), "") if us else ""}
+                     "score": res.get("score", ""), "cik": ciks.get(sym.upper(), "") if us else "", "funds": h.get("funds") or "W"}
         by_name.setdefault((h["name"], h["country"]), sym)
     open_: list[dict] = []
     for h, why in pending:                        # weitere Linie einer schon zugeordneten Aktie (z. B. Treueaktien in Frankreich)
         sym = by_name.get((h["name"], h["country"]))
         if sym:
-            rows[sym]["weight"] = round(rows[sym]["weight"] + (h["weight"] if h["weight"] == h["weight"] else 0.0), 5)
+            _add_line(rows[sym], h, h["weight"] if h["weight"] == h["weight"] else 0.0)
             continue
         open_.append({"name": h["name"], "country": h["country"], "vg_ticker": h["vg_ticker"], "kind": h["kind"],
-                      "weight": h["weight"], "reason": why[:240]})
+                      "weight": h["weight"], "funds": h.get("funds") or "W", "reason": why[:240]})
     return list(rows.values()), open_
 
 
-UNIVERSE_COLS = ["ticker", "symbol", "name", "sector", "sub_industry", "country", "weight", "isin", "kind", "how", "yname", "score", "cik"]
+UNIVERSE_COLS = ["ticker", "symbol", "name", "sector", "sub_industry", "country", "weight", "isin", "kind", "how", "yname", "score", "cik",
+                 "funds"]
 
 
 def _write_csv(path: str, rows: list[dict], cols: list[str]) -> None:
@@ -408,6 +471,11 @@ def _write_csv(path: str, rows: list[dict], cols: list[str]) -> None:
 
 
 def report(items: list[dict], rows: list[dict], open_: list[dict], meta: dict, stats: dict) -> dict:
+    """Übersicht für report.json: je Land Titel und Gewicht, gesamt und davon zugeordnet, dazu die Zahlen je Fonds.
+
+    Der Anteil am Fondsgewicht (`weight_share`) gilt für den ersten Fonds (den All-World-ETF), wie vor dem Hinzukommen
+    des zweiten. Die Gewichte zweier Fonds lassen sich nicht zusammenzählen; für die übrigen zählen die Titel.
+    """
     import collections
 
     tot = collections.defaultdict(lambda: [0, 0, 0.0, 0.0])        # Land: Titel, zugeordnet, Gewicht, zugeordnetes Gewicht
@@ -425,9 +493,21 @@ def report(items: list[dict], rows: list[dict], open_: list[dict], meta: dict, s
         v[1] += v[0]
         v[3] = round(v[3] + v[2], 3)
         v[2] = round(v[2], 3)
-    weight_all = sum(v[2] for v in tot.values())
-    weight_ok = sum(v[3] for v in tot.values())
-    return {"as_of": meta.get("as_of"), "fund": meta.get("fund"), "n_holdings": len(items), "n_symbols": len(rows), "n_open": len(open_),
+    main = next(iter(meta.get("funds") or {}), "W")
+
+    def weight(h: dict) -> float:
+        return h["weight"] if main in (h.get("funds") or "W") and h["weight"] == h["weight"] else 0.0
+
+    weight_all = sum(weight(h) for h in items)
+    weight_ok = weight_all - sum(weight(o) for o in open_)
+    per_fund = {}                                 # je Fonds: Titel, zugeordnete Aktien, offene Titel
+    for code, m in (meta.get("funds") or {}).items():
+        per_fund[code] = {"fund": m.get("fund"), "as_of": m.get("as_of"),
+                          "n_holdings": sum(1 for h in items if code in (h.get("funds") or "W")),
+                          "n_symbols": sum(1 for r in rows if code in (r.get("funds") or "W")),
+                          "n_open": sum(1 for o in open_ if code in (o.get("funds") or "W"))}
+    return {"as_of": meta.get("as_of"), "fund": meta.get("fund"), "funds": per_fund,
+            "n_holdings": len(items), "n_symbols": len(rows), "n_open": len(open_),
             "weight_share": round(100.0 * weight_ok / weight_all, 2) if weight_all else None, "lookups": stats,
             "how": dict(collections.Counter(r["how"] for r in rows)),
             "countries": {c: v for c, v in sorted(tot.items(), key=lambda kv: -kv[1][2])},
@@ -440,7 +520,7 @@ def write(items: list[dict], meta: dict, folder: str) -> None:
 
     os.makedirs(folder, exist_ok=True)
     _write_csv(os.path.join(folder, "holdings.csv"), items,
-               ["isin", "name", "desc", "vg_ticker", "country", "kind", "sector", "icb_industry", "icb_sector", "weight"])
+               ["isin", "name", "desc", "vg_ticker", "country", "kind", "sector", "icb_industry", "icb_sector", "weight", "funds"])
     with open(os.path.join(folder, "holdings_meta.json"), "w", encoding="utf-8") as fh:
         json.dump(meta, fh, ensure_ascii=False, indent=1)
 
@@ -458,31 +538,49 @@ def main(argv: list[str] | None = None) -> int:
     import collections
     import os
 
-    ap = argparse.ArgumentParser(description="Aktienliste aus den Beständen des Vanguard FTSE All-World UCITS ETF aufbauen")
+    ap = argparse.ArgumentParser(description="Aktienliste aus den Beständen der Vanguard-Fonds aufbauen (FTSE All-World und Global All Cap)")
     ap.add_argument("--out", default="data/universe")
+    ap.add_argument("--funds", default="".join(FUNDS), help="Kürzel der Fonds aus FUNDS, z. B. W oder WA")
     ap.add_argument("--max-lookups", type=int, default=6000, help="höchstens so viele Suchen bei Yahoo in diesem Lauf")
+    ap.add_argument("--minutes", type=float, default=75.0,
+                    help="nach so vielen Minuten endet die Suche bei Yahoo, der Rest folgt im nächsten Lauf (0 = ohne Grenze)")
     ap.add_argument("--no-resolve", action="store_true", help="nur die Bestände laden, keine Kürzel zuordnen")
     ap.add_argument("--no-price-check", action="store_true")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
+    deadline = time.time() + 60.0 * args.minutes if args.minutes > 0 else None
     err_path = os.path.join(args.out, "holdings_error.json")
+    codes = [c for c in FUNDS if c in args.funds.upper()] or ["W"]
+    raws: dict[str, dict] = {}
     try:
-        raw = fetch()
+        for code in codes:
+            raws[code] = fetch(port_ids=FUNDS[code][1])
     except HoldingsError as exc:                  # Grund festhalten, damit er ohne Blick ins Protokoll sichtbar ist
+        # Fehlt ein Fonds, bleibt die bisherige Liste stehen: Ohne ihn fielen Tausende Aktien heraus.
         os.makedirs(args.out, exist_ok=True)
         with open(err_path, "w", encoding="utf-8") as fh:
-            json.dump({"when": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "error": str(exc)[:1500]}, fh, ensure_ascii=False, indent=1)
-        log.error("Bestände nicht abrufbar: %s", exc)
+            json.dump({"when": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "fund": FUNDS[code][0], "error": str(exc)[:1500]},
+                      fh, ensure_ascii=False, indent=1)
+        log.error("Bestände von %s nicht abrufbar: %s", FUNDS[code][0], exc)
         return 1
     if os.path.exists(err_path):
         os.remove(err_path)
-    items = normalise(raw["items"])
-    kinds = collections.Counter(str(x.get("securityType")) for x in raw["items"])
-    meta = {k: raw[k] for k in ("fund", "currency", "as_of", "endpoint", "port_id", "total")}
-    meta.update({"n_items": len(raw["items"]), "n_stocks": len(items), "kinds": dict(kinds), "with_isin": sum(1 for r in items if r["isin"]),
-                 "weight_sum": round(sum(r["weight"] for r in items if r["weight"] == r["weight"]), 3)})
+    per_fund: dict[str, dict] = {}
+    lists: dict[str, list[dict]] = {}
+    for code, raw in raws.items():
+        lists[code] = normalise(raw["items"])
+        m = {k: raw[k] for k in ("fund", "currency", "as_of", "endpoint", "port_id", "total")}
+        m.update({"n_items": len(raw["items"]), "n_stocks": len(lists[code]),
+                  "kinds": dict(collections.Counter(str(x.get("securityType")) for x in raw["items"])),
+                  "with_isin": sum(1 for r in lists[code] if r["isin"]),
+                  "weight_sum": round(sum(r["weight"] for r in lists[code] if r["weight"] == r["weight"]), 3)})
+        per_fund[code] = m
+        log.info("%s, Bestände vom %s: %d Aktien aus %d Positionen, %d mit ISIN", m["fund"], m["as_of"], m["n_stocks"], m["n_items"], m["with_isin"])
+    items = combine(lists)
+    # Oben die Angaben des ersten Fonds wie bisher (Stand, Name), darunter alle Fonds einzeln.
+    meta = {**per_fund[codes[0]], "n_stocks": len(items), "funds": per_fund}
     write(items, meta, args.out)
-    log.info("Bestände vom %s: %d Aktien aus %d Positionen, %d mit ISIN", meta["as_of"], len(items), meta["n_items"], meta["with_isin"])
+    log.info("Zusammen: %d Titel", len(items))
     if args.no_resolve:
         return 0
 
@@ -493,7 +591,7 @@ def main(argv: list[str] | None = None) -> int:
         with open(cache_path, "w", encoding="utf-8") as fh:
             json.dump(cache, fh, ensure_ascii=False, indent=0, sort_keys=True)
 
-    stats = resolve_all(items, cache, max_lookups=args.max_lookups)
+    stats = resolve_all(items, cache, max_lookups=args.max_lookups, deadline=deadline, save=save_cache)
     save_cache()
     priced = None
     if not args.no_price_check:
@@ -505,7 +603,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             stats["ohne_kurse"] = drop_unpriced(cache, priced)
             if stats["ohne_kurse"] and not stats["abgebrochen"]:        # zweiter Durchgang: anderes Kürzel für die ohne Kurse
-                again = resolve_all(items, cache, max_lookups=1500)
+                again = resolve_all(items, cache, max_lookups=1500, deadline=deadline, save=save_cache)
                 stats["zweiter_durchgang"] = again["neu"]
             stats["gerettet"] = rescue(items, cache)
             fresh = sorted({v["symbol"] for v in cache.values() if v.get("symbol")} - priced)
@@ -522,7 +620,7 @@ def main(argv: list[str] | None = None) -> int:
         _write_csv(os.path.join(args.out, "ftse_all_world.csv"), rows, UNIVERSE_COLS)
     else:
         log.warning("Erst %d Titel zugeordnet: Die Aktienliste wird noch nicht geschrieben.", len(rows))
-    _write_csv(os.path.join(args.out, "unmapped.csv"), open_, ["name", "country", "vg_ticker", "kind", "weight", "reason"])
+    _write_csv(os.path.join(args.out, "unmapped.csv"), open_, ["name", "country", "vg_ticker", "kind", "weight", "funds", "reason"])
     with open(os.path.join(args.out, "report.json"), "w", encoding="utf-8") as fh:
         json.dump(rep, fh, ensure_ascii=False, indent=1)
     log.info("Aktienliste: %d Kürzel, %d offen, %.1f %% des Fondsgewichts zugeordnet", len(rows), len(open_), rep["weight_share"] or 0.0)

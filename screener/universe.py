@@ -1,4 +1,4 @@
-"""Die Aktienliste des Screeners: S&P 500 und die Bestände des Vanguard FTSE All-World UCITS ETF."""
+"""Die Aktienliste des Screeners: S&P 500 und die Bestände zweier Vanguard-Fonds (FTSE All-World und FTSE Global All Cap)."""
 from __future__ import annotations
 
 import io
@@ -78,12 +78,24 @@ def load_sp500(cfg: dict, offline: bool = False) -> pd.DataFrame:
     return df
 
 
-def load_etf(path: str) -> pd.DataFrame | None:
-    """Die Aktienliste aus den Beständen des Vanguard FTSE All-World UCITS ETF (erzeugt vom Ablauf »Aktienliste«)."""
+# Quellen in universe.sources → Kürzel der Fonds in der Spalte »funds« der ETF-Liste (siehe holdings.FUNDS).
+FUND_OF_SOURCE = {"etf": "W", "allcap": "A"}
+
+
+def load_etf(path: str, funds: str = "W") -> pd.DataFrame | None:
+    """Die Aktienliste aus den Beständen der Vanguard-Fonds (erzeugt vom Ablauf »Aktienliste«), nur die Titel der
+    gewünschten Fonds: W = FTSE All-World UCITS ETF, A = FTSE Global All Cap Index Fund. `funds` behält nur diese
+    Kürzel; eine ältere Liste ohne die Spalte stammt allein aus dem All-World-ETF."""
     if not path or not os.path.exists(path):
         return None
     df = pd.read_csv(path, dtype=str, keep_default_na=False)
     if "ticker" not in df.columns or not len(df):
+        return None
+    if "funds" not in df.columns:
+        df["funds"] = "W"
+    df["funds"] = ["".join(c for c in str(f or "W") if c in funds) for f in df["funds"]]
+    df = df[df["funds"] != ""]
+    if not len(df):
         return None
     df["weight"] = pd.to_numeric(df.get("weight"), errors="coerce")
     df["cik"] = pd.to_numeric(df.get("cik"), errors="coerce")
@@ -109,27 +121,33 @@ def peer_groups(sp: pd.DataFrame, in_etf: dict) -> list[str]:
 
 
 def merge(sp: pd.DataFrame | None, etf: pd.DataFrame | None) -> pd.DataFrame:
-    """Vereinigt beide Listen: zuerst die Aktien des S&P 500, dann die übrigen ETF-Titel nach Gewicht.
+    """Vereinigt beide Listen: zuerst die Aktien des S&P 500, dann die übrigen Fondstitel nach Gewicht.
 
-    `idx` nennt die Zugehörigkeit: S = S&P 500, W = Vanguard FTSE All-World, SW = beide.
+    `idx` nennt die Zugehörigkeit, ein Buchstabe je Liste: S = S&P 500, W = Vanguard FTSE All-World,
+    A = Vanguard FTSE Global All Cap. »SWA« steht also in allen dreien. Das Gewicht einer S&P-Aktie kommt nur aus dem
+    All-World-ETF: Gewichte zweier Fonds wären nicht vergleichbar (siehe macro.top10).
     """
     cols = ["symbol", "name", "sector", "sub_industry", "cik", "added", "ticker", "country", "weight", "isin", "idx", "peer"]
     parts = []
     in_etf = {} if etf is None else {r.ticker: r for r in etf.itertuples()}
+
+    def funds(t: str) -> str:
+        return str(getattr(in_etf.get(t), "funds", "W") or "W") if t in in_etf else ""
+
     seen: set[str] = set()
     if sp is not None and len(sp):
         a = sp.copy()
         a["country"] = "US"
-        a["weight"] = [getattr(in_etf.get(t), "weight", float("nan")) for t in a["ticker"]]
+        a["weight"] = [getattr(in_etf.get(t), "weight", float("nan")) if "W" in funds(t) else float("nan") for t in a["ticker"]]
         a["isin"] = [getattr(in_etf.get(t), "isin", "") for t in a["ticker"]]
-        a["idx"] = ["SW" if t in in_etf else "S" for t in a["ticker"]]
+        a["idx"] = ["S" + funds(t) for t in a["ticker"]]
         a["peer"] = peer_groups(a, in_etf)
         parts.append(a)
         seen = set(a["ticker"])
     if etf is not None and len(etf):
         b = etf[~etf["ticker"].isin(seen)].copy()
         b["added"] = ""
-        b["idx"] = "W"
+        b["idx"] = [str(f or "W") for f in b["funds"]] if "funds" in b.columns else "W"
         b["peer"] = b["sub_industry"] if "sub_industry" in b.columns else ""
         parts.append(b.sort_values("weight", ascending=False, na_position="last"))
     if not parts:
@@ -143,12 +161,14 @@ def merge(sp: pd.DataFrame | None, etf: pd.DataFrame | None) -> pd.DataFrame:
 
 
 def load(cfg: dict, offline: bool = False) -> pd.DataFrame:
-    """Die Aktien, die der Screener rechnet: laut `universe.sources` der S&P 500, die ETF-Bestände oder beides."""
+    """Die Aktien, die der Screener rechnet, laut `universe.sources`: sp500 = S&P 500, etf = Bestände des
+    FTSE-All-World-ETF, allcap = Bestände des FTSE-Global-All-Cap-Fonds, in beliebiger Kombination."""
     uc = cfg["universe"]
     sources = [str(x).lower() for x in (uc.get("sources") or ["sp500"])]
+    funds = "".join(f for s, f in FUND_OF_SOURCE.items() if s in sources)
     sp = load_sp500(cfg, offline) if "sp500" in sources else None
-    etf = load_etf(uc.get("etf", "")) if "etf" in sources else None
-    if etf is None and "etf" in sources:
+    etf = load_etf(uc.get("etf", ""), funds) if funds else None
+    if etf is None and funds:
         log.warning("Die ETF-Aktienliste fehlt noch (%s). Der Lauf nimmt nur den S&P 500.", uc.get("etf"))
         if sp is None:
             sp = load_sp500(cfg, offline)

@@ -1,7 +1,7 @@
 # CLAUDE.md
 
-Aktien-Screener: rechnet jeden Börsentag rund 3.600 Aktien (S&P 500 und die Bestände des Vanguard FTSE All-World
-UCITS ETF) auf GitHub Actions durch und veröffentlicht das Ergebnis als Dashboard auf GitHub Pages.
+Aktien-Screener: rechnet jeden Börsentag rund 7.500 Aktien (S&P 500 und die Bestände des Vanguard FTSE All-World
+UCITS ETF und des Vanguard FTSE Global All Cap Index Fund) auf GitHub Actions durch und veröffentlicht das Ergebnis als Dashboard auf GitHub Pages.
 Ausführliche Beschreibung für Nutzer: `README.md`. Einstellungen: `config.yaml`, Standardwerte in `screener/config.py`.
 
 ## Module
@@ -10,7 +10,7 @@ Ausführliche Beschreibung für Nutzer: `README.md`. Einstellungen: `config.yaml
 - `run.py`: Hauptlauf (Daten holen, rechnen, Ergebnis nach `docs/data` schreiben); `--demo`, `--tickers`, `--limit`, `--out`
 - `signals.py`, `indicators.py`, `vh.py`, `elliott.py`: technische Signale, VH-System und Elliott/Fibonacci wie in den TradingView-Indikatoren
 - `fundamentals.py`, `sec.py`, `yfund.py`, `estimates.py`: Qualitätsscore, KGV, Fair Value und ihre Quellen (SEC, Yahoo)
-- `prices.py`, `universe.py`, `holdings.py`, `symbols.py`: Kurse, Aktienliste, ETF-Bestände und Zuordnung zu Yahoo-Kürzeln
+- `prices.py`, `universe.py`, `holdings.py`, `symbols.py`: Kurse, Aktienliste, Bestände beider Vanguard-Fonds und Zuordnung zu Yahoo-Kürzeln
 - `strategies.py`, `backtest.py`, `pit.py`, `export_prices.py`: geprüfte Regeln, Backtest, Bilanzdaten zum damaligen Wissensstand
 - `candidates.py`, `notify.py`: Kandidaten des Tages und die E-Mail
 - `macro.py`: Makro-Indikatoren (`docs/data/macro.json`), letzter Rohstand je Quelle in `data/state/macro/`
@@ -26,7 +26,7 @@ Ausführliche Beschreibung für Nutzer: `README.md`. Einstellungen: `config.yaml
 **Workflows** (`.github/workflows/`), jeweils auch über *Run workflow* und über eine Änderung an der passenden `.github/*.request` startbar:
 - `screener.yml` – täglicher Lauf Mo–Fr 22:37 UTC, committet „Daten vom …“ auf `main` und veröffentlicht das Dashboard
 - `backtest.yml` – rechnet den Backtest neu und committet `docs/data/backtest.json`
-- `universe.yml` – holt samstags die ETF-Bestände und committet `data/universe/`
+- `universe.yml` – holt samstags die Bestände beider Fonds, ordnet neue Titel zu (höchstens 75 Minuten Suche, der Rest im nächsten Lauf) und committet `data/universe/`
 
 ## Testen
 

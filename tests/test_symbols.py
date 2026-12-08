@@ -219,3 +219,51 @@ def test_build_universe_adds_loyalty_lines_to_the_main_line_and_fixes_placeholde
     by = {r["ticker"]: r for r in rows}
     assert by["AI.PA"]["weight"] == pytest.approx(0.23) and by["ITCHOTELS.NS"]["name"] == "ITC Hotels Limited"
     assert [o["name"] for o in open_] == ["Unbekannt SA"]
+
+
+def test_resolve_all_stops_at_the_deadline_and_saves_along_the_way(monkeypatch):
+    items = [holding(f"US{i:010d}", f"Firma {i}", f"T{i}", "US", 1.0) for i in range(600)]
+    cache, saved = {}, []
+    clock = iter(range(10_000))
+    monkeypatch.setattr(holdings.time, "time", lambda: next(clock))
+    stats = holdings.resolve_all(items, cache, search=lambda text: [q("T" + str(int(text[2:])), "Firma " + str(int(text[2:])))],
+                                 pause=0, today="2026-12-02", deadline=520, save=lambda: saved.append(len(cache)))
+    assert stats["abgebrochen"] == 1 and 500 <= len(cache) < 600       # Zeitgrenze: der Rest bleibt für den nächsten Lauf
+    assert saved == [250, 500]                                           # Zwischenstand alle 250 Titel gesichert
+
+
+def test_build_universe_does_not_add_weights_of_two_funds():
+    items = [{**holding("TH0016010R14", "Kasikornbank PCL", "KBANK-R", "TH", 0.02), "funds": "W"},
+             {**holding("TH0016010Z18", "Kasikornbank PCL", "KBANK/F", "TH", 0.015, kind="EQ.FSH"), "funds": "A"},
+             {**holding("JP3000000001", "Kleiner Wert KK", "3657", "JP", 0.002), "funds": "A"},
+             {**holding("JP3000000002", "Zweiter Wert KK", "3658", "JP", 0.001), "funds": "A"},
+             {**holding("JP3000000003", "Zweiter Wert KK", "", "JP", 0.0005), "funds": "A"}]       # zweite Linie, gleicher Fonds
+    cache = {"TH0016010R14": {"symbol": "KBANK.BK", "how": "isin", "country": "TH"},
+             "TH0016010Z18": {"symbol": "KBANK.BK", "how": "isin", "country": "TH"},
+             "JP3000000001": {"symbol": "3657.T", "how": "isin", "country": "JP"},
+             "JP3000000002": {"symbol": "3658.T", "how": "isin", "country": "JP"},
+             "JP3000000003": {"symbol": None, "how": "offen", "tried": ["ISIN: kein Treffer"]}}
+    rows, open_ = holdings.build_universe(items, cache, None, {})
+    by = {r["ticker"]: r for r in rows}
+    assert by["KBANK.BK"]["funds"] == "WA" and by["KBANK.BK"]["weight"] == pytest.approx(0.02)   # nicht 0,035
+    assert by["3657.T"]["funds"] == "A"
+    assert by["3658.T"]["weight"] == pytest.approx(0.0015) and not open_                          # Linien eines Fonds: zusammen
+    rep = holdings.report(items, rows, [{**o, "weight": 0.0} for o in open_],
+                          {"as_of": "2026-10-31", "funds": {"W": {"fund": "All-World"}, "A": {"fund": "All Cap"}}}, {})
+    assert rep["funds"]["A"]["n_symbols"] == 3 and rep["funds"]["W"]["n_symbols"] == 1
+    assert rep["weight_share"] == 100.0                                  # nur die Gewichte des ersten Fonds zählen
+
+
+def test_weight_from_the_all_world_fund_wins_over_an_all_cap_line():
+    items = [{**holding("TH0016010Z18", "Kasikornbank PCL", "KBANK/F", "TH", 0.03, kind="EQ.FSH"), "funds": "A"},
+             {**holding("TH0016010R14", "Kasikornbank PCL", "KBANK-R", "TH", 0.02), "funds": "W"}]
+    cache = {"TH0016010R14": {"symbol": "KBANK.BK", "how": "isin", "country": "TH"},
+             "TH0016010Z18": {"symbol": "KBANK.BK", "how": "isin", "country": "TH"}}
+    rows, _ = holdings.build_universe(items, cache, None, {})
+    assert rows[0]["funds"] == "WA" and rows[0]["weight"] == pytest.approx(0.02)          # Reihenfolge wie in FUNDS
+    loyalty = [{**holding("FR0000120073", "Air Liquide SA", "AI", "FR", 0.20), "funds": "WA"},
+               {**holding("FR0011336254", "Air Liquide SA", "", "FR", 0.03), "funds": "W"},    # Treueaktien im All-World
+               {**holding("FR0011336255", "Air Liquide SA", "", "FR", 0.02), "funds": "A"}]    # nur im All-Cap-Fonds: andere Gewichte
+    cache = {"FR0000120073": {"symbol": "AI.PA", "how": "isin", "country": "FR"}}
+    rows, open_ = holdings.build_universe(loyalty, cache, None, {})
+    assert rows[0]["weight"] == pytest.approx(0.23) and rows[0]["funds"] == "WA" and not open_

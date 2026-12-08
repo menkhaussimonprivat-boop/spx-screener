@@ -1,7 +1,8 @@
 # Aktien-Screener
 
-Rechnet jeden Börsentag nach US-Schluss rund 3.600 Aktien durch und zeigt das Ergebnis als filterbares Dashboard
-im Browser: alle Aktien des S&P 500 und alle Titel, die der Vanguard FTSE All-World UCITS ETF hält.
+Rechnet jeden Börsentag nach US-Schluss rund 7.500 Aktien durch und zeigt das Ergebnis als filterbares Dashboard
+im Browser: alle Aktien des S&P 500 und alle Titel, die der Vanguard FTSE All-World UCITS ETF oder der Vanguard
+FTSE Global All Cap Index Fund hält.
 
 - **Technische Signale**: Volatility-Hole-System (wie im TradingView-Indikator), RSI-Divergenz,
   überverkaufter Wochen-RSI, Kurs weit unter den Durchschnitten, Kapitulations-Volumen
@@ -41,12 +42,14 @@ Einmalig, etwa 15 Minuten, am besten am Computer.
    Als Secret bleibt sie unsichtbar und steht in keinem Protokoll.
 5. **GitHub Pages einschalten**: *Settings* → *Pages* → unter *Build and deployment* bei *Source*
    **GitHub Actions** wählen. Kein Vorlagen-Workflow nötig.
-6. **Aktienliste holen**: Reiter *Actions* → links *Aktienliste* → *Run workflow*. Der Lauf lädt die Bestände des ETF
-   und ordnet jedem Titel sein Kürzel bei Yahoo zu (beim ersten Mal etwa 30 Minuten). Ohne diesen Schritt rechnet
-   der Screener nur den S&P 500.
+6. **Aktienliste holen**: Reiter *Actions* → links *Aktienliste* → *Run workflow*. Der Lauf lädt die Bestände beider
+   Fonds und ordnet jedem Titel sein Kürzel bei Yahoo zu. Die Suche endet nach 75 Minuten; beim ersten Mal braucht es
+   deshalb ein bis zwei Läufe, bis alle rund 7.500 Titel zugeordnet sind. Ohne diesen Schritt rechnet der Screener
+   nur den S&P 500.
 7. **Ersten Lauf starten**: links *Screener* → *Run workflow* → *Run workflow*. Ein Lauf dauert 30 bis 70 Minuten.
-   Kurse und Signale sind sofort für alle Aktien da. Kennzahlen und Bilanzen von Yahoo kommen in Raten von rund
-   600 Aktien je Lauf (Yahoo bremst bei mehr), die größten Firmen zuerst. Nach etwa einer Woche ist alles gefüllt.
+   Kurse und Signale sind sofort für alle Aktien da. Kennzahlen und Bilanzen von Yahoo kommen in Raten von bis zu
+   1.000 Aktien je Lauf, höchstens 40 Minuten lang (Yahoo bremst bei mehr), die größten Firmen zuerst. Nach etwa
+   zwei Wochen ist alles gefüllt.
 8. **Dashboard öffnen**: `https://DEIN-BENUTZERNAME.github.io/spx-screener/` (am Ende steht der Name
    deines Repositorys). Die Adresse steht auch in der Zusammenfassung des Laufs und unter *Settings* → *Pages*.
 
@@ -89,10 +92,15 @@ GitHub dir eine E-Mail.
 
 ## Die Aktienliste
 
-Der Screener rechnet zwei Listen zusammen: den **S&P 500** und alle Titel des **Vanguard FTSE All-World UCITS ETF**
-(große und mittelgroße Firmen aus Industrie- und Schwellenländern). Aktien, die in beiden stehen, erscheinen einmal.
+Der Screener rechnet drei Listen zusammen: den **S&P 500**, alle Titel des **Vanguard FTSE All-World UCITS ETF**
+(große und mittelgroße Firmen aus Industrie- und Schwellenländern) und alle Titel des **Vanguard FTSE Global All Cap
+Index Fund** (derselbe Index samt Nebenwerten). Aktien, die in mehreren stehen, erscheinen einmal. Der All-Cap-Fonds
+bildet seinen Index mit einer Auswahl nach und hält rund 200 Titel des All-World nicht (vor allem chinesische
+A-Aktien); deshalb zählen beide Fonds. Im Dashboard wählt der Filter *Aktienliste* eine der drei Listen. Die Spalte
+`idx` der Ergebnisdatei nennt alle Listen einer Aktie, ein Buchstabe je Liste: `S` S&P 500, `W` All-World,
+`A` Global All Cap (`SWA` steht in allen dreien).
 
-Die ETF-Bestände holt der Workflow **Aktienliste** von der öffentlichen Fondsseite von Vanguard, jeden Samstag oder
+Die Bestände holt der Workflow **Aktienliste** von den öffentlichen Fondsseiten von Vanguard, jeden Samstag oder
 von Hand über *Run workflow*. Vanguard nennt je Titel die ISIN, das Land der Börse und das Gewicht im Fonds. Daraus
 wird das Kürzel bei Yahoo bestimmt:
 
@@ -102,11 +110,15 @@ wird das Kürzel bei Yahoo bestimmt:
 3. Sonst die Suche nach dem Firmennamen, nur an der Heimatbörse und nur bei klar passendem Namen.
 4. Zum Schluss prüft der Lauf, ob Yahoo für jedes Kürzel Kurse liefert. Kürzel ohne Kurse fliegen raus.
 
-Das Ergebnis steht in `data/universe/`: `ftse_all_world.csv` (die Liste mit Kürzel, Land, Sektor, Gewicht und dem Weg
-der Zuordnung), `unmapped.csv` (was offen blieb, mit Grund) und `report.json` (Übersicht je Land). Bereits
+Das Ergebnis steht in `data/universe/`: `ftse_all_world.csv` (die Liste beider Fonds mit Kürzel, Land, Sektor,
+Gewicht, dem Weg der Zuordnung und in `funds` den Fonds, die den Titel halten; der Dateiname stammt aus der Zeit mit
+nur einem Fonds), `unmapped.csv` (was offen blieb, mit Grund) und `report.json` (Übersicht je Land und je Fonds).
+Das Gewicht ist das im All-World-ETF; nur Titel, die allein der All-Cap-Fonds hält, tragen dessen Gewicht. Bereits
 zugeordnete Titel werden nicht neu gesucht; ein Samstagslauf fragt nur neue Titel nach und dauert wenige Minuten.
+Sind auf einmal sehr viele Titel neu, endet die Suche nach 75 Minuten, und der nächste Lauf macht weiter.
 
-Nur eine der beiden Listen rechnen: in `config.yaml` unter `universe.sources` nur `sp500` oder nur `etf` eintragen.
+Weniger Listen rechnen: in `config.yaml` unter `universe.sources` die übrigen streichen. `sp500` ist der S&P 500,
+`etf` der All-World-ETF, `allcap` der All-Cap-Fonds.
 
 ## Der Reiter Makro
 
@@ -527,7 +539,7 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 |---|---|
 | Der Teil *Dashboard veröffentlichen* scheitert | GitHub Pages steht nicht auf *GitHub Actions* (Schritt 5). Einstellen und den Lauf wiederholen. |
 | „Zu wenige Kursdaten“ im Protokoll, Lauf rot | Yahoo hat die Abrufe gebremst. Das alte Ergebnis bleibt stehen. Später über *Run workflow* neu starten. |
-| Banner „Bilanzdaten liegen erst für … vor“ | Normal in der ersten Woche: Yahoo-Daten kommen in Raten von rund 600 Aktien je Lauf. Die fehlenden Aktien folgen von selbst. Schneller geht es mit *Run workflow* und einem Wert im Feld für die Yahoo-Abrufe, etwa 1500. |
+| Banner „Bilanzdaten liegen erst für … vor“ | Normal in den ersten zwei Wochen: Yahoo-Daten kommen in Raten von bis zu 1.000 Aktien je Lauf. Die fehlenden Aktien folgen von selbst. Schneller geht es mit einem Lauf über `.github/screener.request` und den Zeilen `refresh_max=4000` und `refresh_minutes=180`: Er hebt beide Grenzen für diesen einen Lauf. |
 | Zusammenfassung nennt bei Yahoo „wiederholt“ oder viele Fehler | Yahoo hat zeitweise nicht geantwortet, meist direkt nach dem Laden der Kurse. Der Lauf wartet dann und versucht die betroffenen Aktien am Ende noch einmal. Was offen bleibt, ist beim nächsten Lauf zuerst dran. `docs/data/status.json` nennt unter `refresh.yahoo.gründe`, woran es lag. |
 | Lauf rot beim Schritt *Ergebnis im Repository speichern* | Bis zum 02.12.2026 kollidierten zwei Läufe, die kurz hintereinander angefordert wurden: Beide änderten dieselben Datendateien. Seither rechnet ein wartender Lauf auf dem Stand des Laufs davor, und ändert sich der Zweig während eines Laufs, legt der Lauf seine Daten über den neuen Stand. Tritt es dennoch auf: den Lauf über *Run workflow* wiederholen. |
 | Nur rund 500 Aktien im Dashboard | Die ETF-Aktienliste fehlt. Den Workflow *Aktienliste* einmal laufen lassen, danach den Screener. |

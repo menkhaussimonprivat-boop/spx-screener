@@ -1,6 +1,8 @@
 name: Aktienliste
 
-# Holt die Bestände des Vanguard FTSE All-World UCITS ETF und ordnet jedem Titel sein Yahoo-Kürzel zu.
+# Holt die Bestände des Vanguard FTSE All-World UCITS ETF und des Vanguard FTSE Global All Cap Index Fund und ordnet
+# jedem Titel sein Yahoo-Kürzel zu. Die Suche bei Yahoo endet nach 75 Minuten (holdings.py, --minutes); sind mehr Titel
+# neu, als in einen Lauf passen, macht der nächste Lauf weiter.
 # Start: jeden Samstag, von Hand über "Run workflow" oder durch eine Änderung an der Datei .github/universe.request.
 
 on:
@@ -20,7 +22,7 @@ jobs:
   universe:
     name: Bestände holen und zuordnen
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     permissions:
       contents: write
     steps:

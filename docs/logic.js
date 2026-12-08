@@ -199,7 +199,7 @@
       var i = part.indexOf('='), k = i < 0 ? part : part.slice(0, i), v = '';
       try { v = decodeURIComponent(i < 0 ? '' : part.slice(i + 1)); } catch (e) { return; }
       if (k === 'q') f.q = v;
-      else if (k === 'liste') { if (v === 'S' || v === 'W') f.liste = v; }
+      else if (k === 'liste') { if (v === 'S' || v === 'W' || v === 'A') f.liste = v; }
       else if (k === 'region') f.region = v;
       else if (k === 'land') f.land = v;
       else if (k === 'sector') f.sector = v;

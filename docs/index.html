@@ -612,7 +612,7 @@ body.is-page #wlbar { display: none; }
 
       <fieldset id="scopeBox">
         <legend>Aktienliste</legend>
-        <select name="liste" aria-label="Aktienliste"><option value="">Alle Aktien</option><option value="S">S&amp;P 500</option><option value="W">Vanguard FTSE All-World</option></select>
+        <select name="liste" aria-label="Aktienliste"><option value="">Alle Aktien</option><option value="S">S&amp;P 500</option><option value="W">Vanguard FTSE All-World</option><option value="A">Vanguard FTSE Global All Cap</option></select>
         <label class="field"><span>Region der Börse</span><select name="region" id="region"><option value="">Alle Regionen</option></select></label>
         <label class="field"><span>Land der Börse</span><select name="land" id="land"><option value="">Alle Länder</option></select></label>
       </fieldset>
@@ -1288,6 +1288,8 @@ body.is-page #wlbar { display: none; }
     $('land').innerHTML = '<option value="">Alle Länder</option>' + Object.keys(lands).sort(function (a, b) { return L.countryName(a).localeCompare(L.countryName(b), 'de'); })
       .map(function (c) { return '<option value="' + esc(c) + '">' + esc(L.countryName(c)) + ' (' + lands[c] + ')</option>'; }).join('');
     $('scopeBox').hidden = Object.keys(lands).length < 2 && Object.keys(lists).length < 2;      /* nur eine Liste, ein Land: nichts zu wählen */
+    /* Die All-Cap-Liste lässt sich in config.yaml abwählen; dann bliebe die Auswahl leer. */
+    $('filters').liste.querySelector('option[value="A"]').hidden = !ROWS.some(function (r) { return String(r.idx || '').indexOf('A') >= 0; });
     function tabBtn(k, label) { return '<button type="button" role="tab" data-view="' + k + '">' + esc(label) + '</button>'; }
     $('tabs').innerHTML = tabBtn('kandidaten', PAGES.kandidaten.label) + Object.keys(VIEWS).map(function (k) { return tabBtn(k, VIEWS[k].label); }).join('') + tabBtn('makro', PAGES.makro.label) + tabBtn('backtest', PAGES.backtest.label);
   }
@@ -1415,7 +1417,8 @@ body.is-page #wlbar { display: none; }
       try { var saved = localStorage.getItem('screener-state'); if (saved) STATE = L.decodeState(saved); } catch (e) { /* ohne gespeicherten Zustand starten */ }
     }
     wlCheckActive();
-    var uni = META.universe || {}, scope = uni.etf ? 'S&amp;P 500 und Vanguard FTSE All-World' : 'S&amp;P 500';
+    var uni = META.universe || {}, scope = uni.allcap ? 'S&amp;P 500, Vanguard FTSE All-World und Vanguard FTSE Global All Cap'
+      : uni.etf ? 'S&amp;P 500 und Vanguard FTSE All-World' : 'S&amp;P 500';
     $('stand').innerHTML = 'Kurse vom <b>' + esc(deDate(META.data_date)) + '</b>, berechnet am ' + esc(deStamp(META.generated_at)) +
       (META.demo || !ROWS.length ? '' : '. ' + ROWS.length.toLocaleString('de-AT') + ' Aktien aus ' + scope + '.');
     var notes = [];
