@@ -1,56 +1,111 @@
-name,country,vg_ticker,kind,weight,reason
-Kenvue Inc,US,KVUE,EQ.STOCK,0.03499,kein Yahoo-Kürzel: ISIN: kein Treffer; KVUE: unbekannt; Name: kein Treffer an der Heimatbörse
-First Abu Dhabi Bank PJSC,AE,FAB,EQ.STOCK,0.02342,kein Yahoo-Kürzel: ISIN: kein Treffer; FAB.AE: unbekannt; FAB.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-Emirates Telecommunications Group Co PJSC,AE,ETISALAT,EQ.STOCK,0.02163,kein Yahoo-Kürzel: ISIN: kein Treffer; ETISALAT.AE: unbekannt; ETISALAT.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-International Container Terminal Services Inc,PH,ICT,EQ.STOCK,0.01449,kein Yahoo-Kürzel: ISIN: kein Treffer; ICT.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-Abu Dhabi Commercial Bank PJSC,AE,ADCB,EQ.STOCK,0.01395,kein Yahoo-Kürzel: ISIN: kein Treffer; ADCB.AE: unbekannt; ADCB.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-Aldar Properties PJSC,AE,ALDAR,EQ.STOCK,0.00882,kein Yahoo-Kürzel: ISIN: kein Treffer; ALDAR.AE: unbekannt; ALDAR.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-Abu Dhabi Islamic Bank PJSC,AE,ADIB,EQ.STOCK,0.00776,kein Yahoo-Kürzel: ISIN: kein Treffer; ADIB.AE: unbekannt; ADIB.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-Adnoc Gas PLC,AE,ADNOCGAS,EQ.STOCK,0.00547,kein Yahoo-Kürzel: ISIN: kein Treffer; ADNOCGAS.AE: unbekannt; ADNOCGAS.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-Abu Dhabi National Oil Co for Distribution PJSC,AE,ADNOCDIS,EQ.STOCK,0.00478,kein Yahoo-Kürzel: ISIN: kein Treffer; ADNOCDIS.AE: unbekannt; ADNOCDIS.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-Two Point Zero Group PJSC,AE,2POINTZE,EQ.STOCK,0.00463,kein Yahoo-Kürzel: ISIN: kein Treffer; 2POINTZE.AE: unbekannt; 2POINTZE.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-SM Prime Holdings Inc,PH,SMPH,EQ.STOCK,0.00443,kein Yahoo-Kürzel: ISIN: kein Treffer; SMPH.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-Richter Gedeon Nyrt,HU,RICHT,EQ.STOCK,0.00433,kein Yahoo-Kürzel: ISIN: kein Treffer; Name: kein Treffer an der Heimatbörse
-BDO Unibank Inc,PH,BDO,EQ.STOCK,0.00338,kein Yahoo-Kürzel: ISIN: kein Treffer; BDO.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-ADNOC Drilling Co PJSC,AE,ADNOCDRI,EQ.STOCK,0.00335,kein Yahoo-Kürzel: ISIN: kein Treffer; ADNOCDRI.AE: unbekannt; ADNOCDRI.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-Ayala Corp,PH,AC,EQ.STOCK,0.0029,kein Yahoo-Kürzel: ISIN: kein Treffer; AC.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-Bank of the Philippine Islands,PH,BPI,EQ.STOCK,0.00269,kein Yahoo-Kürzel: ISIN: kein Treffer; BPI.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-Modon Holding PSC,AE,MODON,EQ.STOCK,0.0023,kein Yahoo-Kürzel: ISIN: kein Treffer; MODON.AE: unbekannt; MODON.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-ADNOC Logistics & Services,AE,ADNOCLS,EQ.STOCK,0.00194,kein Yahoo-Kürzel: ISIN: kein Treffer; ADNOCLS.AE: unbekannt; ADNOCLS.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-Manila Electric Co,PH,MER,EQ.STOCK,0.00173,kein Yahoo-Kürzel: ISIN: kein Treffer; MER.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-Agility Global PLC,AE,AGILITY,EQ.STOCK,0.00151,kein Yahoo-Kürzel: ISIN: kein Treffer; AGILITY.AE: unbekannt; AGILITY.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-NMDC Group PJSC,AE,NMDC,EQ.STOCK,0.00142,kein Yahoo-Kürzel: ISIN: kein Treffer; NMDC.AE: unbekannt; NMDC.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-Americana Restaurants International PLC - Foreign Co,AE,AMR,EQ.STOCK,0.00138,kein Yahoo-Kürzel: ISIN: AMR.AB; AMR.AE: unbekannt; AMR.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-PLDT Inc,PH,TEL,EQ.STOCK,0.00122,kein Yahoo-Kürzel: ISIN: kein Treffer; TEL.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-Ayala Land Inc,PH,ALI,EQ.STOCK,0.00099,kein Yahoo-Kürzel: ISIN: kein Treffer; ALI.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-Banpu PCL,TH,BANPU/F,EQ.FSH,0.00085,kein Yahoo-Kürzel: ISIN: kein Treffer; Name: kein Treffer an der Heimatbörse
-Metropolitan Bank & Trust Co,PH,MBT,EQ.STOCK,0.00085,kein Yahoo-Kürzel: ISIN: kein Treffer; MBT.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-Puregold Price Club Inc,PH,PGOLD,EQ.STOCK,0.00081,kein Yahoo-Kürzel: ISIN: kein Treffer; PGOLD.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-Jollibee Foods Corp,PH,JFC,EQ.STOCK,0.00077,kein Yahoo-Kürzel: ISIN: kein Treffer; JFC.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-Apex Investment Co PSC,AE,APEX,EQ.STOCK,0.00057,kein Yahoo-Kürzel: ISIN: kein Treffer; APEX.AE: unbekannt; APEX.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-Globe Telecom Inc,PH,GLO,EQ.STOCK,0.00055,kein Yahoo-Kürzel: ISIN: kein Treffer; GLO.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-Borouge PLC,AE,BOROUGE,EQ.STOCK,0.00054,kein Yahoo-Kürzel: ISIN: kein Treffer; BOROUGE.AE: unbekannt; BOROUGE.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-Universal Robina Corp,PH,URC,EQ.STOCK,0.00045,kein Yahoo-Kürzel: ISIN: kein Treffer; URC.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-NMDC Energy PJSC,AE,NMDCENR,EQ.STOCK,0.00038,kein Yahoo-Kürzel: ISIN: kein Treffer; NMDCENR.AE: unbekannt; NMDCENR.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-Presight AI Holding PLC,AE,PRESIGHT,EQ.STOCK,0.00031,kein Yahoo-Kürzel: ISIN: kein Treffer; PRESIGHT.AE: unbekannt; PRESIGHT.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-JG Summit Holdings Inc,PH,JGS,EQ.STOCK,0.00029,kein Yahoo-Kürzel: ISIN: kein Treffer; JGS.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-Aboitiz Power Corp,PH,AP,EQ.STOCK,0.00026,kein Yahoo-Kürzel: ISIN: kein Treffer; AP.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-Lulu Retail Holdings PLC,AE,LULU,EQ.STOCK,0.00024,kein Yahoo-Kürzel: ISIN: kein Treffer; LULU.AE: unbekannt; LULU.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-Fertiglobe plc,AE,FERTIGLB,EQ.STOCK,0.00022,kein Yahoo-Kürzel: ISIN: kein Treffer; FERTIGLB.AE: unbekannt; FERTIGLB.AD: unbekannt; Name: kein Treffer an der Heimatbörse
-Monde Nissin Corp,PH,MONDE,EQ.STOCK,0.00018,kein Yahoo-Kürzel: ISIN: kein Treffer; MONDE.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-GT Capital Holdings Inc,PH,GTCAP,EQ.STOCK,0.00013,kein Yahoo-Kürzel: ISIN: kein Treffer; GTCAP.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-ACEN Corp,PH,ACEN,EQ.STOCK,0.00011,kein Yahoo-Kürzel: ISIN: kein Treffer; ACEN.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-DMCI Holdings Inc,PH,DMC,EQ.STOCK,8e-05,kein Yahoo-Kürzel: ISIN: kein Treffer; DMC.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-Semirara Mining & Power Corp,PH,SCC,EQ.STOCK,4e-05,kein Yahoo-Kürzel: ISIN: kein Treffer; SCC.PS: unbekannt; Name: kein Treffer an der Heimatbörse
-Evraz PLC,GB,EVR,EQ.STOCK,0.0,kein Yahoo-Kürzel: ISIN: kein Treffer; EVR.L: unbekannt; EVR.IL: unbekannt; Name: kein Treffer an der Heimatbörse
-FF Group,GR,FFGRP,EQ.STOCK,0.0,kein Yahoo-Kürzel: ISIN: kein Treffer; FFGRP.AT: unbekannt; Name: kein Treffer an der Heimatbörse
-Hanergy Thin Film Power Group Ltd,HK,,EQ.STOCK,0.0,kein Yahoo-Kürzel: Name: kein Treffer an der Heimatbörse
-Kyushu Electric Power Co Inc,JP,9508,EQ.STOCK,0.0,kein Yahoo-Kürzel: ISIN: kein Treffer; 9508.T: unbekannt; Name: kein Treffer an der Heimatbörse
-NMC Health PLC,GB,NMC,EQ.STOCK,0.0,kein Yahoo-Kürzel: ISIN: NMMCF; NMC.L: unbekannt; NMC.IL: unbekannt; Name: kein Treffer an der Heimatbörse
-NOK Group Corp,,,EQ.STOCK,0.0,kein Yahoo-Kürzel: ISIN: kein Treffer; Name: kein Treffer an der Heimatbörse
-Neoenergia SA,BR,NEOE3,EQ.STOCK,0.0,kein Yahoo-Kürzel: ISIN: kein Treffer; NEOE3.SA: unbekannt; Name: kein Treffer an der Heimatbörse
-Polyus PJSC,GB,,EQ.DRCPT,0.0,kein Yahoo-Kürzel: ISIN: kein Treffer; Name: kein Treffer an der Heimatbörse
-ROCKWOOL A/S,,,EQ.STOCK,0.0,kein Yahoo-Kürzel: ISIN: 0M0A.IL; Name: kein Treffer an der Heimatbörse
-Sistema AFK PAO,GB,SSA,EQ.DRCPT,0.0,kein Yahoo-Kürzel: ISIN: kein Treffer; SSA.L: unbekannt; SSA.IL: unbekannt; Name: kein Treffer an der Heimatbörse
-TUI AG,GB,TUI,EQ.STOCK,0.0,kein Yahoo-Kürzel: TUI.L: unbekannt; TUI.IL: unbekannt; Name: kein Treffer an der Heimatbörse
-Telenet Group Holding NV,BE,TNET,EQ.STOCK,0.0,kein Yahoo-Kürzel: ISIN: kein Treffer; TNET.BR: unbekannt; Name: kein Treffer an der Heimatbörse
+name,country,vg_ticker,kind,weight,funds,reason
+Kenvue Inc,US,KVUE,EQ.STOCK,0.03499,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; KVUE: unbekannt; Name: kein Treffer an der Heimatbörse
+First Abu Dhabi Bank PJSC,AE,FAB,EQ.STOCK,0.02342,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; FAB.AE: unbekannt; FAB.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+Emirates Telecommunications Group Co PJSC,AE,ETISALAT,EQ.STOCK,0.02163,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; ETISALAT.AE: unbekannt; ETISALAT.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+Roku Inc,US,ROKU,EQ.STOCK,0.01695,A,kein Yahoo-Kürzel: ISIN: R35.SG; ROKU: unbekannt; Name: kein Treffer an der Heimatbörse
+International Container Terminal Services Inc,PH,ICT,EQ.STOCK,0.01449,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; ICT.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Abu Dhabi Commercial Bank PJSC,AE,ADCB,EQ.STOCK,0.01395,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; ADCB.AE: unbekannt; ADCB.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+AES Corp/The,US,AES,EQ.STOCK,0.00921,A,kein Yahoo-Kürzel: ISIN: AES; Name: zu unähnlich (Atlas Energy Solutions Inc.)
+Bio-Techne Corp,US,TECH,EQ.STOCK,0.00921,A,kein Yahoo-Kürzel: ISIN: TECH; Name: kein Treffer an der Heimatbörse
+Aldar Properties PJSC,AE,ALDAR,EQ.STOCK,0.00882,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; ALDAR.AE: unbekannt; ALDAR.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+Abu Dhabi Islamic Bank PJSC,AE,ADIB,EQ.STOCK,0.00776,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; ADIB.AE: unbekannt; ADIB.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+Adnoc Gas PLC,AE,ADNOCGAS,EQ.STOCK,0.00547,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; ADNOCGAS.AE: unbekannt; ADNOCGAS.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+Valaris Ltd,US,VAL,EQ.STOCK,0.00493,A,Yahoo liefert für VAL-WT keine Kurse
+Abu Dhabi National Oil Co for Distribution PJSC,AE,ADNOCDIS,EQ.STOCK,0.00478,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; ADNOCDIS.AE: unbekannt; ADNOCDIS.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+Two Point Zero Group PJSC,AE,2POINTZE,EQ.STOCK,0.00463,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; 2POINTZE.AE: unbekannt; 2POINTZE.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+SM Prime Holdings Inc,PH,SMPH,EQ.STOCK,0.00443,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; SMPH.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Richter Gedeon Nyrt,HU,RICHT,EQ.STOCK,0.00433,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; Name: kein Treffer an der Heimatbörse
+Integer Holdings Corp,US,ITGR,EQ.STOCK,0.00409,A,kein Yahoo-Kürzel: ISIN: WGB.SG; ITGR: unbekannt; Name: kein Treffer an der Heimatbörse
+Northwestern Energy Group Inc,US,NWE,EQ.STOCK,0.00366,A,kein Yahoo-Kürzel: ISIN: NWZA.MU; NWE: unbekannt; Name: kein Treffer an der Heimatbörse
+Athabasca Oil Corp,CA,ATH,EQ.STOCK,0.00354,A,Yahoo liefert für ATH.NE keine Kurse
+BDO Unibank Inc,PH,BDO,EQ.STOCK,0.00338,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; BDO.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+ADNOC Drilling Co PJSC,AE,ADNOCDRI,EQ.STOCK,0.00335,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; ADNOCDRI.AE: unbekannt; ADNOCDRI.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+LXP Industrial Trust,US,LXP,EQ.REIT,0.00301,A,kein Yahoo-Kürzel: ISIN: kein Treffer; LXP: unbekannt; Name: zu unähnlich ()
+Ayala Corp,PH,AC,EQ.STOCK,0.0029,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; AC.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Bank of the Philippine Islands,PH,BPI,EQ.STOCK,0.00269,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; BPI.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Modon Holding PSC,AE,MODON,EQ.STOCK,0.0023,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; MODON.AE: unbekannt; MODON.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+Sharjah Islamic Bank,AE,SIB,EQ.STOCK,0.00209,A,kein Yahoo-Kürzel: ISIN: kein Treffer; SIB.AE: unbekannt; SIB.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+ADNOC Logistics & Services,AE,ADNOCLS,EQ.STOCK,0.00194,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; ADNOCLS.AE: unbekannt; ADNOCLS.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+CBIZ Inc,US,CBZ,EQ.STOCK,0.00189,A,kein Yahoo-Kürzel: ISIN: kein Treffer; CBZ: unbekannt; Name: kein Treffer an der Heimatbörse
+LiveRamp Holdings Inc,US,RAMP,EQ.STOCK,0.0018,A,kein Yahoo-Kürzel: ISIN: kein Treffer; RAMP: unbekannt; Name: kein Treffer an der Heimatbörse
+Orascom Construction PLC,EG,ORAS,EQ.STOCK,0.00177,A,kein Yahoo-Kürzel: ISIN: EGS95001C011.CA; ORAS.CA: unbekannt; Name: kein Treffer an der Heimatbörse
+Manila Electric Co,PH,MER,EQ.STOCK,0.00173,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; MER.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Agility Global PLC,AE,AGILITY,EQ.STOCK,0.00151,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; AGILITY.AE: unbekannt; AGILITY.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+NMDC Group PJSC,AE,NMDC,EQ.STOCK,0.00142,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; NMDC.AE: unbekannt; NMDC.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+Emperador Inc,PH,EMI,EQ.STOCK,0.0014,A,kein Yahoo-Kürzel: ISIN: kein Treffer; EMI.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Americana Restaurants International PLC - Foreign Co,AE,AMR,EQ.STOCK,0.00138,WA,kein Yahoo-Kürzel: ISIN: AMR.AB; AMR.AE: unbekannt; AMR.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+Headwater Exploration Inc,CA,HWX,EQ.STOCK,0.00127,A,kein Yahoo-Kürzel: ISIN: C6V.SG; HWX.TO: unbekannt; HWX.V: unbekannt; Name: kein Treffer an der Heimatbörse
+Novagold Resources Inc,CA,NG,EQ.STOCK,0.00125,A,Yahoo liefert für NG.NE keine Kurse
+RL Commercial REIT Inc,PH,RCR,EQ.REIT,0.00124,A,kein Yahoo-Kürzel: ISIN: kein Treffer; RCR.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Home First Finance Co India Ltd,IN,HOMEFIRS,EQ.STOCK,0.00123,A,kein Yahoo-Kürzel: ISIN: kein Treffer; HOMEFIRS.NS: unbekannt; HOMEFIRS.BO: unbekannt; Name: kein Treffer an der Heimatbörse
+PLDT Inc,PH,TEL,EQ.STOCK,0.00122,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; TEL.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Ayala Land Inc,PH,ALI,EQ.STOCK,0.00099,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; ALI.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Dana Gas PJSC,AE,DANA,EQ.STOCK,0.00098,A,kein Yahoo-Kürzel: ISIN: kein Treffer; DANA.AE: unbekannt; DANA.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+Shanghai MicroPort MedBot Group Co Ltd,HK,2252,EQ.STOCK,0.00096,A,kein Yahoo-Kürzel: ISIN: kein Treffer; 2252.HK: unbekannt; Name: kein Treffer an der Heimatbörse
+DoubleVerify Holdings Inc,US,DV,EQ.STOCK,0.00094,A,kein Yahoo-Kürzel: ISIN: DV; Name: kein Treffer an der Heimatbörse
+RAK Properties PJSC,AE,RAKPROP,EQ.STOCK,0.00094,A,kein Yahoo-Kürzel: ISIN: kein Treffer; RAKPROP.AE: unbekannt; RAKPROP.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+Cadeler PLC,NO,CDLR,EQ.STOCK,0.00087,A,Yahoo liefert für CADLRO.OL keine Kurse
+Banpu PCL,TH,BANPU/F,EQ.FSH,0.00085,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; Name: kein Treffer an der Heimatbörse
+Metropolitan Bank & Trust Co,PH,MBT,EQ.STOCK,0.00085,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; MBT.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Puregold Price Club Inc,PH,PGOLD,EQ.STOCK,0.00081,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; PGOLD.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Jollibee Foods Corp,PH,JFC,EQ.STOCK,0.00077,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; JFC.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Fawry for Banking & Payment Technology Services SAE,EG,FWRY,EQ.STOCK,0.00069,A,kein Yahoo-Kürzel: ISIN: kein Treffer; FWRY.CA: unbekannt; Name: kein Treffer an der Heimatbörse
+Brookfield Wealth Solutions Ltd,CA,BNT,EQ.STOCK,0.00067,A,Yahoo liefert für BNT.NE keine Kurse
+Century Pacific Food Inc,PH,CNPF,EQ.STOCK,0.00058,A,kein Yahoo-Kürzel: ISIN: kein Treffer; CNPF.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Apex Investment Co PSC,AE,APEX,EQ.STOCK,0.00057,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; APEX.AE: unbekannt; APEX.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+Globe Telecom Inc,PH,GLO,EQ.STOCK,0.00055,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; GLO.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Borouge PLC,AE,BOROUGE,EQ.STOCK,0.00054,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; BOROUGE.AE: unbekannt; BOROUGE.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+Manila Water Co Inc,PH,MWC,EQ.STOCK,0.0005,A,kein Yahoo-Kürzel: ISIN: kein Treffer; MWC.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+AREIT Inc,PH,AREIT,EQ.REIT,0.00048,A,kein Yahoo-Kürzel: ISIN: kein Treffer; AREIT.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Universal Robina Corp,PH,URC,EQ.STOCK,0.00045,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; URC.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Phoenix Group PLC,AE,PHX,EQ.STOCK,0.00041,A,kein Yahoo-Kürzel: ISIN: kein Treffer; PHX.AE: unbekannt; PHX.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+NMDC Energy PJSC,AE,NMDCENR,EQ.STOCK,0.00038,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; NMDCENR.AE: unbekannt; NMDCENR.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+Abu Dhabi National Hotels,AE,ADNH,EQ.STOCK,0.00033,A,kein Yahoo-Kürzel: ISIN: kein Treffer; ADNH.AE: unbekannt; ADNH.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+New Horizon Health Ltd,HK,,EQ.STOCK,0.00031,A,kein Yahoo-Kürzel: Name: kein Treffer an der Heimatbörse
+Presight AI Holding PLC,AE,PRESIGHT,EQ.STOCK,0.00031,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; PRESIGHT.AE: unbekannt; PRESIGHT.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+JG Summit Holdings Inc,PH,JGS,EQ.STOCK,0.00029,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; JGS.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Powerchip Semiconductor Manufacturing Corp,LU,PSMCR,EQ.DRCPT,0.00028,A,kein Yahoo-Kürzel: ISIN: kein Treffer; PSMCR.LU: unbekannt; Name: kein Treffer an der Heimatbörse
+Aboitiz Power Corp,PH,AP,EQ.STOCK,0.00026,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; AP.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Lulu Retail Holdings PLC,AE,LULU,EQ.STOCK,0.00024,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; LULU.AE: unbekannt; LULU.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+Fertiglobe plc,AE,FERTIGLB,EQ.STOCK,0.00022,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; FERTIGLB.AE: unbekannt; FERTIGLB.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+Space42 PLC,AE,SPACE42,EQ.STOCK,0.0002,A,kein Yahoo-Kürzel: ISIN: kein Treffer; SPACE42.AE: unbekannt; SPACE42.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+Monde Nissin Corp,PH,MONDE,EQ.STOCK,0.00018,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; MONDE.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+SHINANEN HOLDINGS CO LTD,JP,8132,EQ.STOCK,0.00017,A,"kein Yahoo-Kürzel: ISIN: kein Treffer; 8132.T: anderer Name (Sinanen Holdings Co., Ltd.); Name: zu unähnlich (Sinanen Holdings Co., Ltd.)"
+DigiPlus Interactive Corp,PH,PLUS,EQ.STOCK,0.00014,A,kein Yahoo-Kürzel: ISIN: kein Treffer; PLUS.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+GT Capital Holdings Inc,PH,GTCAP,EQ.STOCK,0.00013,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; GTCAP.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+ACEN Corp,PH,ACEN,EQ.STOCK,0.00011,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; ACEN.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+DMCI Holdings Inc,PH,DMC,EQ.STOCK,8e-05,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; DMC.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+EFG Holding S.A.E.,EG,HRHO,EQ.STOCK,8e-05,A,kein Yahoo-Kürzel: ISIN: EGS69101C011.CA; HRHO.CA: unbekannt; Name: kein Treffer an der Heimatbörse
+Converge Information and Communications Technology Solutions Inc,PH,CNVRG,EQ.STOCK,7e-05,A,kein Yahoo-Kürzel: ISIN: kein Treffer; CNVRG.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Fu Shou Yuan International Group Ltd,HK,1448,EQ.STOCK,5e-05,A,kein Yahoo-Kürzel: ISIN: kein Treffer; 1448.HK: unbekannt; Name: kein Treffer an der Heimatbörse
+Wilcon Depot Inc,PH,WLCON,EQ.STOCK,5e-05,A,kein Yahoo-Kürzel: ISIN: kein Treffer; WLCON.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+AVZ Minerals Ltd,AU,,EQ.STOCK,4e-05,A,kein Yahoo-Kürzel: Name: kein Treffer an der Heimatbörse
+Robinsons Land Corp,PH,RLC,EQ.STOCK,4e-05,A,kein Yahoo-Kürzel: ISIN: kein Treffer; RLC.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Semirara Mining & Power Corp,PH,SCC,EQ.STOCK,4e-05,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; SCC.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+NKGen Biotech Korea Co Ltd,KR,182400,EQ.STOCK,3e-05,A,kein Yahoo-Kürzel: ISIN: kein Treffer; 182400.KS: unbekannt; 182400.KQ: unbekannt; Name: kein Treffer an der Heimatbörse
+Dawonsys Co Ltd,KR,068240,EQ.STOCK,2e-05,A,kein Yahoo-Kürzel: ISIN: kein Treffer; 068240.KS: unbekannt; 068240.KQ: unbekannt; Name: kein Treffer an der Heimatbörse
+Firefinch Ltd,AU,FFX,EQ.STOCK,2e-05,A,kein Yahoo-Kürzel: ISIN: kein Treffer; FFX.AX: unbekannt; Name: kein Treffer an der Heimatbörse
+Arabtec Holding PJSC,AE,ARTC,EQ.STOCK,0.0,A,kein Yahoo-Kürzel: ISIN: kein Treffer; ARTC.AE: unbekannt; ARTC.AD: unbekannt; Name: kein Treffer an der Heimatbörse
+CT Environmental Group Ltd,HK,,EQ.STOCK,0.0,A,kein Yahoo-Kürzel: Name: kein Treffer an der Heimatbörse
+China Dili Group,HK,,EQ.STOCK,0.0,A,kein Yahoo-Kürzel: Name: kein Treffer an der Heimatbörse
+China Huishan Dairy Holdings Co Ltd,HK,,EQ.STOCK,0.0,A,kein Yahoo-Kürzel: Name: kein Treffer an der Heimatbörse
+China Zhongwang Holdings Ltd,HK,,EQ.STOCK,0.0,A,kein Yahoo-Kürzel: Name: kein Treffer an der Heimatbörse
+D&L Industries Inc,PH,DNL,EQ.STOCK,0.0,A,kein Yahoo-Kürzel: ISIN: kein Treffer; DNL.PS: unbekannt; Name: kein Treffer an der Heimatbörse
+Evraz PLC,GB,EVR,EQ.STOCK,0.0,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; EVR.L: unbekannt; EVR.IL: unbekannt; Name: kein Treffer an der Heimatbörse
+FF Group,GR,FFGRP,EQ.STOCK,0.0,W,kein Yahoo-Kürzel: ISIN: kein Treffer; FFGRP.AT: unbekannt; Name: kein Treffer an der Heimatbörse
+GMK Norilskiy Nickel PAO,US,NILSY,EQ.DRCPT,0.0,A,kein Yahoo-Kürzel: ISIN: kein Treffer; NILSY: unbekannt; Name: kein Treffer an der Heimatbörse
+Hanergy Thin Film Power Group Ltd,HK,,EQ.STOCK,0.0,W,kein Yahoo-Kürzel: Name: kein Treffer an der Heimatbörse
+Kyushu Electric Power Co Inc,JP,9508,EQ.STOCK,0.0,W,kein Yahoo-Kürzel: ISIN: kein Treffer; 9508.T: unbekannt; Name: kein Treffer an der Heimatbörse
+Liberty Latin America Ltd,BM,LILAK,EQ.PREF,0.0,A,kein Yahoo-Kürzel: ISIN: LILAP
+NMC Health PLC,GB,NMC,EQ.STOCK,0.0,WA,kein Yahoo-Kürzel: ISIN: NMMCF; NMC.L: unbekannt; NMC.IL: unbekannt; Name: kein Treffer an der Heimatbörse
+NOK Group Corp,,,EQ.STOCK,0.0,W,kein Yahoo-Kürzel: ISIN: kein Treffer; Name: kein Treffer an der Heimatbörse
+Neoenergia SA,BR,NEOE3,EQ.STOCK,0.0,W,kein Yahoo-Kürzel: ISIN: kein Treffer; NEOE3.SA: unbekannt; Name: kein Treffer an der Heimatbörse
+Noble Group Ltd,SG,,EQ.STOCK,0.0,A,kein Yahoo-Kürzel: Name: kein Treffer an der Heimatbörse
+Polyus PJSC,GB,,EQ.DRCPT,0.0,WA,kein Yahoo-Kürzel: ISIN: kein Treffer; Name: kein Treffer an der Heimatbörse
+ROCKWOOL A/S,,,EQ.STOCK,0.0,W,kein Yahoo-Kürzel: ISIN: 0M0A.IL; Name: kein Treffer an der Heimatbörse
+Severstal PAO,US,SVJTY,EQ.DRCPT,0.0,A,kein Yahoo-Kürzel: ISIN: kein Treffer; SVJTY: unbekannt; Name: kein Treffer an der Heimatbörse
+Sistema AFK PAO,GB,SSA,EQ.DRCPT,0.0,W,kein Yahoo-Kürzel: ISIN: kein Treffer; SSA.L: unbekannt; SSA.IL: unbekannt; Name: kein Treffer an der Heimatbörse
+TUI AG,GB,TUI,EQ.STOCK,0.0,W,kein Yahoo-Kürzel: TUI.L: unbekannt; TUI.IL: unbekannt; Name: kein Treffer an der Heimatbörse
+Telenet Group Holding NV,BE,TNET,EQ.STOCK,0.0,W,kein Yahoo-Kürzel: ISIN: kein Treffer; TNET.BR: unbekannt; Name: kein Treffer an der Heimatbörse
+Trada Alam Minera Tbk PT,ID,TRAM,EQ.STOCK,0.0,A,kein Yahoo-Kürzel: ISIN: kein Treffer; TRAM.JK: unbekannt; Name: kein Treffer an der Heimatbörse
+Waskita Karya Persero Tbk PT,ID,WSKT,EQ.STOCK,0.0,A,kein Yahoo-Kürzel: ISIN: kein Treffer; WSKT.JK: unbekannt; Name: kein Treffer an der Heimatbörse

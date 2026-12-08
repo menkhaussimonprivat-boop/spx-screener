@@ -1,271 +1,287 @@
 {
  "as_of": "2026-10-31",
  "fund": "Vanguard FTSE All-World UCITS ETF (USD) Accumulating",
- "n_holdings": 3604,
- "n_symbols": 3520,
- "n_open": 55,
+ "funds": {
+  "W": {
+   "fund": "Vanguard FTSE All-World UCITS ETF (USD) Accumulating",
+   "as_of": "2026-10-31",
+   "n_holdings": 3604,
+   "n_symbols": 3520,
+   "n_open": 55
+  },
+  "A": {
+   "fund": "Vanguard FTSE Global All Cap Index Fund GBP Acc",
+   "as_of": "2026-10-31",
+   "n_holdings": 7307,
+   "n_symbols": 7168,
+   "n_open": 101
+  }
+ },
+ "n_holdings": 7551,
+ "n_symbols": 7397,
+ "n_open": 110,
  "weight_share": 99.82,
  "lookups": {
-  "neu": 0,
-  "offen": 0,
+  "neu": 3900,
+  "offen": 45,
   "abgebrochen": 0,
-  "suchen": 0,
-  "ohne_kurse": 1,
-  "zweiter_durchgang": 0,
+  "suchen": 4235,
+  "ohne_kurse": 14,
+  "zweiter_durchgang": 8,
   "gerettet": 0
  },
  "how": {
-  "isin": 3397,
-  "kuerzel": 112,
+  "isin": 7168,
+  "kuerzel": 207,
   "kurs": 10,
-  "name": 1
+  "name": 12
  },
  "countries": {
   "US": [
-   498,
-   497,
-   62.156,
-   62.121
+   1578,
+   1565,
+   67.864,
+   67.773
   ],
   "JP": [
-   447,
-   446,
-   5.873,
-   5.873
+   989,
+   987,
+   6.339,
+   6.339
   ],
   "TW": [
-   136,
-   136,
-   3.276,
-   3.276
+   407,
+   407,
+   3.507,
+   3.507
   ],
   "GB": [
-   96,
-   91,
-   3.171,
-   3.171
+   230,
+   225,
+   3.437,
+   3.437
   ],
   "CA": [
-   86,
-   86,
-   3.03,
-   3.03
+   215,
+   211,
+   3.338,
+   3.331
   ],
   "HK": [
-   330,
-   329,
-   2.312,
-   2.312
+   491,
+   483,
+   2.389,
+   2.388
   ],
   "KR": [
-   144,
-   144,
-   2.227,
-   2.227
+   368,
+   366,
+   2.354,
+   2.354
   ],
   "CH": [
-   50,
-   50,
-   2.053,
-   2.053
+   106,
+   106,
+   2.172,
+   2.172
   ],
   "FR": [
-   70,
-   70,
-   1.885,
-   1.885
+   134,
+   134,
+   1.966,
+   1.966
   ],
   "DE": [
-   62,
-   62,
-   1.813,
-   1.813
+   132,
+   132,
+   1.889,
+   1.889
   ],
   "AU": [
-   103,
-   103,
-   1.593,
-   1.593
+   257,
+   255,
+   1.731,
+   1.731
   ],
   "IN": [
-   273,
-   273,
-   1.527,
-   1.527
+   504,
+   503,
+   1.698,
+   1.697
   ],
   "NL": [
-   28,
-   28,
-   1.084,
-   1.084
+   52,
+   52,
+   1.125,
+   1.125
   ],
   "ES": [
-   26,
-   26,
-   0.793,
-   0.793
-  ],
-  "IT": [
-   34,
-   34,
-   0.716,
-   0.716
+   54,
+   54,
+   0.829,
+   0.829
   ],
   "SE": [
-   55,
-   55,
-   0.698,
-   0.698
+   139,
+   139,
+   0.812,
+   0.812
+  ],
+  "IT": [
+   76,
+   76,
+   0.771,
+   0.771
   ],
   "BR": [
-   64,
-   63,
-   0.391,
-   0.391
+   115,
+   114,
+   0.419,
+   0.419
   ],
   "SG": [
-   39,
-   39,
-   0.387,
-   0.387
-  ],
-  "ZA": [
-   41,
-   41,
-   0.355,
-   0.355
+   69,
+   68,
+   0.409,
+   0.409
   ],
   "DK": [
-   18,
-   18,
-   0.349,
-   0.349
+   41,
+   41,
+   0.407,
+   0.407
   ],
-  "SA": [
-   64,
-   64,
-   0.299,
-   0.299
-  ],
-  "IL": [
-   50,
-   50,
-   0.296,
-   0.296
+  "ZA": [
+   74,
+   74,
+   0.38,
+   0.38
   ],
   "CN": [
-   417,
-   417,
-   0.279,
-   0.279
+   575,
+   575,
+   0.357,
+   0.357
+  ],
+  "IL": [
+   83,
+   83,
+   0.324,
+   0.324
+  ],
+  "SA": [
+   90,
+   90,
+   0.313,
+   0.313
   ],
   "BE": [
-   19,
-   18,
-   0.25,
-   0.25
+   37,
+   36,
+   0.274,
+   0.274
   ],
   "FI": [
-   17,
-   17,
-   0.225,
-   0.225
+   32,
+   32,
+   0.245,
+   0.245
   ],
   "MX": [
-   36,
-   36,
-   0.218,
-   0.218
-  ],
-  "AE": [
-   33,
-   13,
-   0.166,
-   0.061
+   43,
+   43,
+   0.222,
+   0.222
   ],
   "NO": [
-   16,
-   16,
-   0.153,
-   0.153
+   53,
+   52,
+   0.221,
+   0.22
   ],
   "MY": [
-   37,
-   37,
-   0.149,
-   0.149
+   73,
+   73,
+   0.176,
+   0.176
   ],
-  "TH": [
-   46,
-   45,
-   0.145,
-   0.144
-  ],
-  "PL": [
-   10,
-   10,
-   0.114,
-   0.114
-  ],
-  "AT": [
-   11,
-   11,
-   0.083,
-   0.083
-  ],
-  "IE": [
-   5,
-   5,
-   0.081,
-   0.081
-  ],
-  "TR": [
-   81,
-   81,
-   0.067,
-   0.067
-  ],
-  "GR": [
-   11,
-   10,
-   0.066,
-   0.066
-  ],
-  "QA": [
-   16,
-   16,
-   0.062,
+  "AE": [
+   41,
+   14,
+   0.171,
    0.062
   ],
+  "TH": [
+   85,
+   84,
+   0.167,
+   0.166
+  ],
+  "PL": [
+   31,
+   31,
+   0.158,
+   0.158
+  ],
+  "AT": [
+   22,
+   22,
+   0.093,
+   0.093
+  ],
+  "GR": [
+   22,
+   21,
+   0.089,
+   0.089
+  ],
+  "IE": [
+   7,
+   7,
+   0.086,
+   0.086
+  ],
   "KW": [
-   8,
-   8,
-   0.06,
-   0.06
+   20,
+   20,
+   0.07,
+   0.07
+  ],
+  "TR": [
+   92,
+   92,
+   0.069,
+   0.069
+  ],
+  "QA": [
+   21,
+   21,
+   0.065,
+   0.065
+  ],
+  "ID": [
+   54,
+   52,
+   0.061,
+   0.061
   ],
   "CL": [
-   21,
-   21,
+   30,
+   30,
+   0.059,
+   0.059
+  ],
+  "NZ": [
+   25,
+   25,
    0.058,
    0.058
   ],
-  "ID": [
-   35,
-   35,
-   0.057,
-   0.057
-  ],
-  "NZ": [
-   10,
-   10,
-   0.049,
-   0.049
-  ],
   "PT": [
-   5,
-   5,
-   0.044,
-   0.044
+   12,
+   12,
+   0.051,
+   0.051
   ],
   "HU": [
    6,
@@ -274,16 +290,16 @@
    0.037
   ],
   "PH": [
-   20,
+   30,
    0,
-   0.036,
+   0.041,
    0.0
   ],
   "CO": [
-   8,
-   8,
-   0.028,
-   0.028
+   9,
+   9,
+   0.029,
+   0.029
   ],
   "CZ": [
    4,
@@ -297,23 +313,35 @@
    0.013,
    0.013
   ],
+  "EG": [
+   6,
+   3,
+   0.009,
+   0.006
+  ],
   "IS": [
    6,
    6,
    0.008,
    0.008
   ],
-  "EG": [
-   3,
-   3,
-   0.006,
-   0.006
-  ],
   "VN": [
    2,
    2,
    0.002,
    0.002
+  ],
+  "LU": [
+   1,
+   0,
+   0.0,
+   0.0
+  ],
+  "BM": [
+   1,
+   0,
+   0.0,
+   0.0
   ],
   "?": [
    2,
@@ -348,6 +376,12 @@
    "score": 0.0
   },
   {
+   "ticker": "SGI",
+   "name": "Tempur Sealy International Inc",
+   "yname": "Somnigroup International Inc.",
+   "score": 0.0
+  },
+  {
    "ticker": "MNG.L",
    "name": "M&G PLC",
    "yname": "M&G plc",
@@ -366,6 +400,24 @@
    "score": 0.25
   },
   {
+   "ticker": "VFC",
+   "name": "VF Corp",
+   "yname": "V.F. Corporation",
+   "score": 0.0
+  },
+  {
+   "ticker": "IREN",
+   "name": "Iris Energy Ltd",
+   "yname": "IREN Limited",
+   "score": 0.0
+  },
+  {
+   "ticker": "HZN",
+   "name": "Black Hills Corp",
+   "yname": "Bright Horizon Energy Corporation",
+   "score": 0.0
+  },
+  {
    "ticker": "MAERSK-A.CO",
    "name": "AP Moller - Maersk A/S",
    "yname": "A.P. Møller - Mærsk A/S",
@@ -378,15 +430,51 @@
    "score": 0.0
   },
   {
+   "ticker": "FNB",
+   "name": "FNB Corp/PA",
+   "yname": "F.N.B. Corporation",
+   "score": 0.0
+  },
+  {
+   "ticker": "MOD",
+   "name": "Modine Manufacturing Co",
+   "yname": "Modexus Solutions, Inc.",
+   "score": 0.0
+  },
+  {
    "ticker": "MARK.QA",
    "name": "Masraf Al Rayan QSC",
    "yname": "AlRayan Bank Q.P.S.C.",
    "score": 0.0
   },
   {
+   "ticker": "BGEO.L",
+   "name": "Bank of Georgia Group PLC",
+   "yname": "Lion Finance Group PLC",
+   "score": 0.0
+  },
+  {
+   "ticker": "ABDN.L",
+   "name": "abrdn plc",
+   "yname": "Aberdeen Group Plc",
+   "score": 0.0
+  },
+  {
    "ticker": "VEND.OL",
    "name": "Schibsted ASA",
    "yname": "Vend Marketplaces ASA",
+   "score": 0.0
+  },
+  {
+   "ticker": "JBTM",
+   "name": "John Bean Technologies Corp",
+   "yname": "JBT Marel Corporation",
+   "score": 0.0
+  },
+  {
+   "ticker": "6285.TW",
+   "name": "Wistron NeWeb Corp",
+   "yname": "WNC Corporation",
    "score": 0.0
   },
   {
@@ -402,9 +490,57 @@
    "score": 0.0
   },
   {
+   "ticker": "CNR",
+   "name": "CONSOL Energy Inc",
+   "yname": "Core Natural Resources, Inc.",
+   "score": 0.0
+  },
+  {
    "ticker": "FIBIH.TA",
    "name": "FIBI Holdings Ltd",
    "yname": "F.I.B.I. Holdings Ltd",
+   "score": 0.0
+  },
+  {
+   "ticker": "FDJU.PA",
+   "name": "La Francaise des Jeux SAEM",
+   "yname": "FDJ United",
+   "score": 0.0
+  },
+  {
+   "ticker": "8282.T",
+   "name": "K's Holdings Corp",
+   "yname": "K's Holdings Corporation",
+   "score": 0.0
+  },
+  {
+   "ticker": "4544.T",
+   "name": "H.U. Group Holdings Inc",
+   "yname": "H.U. Group Holdings, Inc.",
+   "score": 0.0
+  },
+  {
+   "ticker": "RIT1.TA",
+   "name": "Reit 1 Ltd",
+   "yname": "Reit 1 Ltd",
+   "score": 0.0
+  },
+  {
+   "ticker": "SDF.DE",
+   "name": "K+S AG",
+   "yname": "K+S Aktiengesellschaft",
+   "score": 0.0
+  },
+  {
+   "ticker": "2481.TW",
+   "name": "Pan Jit International Inc",
+   "yname": "PANJIT International Inc.",
+   "score": 0.0
+  },
+  {
+   "ticker": "ACUTAAS.NS",
+   "name": "AMI Organics Ltd",
+   "yname": "Acutaas Chemicals Limited",
    "score": 0.0
   },
   {
@@ -426,6 +562,12 @@
    "score": 0.0
   },
   {
+   "ticker": "HAVAS.AS",
+   "name": "Havas N.V.",
+   "yname": "Havas N.V.",
+   "score": 0.0
+  },
+  {
    "ticker": "6936.HK",
    "name": "SF Holding Co Ltd",
    "yname": "S.F. Holding Co., Ltd.",
@@ -435,6 +577,36 @@
    "ticker": "FWONA",
    "name": "Liberty Media Corp",
    "yname": "Formula One Group",
+   "score": 0.0
+  },
+  {
+   "ticker": "7296.T",
+   "name": "FCC Co Ltd",
+   "yname": "F.C.C. Co., Ltd.",
+   "score": 0.0
+  },
+  {
+   "ticker": "081660.KS",
+   "name": "Fila Holdings Corp",
+   "yname": "Misto Holdings Corp.",
+   "score": 0.0
+  },
+  {
+   "ticker": "HIAB.HE",
+   "name": "Cargotec Oyj",
+   "yname": "Hiab Oyj",
+   "score": 0.0
+  },
+  {
+   "ticker": "AAUC.TO",
+   "name": "Allied Gold Corporation",
+   "yname": "Allied Gold Corporation",
+   "score": 0.0
+  },
+  {
+   "ticker": "UIE.CO",
+   "name": "United International Enterprises",
+   "yname": "UIE Plc",
    "score": 0.0
   },
   {
@@ -492,9 +664,33 @@
    "score": 0.0
   },
   {
+   "ticker": "SAX.DE",
+   "name": "Stroeer SE & Co KGaA",
+   "yname": "Ströer SE & Co. KGaA",
+   "score": 0.0
+  },
+  {
    "ticker": "002352.SZ",
    "name": "SF Holding Co Ltd",
    "yname": "S.F. Holding Co., Ltd.",
+   "score": 0.0
+  },
+  {
+   "ticker": "INTEA-B.ST",
+   "name": "Intea Fastigheter AB (publ)",
+   "yname": "Intea Fastigheter AB (publ)",
+   "score": 0.0
+  },
+  {
+   "ticker": "323280.KQ",
+   "name": "Taesung Co.,Ltd.",
+   "yname": "Taesung Co.,Ltd.",
+   "score": 0.0
+  },
+  {
+   "ticker": "007310.KS",
+   "name": "Ottogi Corp",
+   "yname": "Otoki Corporation",
    "score": 0.0
   },
   {
@@ -504,16 +700,34 @@
    "score": 0.0
   },
   {
+   "ticker": "MKHZN.KW",
+   "name": "Agility Public Warehousing Co KSCC",
+   "yname": "Makhazen",
+   "score": 0.0
+  },
+  {
    "ticker": "ADRO.JK",
    "name": "Adaro Energy Indonesia Tbk PT",
    "yname": "PT Alamtri Resources Indonesia Tbk",
    "score": 0.33
   },
   {
+   "ticker": "5234.TW",
+   "name": "Daxin Materials Corporation",
+   "yname": "Daxin Materials Corporation",
+   "score": 0.0
+  },
+  {
    "ticker": "ISAE4.SA",
    "name": "CTEEP-Cia de Transmissao de Energia Eletrica Paulista",
    "yname": "ISA Energía Brasil S.A.",
    "score": 0.33
+  },
+  {
+   "ticker": "6890.TW",
+   "name": "Lai Yih Footwear Co., Ltd.",
+   "yname": "Lai Yih Footwear Co., Ltd.",
+   "score": 0.0
   },
   {
    "ticker": "AWL.NS",
@@ -525,6 +739,18 @@
    "ticker": "4017.SR",
    "name": "Dr. Soliman Abdel Kader Fakeeh Hospital Company",
    "yname": "Dr. Soliman Abdel Kader Fakeeh Hospital Company",
+   "score": 0.0
+  },
+  {
+   "ticker": "GPW.WA",
+   "name": "Warsaw Stock Exchange",
+   "yname": "Gielda Papierów Wartosciowych w Warszawie S.A.",
+   "score": 0.0
+  },
+  {
+   "ticker": "TFI.PA",
+   "name": "Television Francaise 1 SA",
+   "yname": "TF1 SA",
    "score": 0.0
   },
   {
@@ -540,9 +766,33 @@
    "score": 0.0
   },
   {
+   "ticker": "600155.SS",
+   "name": "Polaris Bay Group Co Ltd",
+   "yname": "Huachuang Yunxin Digital Technology Co., Ltd.",
+   "score": 0.0
+  },
+  {
+   "ticker": "FRAS3.SA",
+   "name": "Fras-Le SA",
+   "yname": "Frasle Mobility S.A.",
+   "score": 0.0
+  },
+  {
+   "ticker": "086900.KQ",
+   "name": "Medytox Inc",
+   "yname": "Medy-Tox Inc.",
+   "score": 0.0
+  },
+  {
    "ticker": "026960.KS",
    "name": "Dongsuh Cos Inc",
    "yname": "Dong Suh Companies Inc.",
+   "score": 0.0
+  },
+  {
+   "ticker": "1U1.DE",
+   "name": "1&1 AG",
+   "yname": "1&1 AG",
    "score": 0.0
   },
   {
@@ -564,9 +814,27 @@
    "score": 0.33
   },
   {
+   "ticker": "000080.KS",
+   "name": "Hite Jinro Co Ltd",
+   "yname": "HITEJINRO Co., Ltd.",
+   "score": 0.0
+  },
+  {
+   "ticker": "8566.T",
+   "name": "Ricoh Leasing Co Ltd",
+   "yname": "RITRES Co., Ltd.",
+   "score": 0.0
+  },
+  {
    "ticker": "IEYHO.IS",
    "name": "Isiklar Enerji ve Yapi Holding A.S.",
    "yname": "Isiklar Enerji ve Yapi Holding A.S.",
+   "score": 0.0
+  },
+  {
+   "ticker": "WBC.JO",
+   "name": "WBC Holdings Pty Ltd",
+   "yname": "We Buy Cars Holdings Limited",
    "score": 0.0
   },
   {
@@ -576,14 +844,50 @@
    "score": 0.0
   },
   {
+   "ticker": "COHANCE.NS",
+   "name": "Suven Pharmaceuticals Ltd",
+   "yname": "Cohance Lifesciences Limited",
+   "score": 0.0
+  },
+  {
+   "ticker": "LWSA3.SA",
+   "name": "LWSA SA",
+   "yname": "Locaweb Serviços de Internet S.A.",
+   "score": 0.0
+  },
+  {
    "ticker": "ODINE.IS",
    "name": "Odine Solutions Teknoloji Ticaret ve Sanayi A.S.",
    "yname": "Odine Solutions Teknoloji Ticaret ve Sanayi A.S.",
    "score": 0.0
+  },
+  {
+   "ticker": "499790.KS",
+   "name": "GS P&L Co., Ltd.",
+   "yname": "GS P&L Co., Ltd.",
+   "score": 0.0
+  },
+  {
+   "ticker": "023160.KQ",
+   "name": "TK Corp",
+   "yname": "Tae Kwang Corporation",
+   "score": 0.0
+  },
+  {
+   "ticker": "4951.T",
+   "name": "ST Corp",
+   "yname": "S.T. Corporation",
+   "score": 0.0
+  },
+  {
+   "ticker": "9603.T",
+   "name": "HIS Co Ltd",
+   "yname": "H.I.S. Co., Ltd.",
+   "score": 0.0
   }
  ],
  "price_check": {
-  "geprueft": 3520,
-  "mit_kursen": 3520
+  "geprueft": 7402,
+  "mit_kursen": 7397
  }
 }

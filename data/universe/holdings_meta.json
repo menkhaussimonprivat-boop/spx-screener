@@ -6,7 +6,7 @@
  "port_id": "9679",
  "total": 3934,
  "n_items": 3934,
- "n_stocks": 3607,
+ "n_stocks": 7560,
  "kinds": {
   "EQ.STOCK": 3416,
   "CRNY": 41,
@@ -22,5 +22,59 @@
   "EQ.WRT": 1
  },
  "with_isin": 3603,
- "weight_sum": 98.761
+ "weight_sum": 98.761,
+ "funds": {
+  "W": {
+   "fund": "Vanguard FTSE All-World UCITS ETF (USD) Accumulating",
+   "currency": "USD",
+   "as_of": "2026-10-31",
+   "endpoint": "www.de.vanguard",
+   "port_id": "9679",
+   "total": 3934,
+   "n_items": 3934,
+   "n_stocks": 3607,
+   "kinds": {
+    "EQ.STOCK": 3416,
+    "CRNY": 41,
+    "CT.PORTSWAP": 13,
+    "DE.IND": 5,
+    "EQ.REIT": 88,
+    "EQ.PREF": 36,
+    "EQ.DRCPT": 24,
+    "CT.FOREX": 82,
+    "EQ.FSH": 40,
+    "CT.SPOT": 186,
+    "EQ.RIGHT": 2,
+    "EQ.WRT": 1
+   },
+   "with_isin": 3603,
+   "weight_sum": 98.761
+  },
+  "A": {
+   "fund": "Vanguard FTSE Global All Cap Index Fund GBP Acc",
+   "currency": "GBP",
+   "as_of": "2026-10-31",
+   "endpoint": "www.de.vanguard",
+   "port_id": "8617",
+   "total": 7556,
+   "n_items": 7556,
+   "n_stocks": 7313,
+   "kinds": {
+    "EQ.STOCK": 6860,
+    "CRNY": 41,
+    "MM.CASH": 46,
+    "DE.IND": 5,
+    "CT.PORTSWAP": 11,
+    "CT.FOREX": 140,
+    "EQ.REIT": 279,
+    "EQ.PREF": 46,
+    "EQ.DRCPT": 43,
+    "EQ.FSH": 76,
+    "EQ.RIGHT": 6,
+    "EQ.WRT": 3
+   },
+   "with_isin": 7305,
+   "weight_sum": 98.04
+  }
+ }
 }
