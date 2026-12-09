@@ -1,2 +1,2 @@
 Eine Änderung an dieser Datei startet den Workflow "Backtest" (siehe .github/workflows/backtest.yml).
-Letzte Anforderung: 2026-12-09, Kombinationsstudie für den Reiter Kombinationen und Yahoo-Zwischenspeicher im Backtest.
+Letzte Anforderung: 2026-12-09, neue Regeln lt_200w_value und lt_200w_sweep für die Kandidaten.
