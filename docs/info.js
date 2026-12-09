@@ -159,6 +159,11 @@
     bt_avg: ['Rendite je Kauf', 'Durchschnittliche Rendite je Kauf, mit Dividenden und nach 0,15 % Kosten je Kauf und Verkauf.'],
     bt_cagr: ['Depot pro Jahr', 'Rendite pro Jahr eines Depots mit höchstens 20 gleich großen Positionen, das nur nach dieser Regel kauft. Geld, das nicht investiert ist, bleibt unverzinst.'],
     bt_maxdd: ['Größter Rückgang', 'Der größte Rückgang des Depotwerts von einem früheren Höchststand.'],
+    cb_cases: ['Fälle', 'Zahl der Auslöser. Je Aktie zählt ein Signal höchstens alle drei Monate einmal, damit eine Phase mit Dauerfeuer nicht hundertfach in die Rechnung geht.'],
+    cb_points: ['Punkte', 'Rendite eines Kaufs minus die Rendite der Durchschnittsaktie über dieselben Tage, in Prozentpunkten, gemittelt über alle Auslöser, vor Handelskosten. Weil über tausend Zeilen verglichen werden, gilt ein Feld erst ab einem t-Wert von 3 als auffällig.'],
+    cb_timing: ['Zeitpunkt', 'Punkte des Signals minus die Punkte, die dieselben Aktien an Zufallstagen brachten (Renditen gemeinsam zeitlich verschoben). Zeigt, ob das Signal einen besseren Zeitpunkt trifft als der Zufall. Um null heißt: Der Vorsprung kam von den Aktien selbst oder vom Markt, nicht vom Signal.'],
+    cb_null: ['Zufallsprobe', 'Dieselben Auslöser, aber mit zeitlich verschobenen Renditen, 40 Mal. So viele Zeilen mit einem z-Wert ab 3 liefert der Zufall allein. Liegen die echten Treffer nicht klar darüber, ist nichts gezeigt.'],
+    cb_verdict: ['Urteil der Kombination', 'Mehrwert: Jeder Baustein bringt mit den anderen mehr als ohne sie, auch gegen die übrigen Tage derselben Absturzphase gemessen. Abstand trägt: Der Vorsprung kommt vom Abstand zum Durchschnitt. Nicht gesichert: Mindestens eine Prüfung (t-Wert, Zufallsprobe, Marktrisiko, jeder Zeitabschnitt, Zeit nach 2016 oder 2020) fällt durch.'],
     verdict: ['Urteil', 'Feste Schwellen. Gestützt: Vorteil in jedem Zeitabschnitt, t-Wert ab 2, auch nach Abzug des Marktrisikos. Hinweis: Vorteil in jedem Abschnitt, aber statistisch nicht gesichert. Nur Marktrisiko: Der Vorteil verschwindet nach Abzug des Marktrisikos. Schlechter: t-Wert unter −2.']
   };
 

@@ -23,7 +23,7 @@
   var LIMITS = [
     ['Nur heutige Indexmitglieder.', 'Firmen, die ausgeschieden oder untergegangen sind, fehlen. Das schönt vor allem Regeln, die abgestürzte Aktien kaufen: Die Pleiten nach dem Absturz sieht der Test nicht.'],
     ['Mehr Risiko statt mehr Können.', 'Tief gefallene Aktien schwanken stärker als der Markt, und die meisten Käufe fielen in Ausverkäufe, nach denen sich der Markt erholte. Ein großer Teil des Abstands ist deshalb der Lohn für mehr Risiko. Was nach Abzug bleibt, steht bei jeder Regel dabei.'],
-    ['Viele Versuche.', 'Insgesamt wurden rund 150 Varianten angesehen. Bei so vielen Versuchen wirken einzelne auch durch Zufall gut. Ein t-Wert um 2 ist deshalb ein Hinweis und kein Beweis.'],
+    ['Viele Versuche.', 'In diesem Backtest wurden rund 150 Varianten angesehen, in der Kombinationsstudie weitere über tausend. Bei so vielen Versuchen wirken einzelne auch durch Zufall gut. Ein t-Wert um 2 ist deshalb ein Hinweis und kein Beweis.'],
     ['Wenige Krisen tragen das Ergebnis.', 'Tiefe Abschläge entstehen fast nur in Ausverkäufen wie 2008, 2020 und 2022. Die Zahl unabhängiger Erfahrungen ist viel kleiner als die Zahl der Käufe.'],
     ['Die VH-Signale sind ein Nachbau.', 'Der Original-Indikator ist nicht öffentlich. Das Ergebnis gilt für die Nachbildung in diesem Screener.'],
     ['Elliott-Wellen sind Auslegungssache.', 'Geprüft wurde die mechanische Zählung des Indikators mit seinen Standardwerten, Woche für Woche mit dem Stand, den er damals anzeigte: bestätigte Wendepunkte plus das vorläufige Ende. Wer von Hand zählt, kommt zu anderen Wellen. Darüber sagt der Test nichts.'],
@@ -326,7 +326,7 @@
 
   return {
     de: de, signed: signed, pct: pct, deDate: deDate, daysText: daysText, marketWord: marketWord, list: list, ruleSentence: ruleSentence,
-    survivorSentence: survivorSentence, hitList: hitList, qualityNote: qualityNote, candidatesHtml: candidatesHtml, backtestHtml: backtestHtml, verdictGroups: verdictGroups,
+    esc: esc, survivorSentence: survivorSentence, hitList: hitList, qualityNote: qualityNote, candidatesHtml: candidatesHtml, backtestHtml: backtestHtml, verdictGroups: verdictGroups,
     curveConfig: curveConfig, mountBacktest: mountBacktest
   };
 });

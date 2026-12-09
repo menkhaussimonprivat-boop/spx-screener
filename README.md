@@ -61,8 +61,9 @@ GitHub dir eine E-Mail.
 
 - **Ansichten** (Reiter oben): Signale, Bewertung, Qualität, VH-System, Technik. Jede Ansicht hat eigene
   Spalten und eine eigene Sortierung. Ein Klick auf eine Spaltenüberschrift sortiert um.
-- **Kandidaten** und **Backtest** (erster und letzter Reiter): siehe die beiden Abschnitte weiter unten.
+- **Kandidaten** und **Backtest** (erster und vorletzter Reiter): siehe die beiden Abschnitte weiter unten.
 - **Makro**: die Marktlage in 14 Kennzahlen, siehe den Abschnitt „Der Reiter Makro“.
+- **Kombinationen** (nach dem Backtest): was jedes Signal allein und in Kombination bringt, siehe den Abschnitt „Backtest“.
 - **Signal-Streifen**: ein Feld je Signal. Hohe Felder stehen für Wochensignale, niedrige für Tagessignale.
   Violett: VH-System. Türkis: RSI. Bernstein: Durchschnitte. Rot: Volumen.
 - **Farben**: Dieselben vier Farben stehen im Filter und unter den passenden Spaltenüberschriften. Eine farbig
@@ -443,6 +444,18 @@ speichert den Bericht. Er dauert 20 bis 30 Minuten. Sinnvoll etwa einmal im Jahr
 in `config.yaml`. Der tägliche Lauf übernimmt danach die Regeln mit bestandenem Urteil von selbst.
 Die Regeln selbst stehen in `screener/strategies.py`.
 
+**Kombinationsstudie** (`screener/combos.py`, Reiter **Kombinationen**): Der Backtest prüft feste Regeln. Die Studie prüft zusätzlich
+jedes Signal einzeln, jedes Paar und jeden Dreier aus 24 Bausteinen: RSI-Divergenz, Abstand zu SMA 50, 100 und 200 (Tag und Woche),
+Volume Hole, Fair Value, Qualitätsscore, Liquidity Sweep (auch im Auf- oder Abwärtstrend und im blauen oder roten Band) und die roten
+Balken unter der Hälfte. Zu jeder Zeile steht der Vorsprung zur Durchschnittsaktie nach 1 Woche bis 24 Monaten. Drei Schutzmaßnahmen
+gegen Zufallstreffer bei rund 1.300 Zeilen: die Verschiebeprobe (dieselben Auslöser mit Renditen von einem anderen Zeitpunkt), die Trennung
+in eine frühe und eine späte Hälfte und der Mehrwert je Baustein (mit ihm besser als ohne ihn).
+
+Der Workflow *Backtest* rechnet die Studie nach dem Backtest mit denselben Reihen (eine Minute mehr) und speichert die Kurzfassung
+`docs/data/combos.json` (rund 140 KB: alle Einzelsignale, je Haltedauer die besten Kombinationen und jede mit Mehrwert). Der volle Bericht mit allen
+Zeilen ist mehrere Megabyte groß und bleibt im Lauf: Die Zusammenfassung des Laufs nennt die besten Zeilen, alle gibt der lokale Befehl unten aus. Scheitert die Studie, wird der Backtest trotzdem gespeichert. Der Reiter
+stellt Sechs- und Zwölfmonats-Haltedauer voran, kurze Zeiträume stehen als Zusatz. Seine Aussagen zählt er aus der Datei, er behauptet nichts Festes.
+
 ## Einstellungen ändern
 
 Alle Schwellen stehen in `config.yaml` (direkt auf GitHub bearbeitbar: Datei öffnen → Stift-Symbol).
@@ -480,6 +493,7 @@ Backtest lokal (braucht die exportierte Kurshistorie, etwa 40 MB):
 ```bash
 python -m screener.export_prices --out export --start 2005-01-01 --sec-years 20
 python -m screener.backtest --data export --features export/features.npz --cross-check
+python -m screener.combos --data export --features export/features.npz --out /tmp/combos.json     # Kombinationsstudie, etwa eine Minute; mit --web die Kurzfassung für das Dashboard
 ```
 
 Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
@@ -528,7 +542,7 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 - **Der Backtest kennt nur heutige Indexmitglieder.** Firmen, die ausgeschieden oder untergegangen sind, fehlen.
   Das schönt vor allem Regeln, die abgestürzte Aktien kaufen. Der Bericht nennt je Regel, wie viele unsichtbare
   Totalverluste den Vorteil aufbrauchen würden.
-- **Der Backtest hat viele Varianten gesehen**, rund 150. Einzelne gute Ergebnisse entstehen dann auch durch Zufall.
+- **Der Backtest hat viele Varianten gesehen**, rund 150, die Kombinationsstudie weitere über tausend. Einzelne gute Ergebnisse entstehen dann auch durch Zufall.
   Kein Ergebnis dort ist ein Beweis, und keines sagt, was künftig geschieht.
 - **Kandidaten sind keine Empfehlungen.** Die Regeln kaufen Aktien, die tief gefallen sind und stärker schwanken
   als der Markt. Im Test endete etwa jeder vierte bis dritte Kauf im Minus.
@@ -578,7 +592,8 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `screener/macro.py`, `docs/macro.js` | Reiter Makro: Quellen und Rechnung, Darstellung |
 | `docs/info.js` | die Erklärungen hinter den Info-Symbolen: je Kennzahl die Rechenweise |
 | `docs/strategies.js` | die Seiten Kandidaten und Backtest |
-| `docs/data/backtest.json`, `candidates.json` | Backtest-Bericht und Kandidaten des letzten Laufs |
+| `screener/combos.py`, `docs/combos.js` | Kombinationsstudie: Rechnung und Kurzfassung, Darstellung im Reiter Kombinationen |
+| `docs/data/backtest.json`, `combos.json`, `candidates.json` | Backtest-Bericht, Kurzfassung der Kombinationsstudie und Kandidaten des letzten Laufs |
 | `docs/data/status.json`, `signals_history.csv` | Kurzfassung des letzten Laufs (Abdeckung je Land, Abrufe, Hinweise) und Signal-Protokoll |
 | `data/state/macro/` | letzter Rohstand je Makro-Quelle |
 | `docs/data/latest.json`, `latest.csv`, `detail/`, `macro.json` | Ergebnis des letzten Laufs, Zeitreihen je Aktie und Makro-Kennzahlen: bei jedem Lauf neu erzeugt und veröffentlicht, nicht im Repository |

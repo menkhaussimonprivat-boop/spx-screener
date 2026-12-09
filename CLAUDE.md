@@ -12,12 +12,13 @@ Ausführliche Beschreibung für Nutzer: `README.md`. Einstellungen: `config.yaml
 - `fundamentals.py`, `sec.py`, `yfund.py`, `estimates.py`: Qualitätsscore, KGV, Fair Value und ihre Quellen (SEC, Yahoo)
 - `prices.py`, `universe.py`, `holdings.py`, `symbols.py`: Kurse, Aktienliste, Bestände beider Vanguard-Fonds und Zuordnung zu Yahoo-Kürzeln
 - `strategies.py`, `backtest.py`, `pit.py`, `export_prices.py`: geprüfte Regeln, Backtest, Bilanzdaten zum damaligen Wissensstand
+- `combos.py`: Kombinationsstudie (Einzelsignale, Paare, Dreier, Haltehorizonte 1 Woche bis 24 Monate); `python -m screener.combos --data … --out … [--web docs/data/combos.json]`; `--web` schreibt die gekürzte Fassung für das Dashboard
 - `candidates.py`, `notify.py`: Kandidaten des Tages und die E-Mail
 - `macro.py`: Makro-Indikatoren (`docs/data/macro.json`), letzter Rohstand je Quelle in `data/state/macro/`
 - `store.py`: Zwischenspeicher mit einer Datei je Aktie; `demo.py`: erfundene Beispieldaten (DEMO01 …)
 
 **`docs/`** – das Dashboard, statisches HTML/JS ohne Build-Schritt und ohne Fremdbibliothek
-- `index.html`, `logic.js` (Filter/Sortierung ohne DOM), `stock.js` und `charts.js` (Aktienseite), `info.js` (Erklärtexte), `strategies.js` (Kandidaten, Backtest), `macro.js` (Reiter Makro), `watchlists.js` (Watchlists im Browser, `localStorage`, ohne DOM)
+- `index.html`, `logic.js` (Filter/Sortierung ohne DOM), `stock.js` und `charts.js` (Aktienseite), `info.js` (Erklärtexte), `strategies.js` (Kandidaten, Backtest), `combos.js` (Reiter Kombinationen, Textbausteine aus `docs/data/combos.json`), `macro.js` (Reiter Makro), `watchlists.js` (Watchlists im Browser, `localStorage`, ohne DOM)
 - `docs/data/`: Ergebnisse der Läufe, vom Bot geschrieben (`latest.*`, `macro.json` und `detail/` sind in `.gitignore`)
 
 **`tests/`** – pytest für `screener/` (`test_*.py`, Fixtures in `tests/fixtures/`), `node:test` für `docs/` (`*.test.js`).
@@ -25,7 +26,7 @@ Ausführliche Beschreibung für Nutzer: `README.md`. Einstellungen: `config.yaml
 
 **Workflows** (`.github/workflows/`), jeweils auch über *Run workflow* und über eine Änderung an der passenden `.github/*.request` startbar:
 - `screener.yml` – täglicher Lauf Mo–Fr 22:37 UTC, committet „Daten vom …“ auf `main` und veröffentlicht das Dashboard
-- `backtest.yml` – rechnet den Backtest neu und committet `docs/data/backtest.json`
+- `backtest.yml` – rechnet den Backtest neu und committet `docs/data/backtest.json`; danach die Kombinationsstudie (darf scheitern) und `docs/data/combos.json`
 - `universe.yml` – holt samstags die Bestände beider Fonds, ordnet neue Titel zu (höchstens 75 Minuten Suche, der Rest im nächsten Lauf) und committet `data/universe/`
 
 ## Testen

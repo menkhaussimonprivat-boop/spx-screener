@@ -452,7 +452,7 @@ nw-x { white-space: nowrap; }
 @media (min-width: 900px) { .rail-foot .apply { display: none; } .rail-foot { padding-top: 14px; } }
 @media (prefers-reduced-motion: no-preference) { dialog[open] { animation: rise .16s ease-out; } }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-/* Seiten: Kandidaten und Backtest */
+/* Seiten: Kandidaten, Backtest und Kombinationen */
 body.is-page .rail, body.is-page #filterBtn, body.is-page .sortbox, body.is-page .count, body.is-page .foot { display: none; }
 body.is-page .layout { grid-template-columns: minmax(0, 1fr); }
 body.is-page main { padding-left: 20px; }
@@ -697,6 +697,7 @@ body.is-page #wlbar { display: none; }
 <script src="stock.js"></script>
 <script src="strategies.js"></script>
 <script src="macro.js"></script>
+<script src="combos.js"></script>
 <script>
 (function () {
   'use strict';
@@ -860,8 +861,8 @@ body.is-page #wlbar { display: none; }
     var l = wlActive();
     return l ? l.tickers.map(function (t) { return BY_TICKER[t]; }).filter(Boolean) : ROWS;
   }
-  /* Kandidaten, Makro und Backtest sind eigene Seiten: ohne Filter, mit eigenen Daten, die erst beim Öffnen geladen werden. */
-  var PAGES = { kandidaten: { label: 'Kandidaten', file: 'data/candidates.json' }, makro: { label: 'Makro', file: 'data/macro.json' }, backtest: { label: 'Backtest', file: 'data/backtest.json' } };
+  /* Kandidaten, Makro, Backtest und Kombinationen sind eigene Seiten: ohne Filter, mit eigenen Daten, die erst beim Öffnen geladen werden. */
+  var PAGES = { kandidaten: { label: 'Kandidaten', file: 'data/candidates.json' }, makro: { label: 'Makro', file: 'data/macro.json' }, backtest: { label: 'Backtest', file: 'data/backtest.json' }, kombinationen: { label: 'Kombinationen', file: 'data/combos.json' } };
   var PAGE_DATA = {};
   function loadPage(name) {
     if (!(name in PAGE_DATA)) {
@@ -880,6 +881,13 @@ body.is-page #wlbar { display: none; }
         if (STATE.view !== name) return;
         out.innerHTML = window.ScreenerMacro.html(d);
         window.ScreenerMacro.mount(out, d, window.ScreenerCharts);
+      });
+      return;
+    }
+    if (name === 'kombinationen') {
+      loadPage(name).then(function (d) {
+        if (STATE.view !== name) return;
+        out.innerHTML = window.ScreenerCombos.html(d);
       });
       return;
     }
@@ -1291,7 +1299,7 @@ body.is-page #wlbar { display: none; }
     /* Die All-Cap-Liste lässt sich in config.yaml abwählen; dann bliebe die Auswahl leer. */
     $('filters').liste.querySelector('option[value="A"]').hidden = !ROWS.some(function (r) { return String(r.idx || '').indexOf('A') >= 0; });
     function tabBtn(k, label) { return '<button type="button" role="tab" data-view="' + k + '">' + esc(label) + '</button>'; }
-    $('tabs').innerHTML = tabBtn('kandidaten', PAGES.kandidaten.label) + Object.keys(VIEWS).map(function (k) { return tabBtn(k, VIEWS[k].label); }).join('') + tabBtn('makro', PAGES.makro.label) + tabBtn('backtest', PAGES.backtest.label);
+    $('tabs').innerHTML = tabBtn('kandidaten', PAGES.kandidaten.label) + Object.keys(VIEWS).map(function (k) { return tabBtn(k, VIEWS[k].label); }).join('') + tabBtn('makro', PAGES.makro.label) + tabBtn('backtest', PAGES.backtest.label) + tabBtn('kombinationen', PAGES.kombinationen.label);
   }
   function formToState() {
     var fm = $('filters'), f = STATE.filter;

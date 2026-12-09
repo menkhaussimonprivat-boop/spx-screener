@@ -2,8 +2,10 @@ name: Backtest
 
 # Prüft die Strategien neu: Kurshistorie seit 2005 laden, alle Regeln rechnen und den Bericht
 # docs/data/backtest.json speichern. Der tägliche Lauf liest den Bericht und wählt danach die Kandidaten aus.
+# Danach rechnet die Kombinationsstudie (Einzelsignale, Paare und Dreier) mit denselben Daten und schreibt die Kurzfassung
+# docs/data/combos.json für den Reiter "Kombinationen". Sie ist eine Zugabe: Scheitert sie, wird der Backtest trotzdem gespeichert.
 # Start: von Hand über "Run workflow" oder durch eine Änderung an der Datei .github/backtest.request.
-# Dauer: etwa 20 bis 30 Minuten. Das Dashboard zeigt den neuen Bericht nach dem nächsten Screener-Lauf.
+# Dauer: etwa 20 bis 30 Minuten, die Kombinationsstudie braucht danach rund eine Minute. Das Dashboard zeigt den neuen Bericht nach dem nächsten Screener-Lauf.
 
 on:
   workflow_dispatch:
@@ -44,13 +46,22 @@ jobs:
         run: python -m screener.export_prices --out "$RUNNER_TEMP/export" --start 2005-01-01 --sec-years 20
 
       - name: Strategien rechnen
-        run: python -m screener.backtest --data "$RUNNER_TEMP/export" --cross-check --out docs/data/backtest.json
+        run: python -m screener.backtest --data "$RUNNER_TEMP/export" --features "$RUNNER_TEMP/features.npz" --cross-check --out docs/data/backtest.json
+
+      # Die Reihen (Abstände, Hole, Sweep …) liegen schon im Zwischenspeicher des Backtests und werden nicht noch einmal gerechnet.
+      # Der volle Bericht ist mehrere Megabyte groß und bleibt im Lauf; ins Repository kommt nur die Kurzfassung.
+      - name: Kombinationen rechnen
+        continue-on-error: true
+        run: python -m screener.combos --data "$RUNNER_TEMP/export" --features "$RUNNER_TEMP/features.npz" --out "$RUNNER_TEMP/combos_full.json" --web docs/data/combos.json
 
       - name: Bericht im Repository speichern
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- docs/data/backtest.json
+          # Die Kombinationsstudie darf fehlen (sie lief nicht oder scheiterte): Dann bleibt die Kurzfassung vom letzten Mal stehen.
+          for f in docs/data/backtest.json docs/data/combos.json; do
+            if [ -e "$f" ]; then git add -- "$f"; fi
+          done
           if git diff --cached --quiet; then
             echo "Keine Änderungen"
             exit 0
