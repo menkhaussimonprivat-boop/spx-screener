@@ -22,6 +22,7 @@ WEEKLY_EVENTS = ["vh_s1_w", "vh_step_w", "vh_up_w", "sweep_w", "rsi_div_w", "cap
 PANIC_DD = -20.0            # Marktpanik: Die Durchschnittsaktie steht so viele Prozent unter ihrem 1-Jahres-Hoch
 QUALITY_MIN = 5             # von 7 historischen Kriterien
 FUND_START = "2013-01-01"   # ab hier liegen für fast alle Firmen genug gemeldete Jahre vor
+FV_GAP = 30.0               # »mindestens so viele Prozent unter dem Fair Value« bei der Regel am 200-Wochen-Schnitt
 
 VERDICTS = {
     "gestuetzt": "Gestützt",
@@ -65,8 +66,9 @@ def context(D: bt.Data, F: dict[str, np.ndarray], cfg: dict, market_cols: np.nda
         act = act + (F["rsi_w"] < float(sc["rsi_w_oversold"])).astype(np.int8) + (d200 <= thr).astype(np.int8) \
             + (d50 <= thr).astype(np.int8) + (d100 <= thr).astype(np.int8)
         any50 = (d200 <= thr) | (d50 <= thr) | (d100 <= thr)
+        near200 = d200 <= float(sc["near_sma_pct"])         # nahe oder unter dem 200-Wochen-Schnitt (ohne Schnitt: falsch)
     dd_avg = market_state(D, market_cols)
-    return {"ups": ups, "q5": q5, "q6": q6, "act": act, "any50": any50, "d200": d200, "d50": d50, "d100": d100,
+    return {"ups": ups, "q5": q5, "q6": q6, "act": act, "any50": any50, "near200": near200, "d200": d200, "d50": d50, "d100": d100,
             "rank_q": np.nan_to_num(qh, nan=0.0) * 1000.0 + np.clip(np.nan_to_num(ups, nan=0.0), -100, 300),
             "deep": -np.nan_to_num(d200, nan=0.0), "dd_avg": dd_avg, "panic": dd_avg <= PANIC_DD, "thr": thr}
 
@@ -81,8 +83,16 @@ def build(D: bt.Data, F: dict[str, np.ndarray], cfg: dict, control: bool = True,
     caps = F["capit_d"] | F["capit_w"]
     vh = {"vh": True, "group": "VH-System"}
     A200, A50, A100 = ("200-Wochen-Schnitt", d200), ("50-Wochen-Schnitt", X["d50"]), ("100-Tage-Schnitt", d100)
+    sc = cfg["signals"]
+    near, rd, rw = float(sc["near_sma_pct"]), int(sc["recent_days"]), int(sc["recent_weeks"])
     with np.errstate(invalid="ignore"):
         two = F["fv_m_n"] >= 2
+        # 30 % unter dem Fair Value heißt: Kurs höchstens 70 % davon, also Fair Value / Kurs − 1 ≥ 43 % (wie fair_value_gap in combos.py)
+        near_value = X["near200"] & (ups >= 100.0 / (1.0 - FV_GAP / 100.0) - 100.0) & two
+        # Der Abstand zum Wochen-Schnitt ändert sich nur zum Wochenschluss: Ein Sweep mitten in der Woche trifft noch den Stand der Vorwoche.
+        # Deshalb zählt ein Sweep, der »kürzlich« war (wie bei den Signalen im Screener), und die Aktie ist nahe am Schnitt, sobald beides gilt.
+        # Gekauft wird am ersten Tag, an dem beides gilt (steigende Flanke): Ein zweiter Sweep wenige Tage später bleibt derselbe Anlass.
+        near_sweep = bt.starts(X["near200"] & (bt.recent(F["sweep_d"], rd) | bt.recent(F["sweep_w"], rw * 5)), 1)
         L = [
             S("sw_ladder_d", "VH-Leiter (Tag)", "swing",
               "Kauf beim S1-Signal mit 30 % der Position, Nachkauf bei S2, S3 und S4 (25/25/20 %). Verkauf, sobald der Kurs unter dem "
@@ -142,6 +152,16 @@ def build(D: bt.Data, F: dict[str, np.ndarray], cfg: dict, control: bool = True,
               "liegt. Verkauf beim Erreichen des Fair Value, spätestens nach 24 Monaten.",
               bt.starts(q6 & (ups >= 100 / 3) & two, 60), exit=(ups <= 0), max_hold=504, start=FUND_START, rank=ups,
               info={"hold": "bis zu 24 Monate", "group": "Bewertung"}),
+            S("lt_200w_value", f"Nahe am 200-Wochen-Schnitt, {FV_GAP:g} % unter Fair Value", "lang",
+              f"Kauf, sobald der Kurs höchstens {near:g} % über seinem 200-Wochen-Durchschnitt oder darunter liegt und mindestens {FV_GAP:g} % unter dem "
+              "Fair Value aus historischen Multiplikatoren (mindestens zwei Methoden). Verkauf beim Erreichen des Fair Value, spätestens nach 24 Monaten.",
+              bt.starts(near_value, 60), exit=(ups <= 0), max_hold=504, start=FUND_START, rank=ups,
+              info={"hold": "bis zu 24 Monate", "group": "Durchschnitte", "dists": [A200], "state": near_value}),
+            S("lt_200w_sweep", "Nahe am 200-Wochen-Schnitt mit Sweep nach unten", "lang",
+              f"Kauf, wenn der Kurs höchstens {near:g} % über seinem 200-Wochen-Durchschnitt oder darunter liegt und in den letzten {rd} Handelstagen "
+              f"(bei der Wochenkerze: {rw} Wochen) ein Liquidity Sweep nach unten stattfand: Der Kurs sticht unter ein früheres Swing-Tief und schließt wieder "
+              "darüber. Verkauf nach 12 Monaten.",
+              near_sweep, max_hold=252, rank=X["deep"], info={**vh, "hold": "12 Monate", "group": "Durchschnitte", "dists": [A200]}),
             S("lt_quality", "Qualität allein", "lang",
               f"Kauf, sobald mindestens {QUALITY_MIN + 1} der 7 historischen Qualitätskriterien erfüllt sind. Verkauf, wenn es weniger als {QUALITY_MIN} sind.",
               bt.starts(q6, 20), exit=(F["qh"] < QUALITY_MIN), max_hold=100000, start=FUND_START, rank=X["rank_q"],

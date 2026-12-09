@@ -471,3 +471,100 @@ def test_rules_whose_condition_still_holds_count_as_further_hits(world_div):
     cfg["candidates"]["extra"] = []
     plain = candidates.find(cfg, uni, {**px, "DEMO05": low}, sec_cache, yh, rows, REPORT, None)
     assert "DEMO05" not in {i["ticker"] for i in plain["items"]}
+
+
+# ── Eigene Regeln am 200-Wochen-Schnitt: Fair Value und Sweep ──
+
+NEW_RULES = [{**setup("lt_200w_value", feeds=False, code="kein_vorteil"), "name": "Nahe am 200-Wochen-Schnitt, 30 % unter Fair Value"},
+             {**setup("lt_200w_sweep", feeds=False, code="kein_vorteil"), "name": "Nahe am 200-Wochen-Schnitt mit Sweep nach unten", "vh": True}]
+NEW_REPORT = {**DIV_REPORT, "strategies": DIV_REPORT["strategies"] + NEW_RULES}
+
+
+def force_signals(monkeypatch, ticker: str, fair_value: bool = True, sweep_back: int | None = None):
+    """Die erfundenen Bilanzen liefern keinen Fair Value und der Kurs keinen Sweep zur rechten Zeit: beides für eine Aktie von Hand setzen."""
+    from screener import backtest as bt
+
+    real = bt.build_features
+
+    def patched(D, *args, **kwargs):
+        F = real(D, *args, **kwargs)
+        j = list(D.tickers).index(ticker)
+        if fair_value:
+            F["fv_m"][:, j], F["fv_m_n"][:, j] = 1.0e6, 3             # Fair Value weit über dem Kurs, drei Methoden
+        if sweep_back is not None:
+            F["sweep_d"][-sweep_back, j] = True
+        return F
+
+    monkeypatch.setattr(bt, "build_features", patched)
+
+
+def test_two_new_rules_and_an_old_one_at_once_are_counted_and_named(world, monkeypatch):
+    """Absturz unter den 200-Wochen-Schnitt, dabei ein Sweep, und weit unter dem Fair Value: Alle drei Gründe stehen bei der Aktie."""
+    force_signals(monkeypatch, "DEMO02", sweep_back=1)       # der Abstand zum Wochen-Schnitt ändert sich nur freitags, hier am letzten Tag
+    cfg = config.load_config(None)
+    cfg["candidates"]["extra"] = ["lt_200w_value", "lt_200w_sweep"]
+    cand = find(world, cfg, NEW_REPORT, prev={"date": "2000-01-01", "items": []})
+    it = {i["ticker"]: i for i in cand["items"]}["DEMO02"]
+    got = {s["key"]: s for s in it["setups"]}
+    assert {"lt_any50", "lt_200w_value", "lt_200w_sweep"} <= set(got)
+    assert all(got[k]["what"] == "200-Wochen-Schnitt" and got[k]["dist"] < 0 and got[k]["hits"] == [] for k in ("lt_200w_value", "lt_200w_sweep"))
+    assert it["n_hits"] == sum(max(1, len(s["hits"])) for s in it["setups"]) + len(it["also"]) >= 3 and cand["n_multi"] >= 1
+    assert {"lt_200w_value", "lt_200w_sweep"} <= {s["key"] for s in cand["setups"] if s["chosen"]}
+    assert cand["items"][0]["ticker"] == "DEMO02"                                    # Mehrfach-Treffer stehen vorn
+
+    _subject, text, body = notify.compose(run.clean(cand), {}, cfg)
+    block = text[text.index("DEMO02 ·"):]
+    block = block[:block.index("\n\n")]
+    assert f"Mehrfach-Treffer: {it['n_hits']} Gründe zugleich." in block
+    assert "Nahe am 200-Wochen-Schnitt, 30 % unter Fair Value" in block and "Nahe am 200-Wochen-Schnitt mit Sweep nach unten" in block
+    assert "Wochen-RSI" not in block                                                 # die neuen Regeln haben einen Abstand zum Schnitt
+    assert "<b>Mehrfach-Treffer:" in body
+
+
+def test_sweep_far_from_the_average_is_no_candidate(world, monkeypatch):
+    """Ein Sweep allein genügt nicht: Dieselbe Bedingung löst bei einer Aktie nahe am 200-Wochen-Schnitt aus, bei einer hoch darüber nicht."""
+    force_signals(monkeypatch, "DEMO01", fair_value=False, sweep_back=1)       # nahe am Schnitt (siehe near200 in der Vorlage)
+    force_signals(monkeypatch, "DEMO06", fair_value=False, sweep_back=1)       # weit darüber
+    cfg = config.load_config(None)
+    cfg["candidates"]["extra"] = ["lt_200w_sweep"]
+    cand = find(world, cfg, NEW_REPORT)
+    keys = {i["ticker"]: {s["key"] for s in i["setups"]} for i in cand["items"]}
+    assert "lt_200w_sweep" in keys["DEMO01"] and "DEMO06" not in keys
+    assert next(i for i in cand["items"] if i["ticker"] == "DEMO01")["dist200"] <= cfg["signals"]["near_sma_pct"]
+
+
+def test_fair_value_rule_still_holding_counts_as_further_hit(world_div, monkeypatch):
+    """Der Auslöser der Regel liegt Monate zurück, ihre Bedingung gilt heute noch: Sie steht unter »Weiter erfüllt«, ohne eine Schwelle zu brauchen."""
+    uni, px, sec_cache, yh, rows = world_div
+    low = px["DEMO05"].copy()
+    for col in ("Open", "High", "Low", "Close"):
+        low.iloc[-200:, low.columns.get_loc(col)] = low[col].iloc[-200:] * 0.3
+    force_signals(monkeypatch, "DEMO05")
+    cfg = config.load_config(None)
+    cfg["candidates"]["extra"] = ["lt_div_w", "lt_200w_value"]
+    cand = candidates.find(cfg, uni, {**px, "DEMO05": low}, sec_cache, yh, rows, NEW_REPORT, prev={"date": "2000-01-01", "items": []})
+    it = {i["ticker"]: i for i in cand["items"]}["DEMO05"]
+    assert [s["key"] for s in it["setups"]] == ["lt_div_w"]
+    also = {a["key"]: a for a in it["also"]}
+    assert list(also) == ["lt_any50", "lt_200w40", "lt_200w_value"]
+    assert also["lt_200w_value"]["hits"] == [] and also["lt_200w_value"]["what"] == "200-Wochen-Schnitt" and also["lt_200w_value"]["dist"] < 0
+    assert it["n_hits"] == 4
+    _subject, text, _body = notify.compose(run.clean(cand), {}, cfg)
+    block = text[text.index("DEMO05 ·"):]
+    assert "Weiter erfüllt: Regel lt_any50, Regel lt_200w40 und Nahe am 200-Wochen-Schnitt, 30 % unter Fair Value." in block[:block.index("\n\n")]
+
+
+def test_rules_without_a_trigger_level_stay_out_of_the_near_list(world, monkeypatch):
+    force_signals(monkeypatch, "DEMO01")
+    cfg = config.load_config(None)
+    cfg["candidates"]["extra"] = ["lt_200w_value", "lt_200w_sweep"]
+    cand = find(world, cfg, NEW_REPORT)
+    assert not {n["key"] for n in cand["near"]} & {"lt_200w_value", "lt_200w_sweep"}
+
+
+def test_a_rule_missing_in_the_report_is_reported_in_the_log(caplog):
+    cfg = config.load_config(None)
+    cfg["candidates"]["extra"] = ["lt_200w_value"]
+    with caplog.at_level("WARNING", logger="screener.candidates"):
+        assert [s["key"] for s in candidates.feeding(REPORT, cfg)] == ["lt_any50", "lt_200w40"]
+    assert "lt_200w_value" in caplog.text and "Backtest neu rechnen" in caplog.text

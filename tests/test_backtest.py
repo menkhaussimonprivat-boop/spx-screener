@@ -237,7 +237,7 @@ def test_fixed_strategy_list_runs_on_demo_data():
     F = bt.build_features(D, sec_cache, yh, cfg)
     report = strategies.run_all(D, F, cfg)
     keys = [s["key"] for s in report["strategies"]]
-    assert len(keys) == len(set(keys)) and {"ctl_random", "lt_any50", "lt_div_w"} <= set(keys)
+    assert len(keys) == len(set(keys)) and {"ctl_random", "lt_any50", "lt_div_w", "lt_200w_value", "lt_200w_sweep"} <= set(keys)
     assert len(report["signals"]) == 16 + 10 and len(report["levels"]) == 12       # 16 Screener-Signale, 10 aus Elliott und Fibonacci
     assert {"ew3_l", "ew4_s", "fib62"} <= {s["code"] for s in report["signals"]}
     assert {"ew_w3", "ew_w4_sys", "fib_50"} <= set(keys)
@@ -246,6 +246,40 @@ def test_fixed_strategy_list_runs_on_demo_data():
         assert len(s["curve"]) == len(report["bench"][s["start"]]["t"])
     import json
     json.dumps(bt.clean(report))                 # der Bericht muss sich als JSON schreiben lassen
+
+
+def test_rules_at_the_200_week_average_need_both_conditions():
+    """Nahe am oder unter dem 200-Wochen-Schnitt (höchstens 5 % darüber), dazu Fair Value oder Sweep. Sechs Aktien, bei den meisten fehlt eine Bedingung."""
+    T, N = 12, 6
+    D = make_data(np.full((T, N), 100.0))
+    F = {k: np.zeros((T, N), dtype=bool) for k in bt.EVENTS + bt.EW_EVENTS}
+    F.update({k: np.full((T, N), np.nan, dtype=np.float32) for k in bt.LEVELS + bt.EW_LEVELS + ["qh", "qh_n", "fv_m", "fv_m_n"]})
+    F["sma200w_dist"][:] = [4.0, 6.0, -20.0, 4.0, 4.0, 4.0]       # nahe, zu weit darüber, tief darunter, nahe, nahe, nahe
+    F["sma200w_dist"][:6, 4] = 12.0                                # Aktie 4 liegt erst ab Tag 6 nahe (der Abstand ändert sich am Wochenschluss)
+    F["sma200w_dist"][:8, 5] = 12.0                                # Aktie 5 erst ab Tag 8
+    F["fv_m"][:] = [143.0, 143.0, 143.0, 142.0, 143.0, 143.0]      # 143 = 30 % unter dem Fair Value (100 ≤ 0,7 · 143), 142 knapp nicht
+    F["fv_m_n"][:] = 2
+    F["sweep_d"][5, [0, 1, 3, 4]] = True                           # Sweep am Tag 5 bei vier Aktien
+    F["sweep_d"][0, 5] = True                                      # bei Aktie 5 schon am Tag 0: bis sie nahe liegt, ist er nicht mehr aktuell
+    F["sweep_w"][8, 2] = True                                      # bei Aktie 2 ein Wochen-Sweep am Tag 8
+    cfg = config.load_config(None)
+    L, X = strategies.build(D, F, cfg, control=False)
+    by = {s.key: s for s in L}
+
+    value, sweep = by["lt_200w_value"], by["lt_200w_sweep"]
+    assert np.flatnonzero(value.entry.any(axis=0)).tolist() == [0, 2, 4, 5]          # 1: zu weit über dem Schnitt, 3: Fair Value knapp verfehlt
+    assert [np.flatnonzero(value.entry[:, j]).tolist() for j in (0, 2, 4, 5)] == [[0], [0], [6], [8]]       # der erste Tag des Zustands
+    assert value.info["state"][-1].tolist() == [True, False, True, False, True, True]  # solange es gilt, zählt die Regel als »weiter erfüllt«
+    assert value.exit is not None and value.max_hold == 504 and value.kind == "lang"
+
+    assert np.flatnonzero(sweep.entry.any(axis=0)).tolist() == [0, 2, 3, 4]          # 1 zu weit über dem Schnitt, 5: Sweep zu lange her
+    assert [np.flatnonzero(sweep.entry[:, j]).tolist() for j in (0, 2, 3, 4)] == [[5], [8], [5], [6]]       # bei 4: Sweep an Tag 5, nahe ab Tag 6
+    assert sweep.info["vh"] is True                                                    # der Sweep kommt aus dem VH-System, der Lauf muss es rechnen
+    assert "state" not in sweep.info and "trigger" not in sweep.info                   # ein Ereignis gilt nicht »weiter«, und es gibt keine Schwelle zum Annähern
+
+    cfg["signals"]["near_sma_pct"] = 8.0                                               # die Nähe lässt sich einstellen
+    L2, _ = strategies.build(D, F, cfg, control=False)
+    assert np.flatnonzero({s.key: s for s in L2}["lt_200w_sweep"].entry.any(axis=0)).tolist() == [0, 1, 2, 3, 4]
 
 
 def test_load_yahoo_reads_the_folder_with_one_file_per_stock(tmp_path):

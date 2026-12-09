@@ -38,6 +38,10 @@ def feeding(report: dict | None, cfg: dict) -> list[dict]:
         base = [s for s in all_strategies if (s.get("verdict") or {}).get("feeds")]
     have = {s["key"] for s in base}
     extra = set(cfg["candidates"].get("extra") or []) - have
+    if missing := extra - {s["key"] for s in all_strategies}:
+        # Eine Regel kennt der Lauf erst, wenn der Backtest sie gerechnet hat: Er liefert Urteil und Zahlen, die Mail und Dashboard zeigen.
+        log.warning("Regeln aus candidates.extra fehlen im Backtest-Bericht und liefern noch keine Kandidaten (Backtest neu rechnen): %s",
+                    ", ".join(sorted(missing)))
     return base + [{**s, "chosen": True} for s in all_strategies if s["key"] in extra]
 
 
@@ -183,6 +187,13 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
             need = st.info.get("need") if st is not None else None
             if st is None or meta["key"] in fired or (need is not None and not need[last_of[j], j]):
                 continue
+            state = st.info.get("state")
+            if state is not None:
+                # Regel mit eigener Bedingung (etwa Abstand zum Schnitt und zum Fair Value zugleich): zählt, solange sie heute gilt
+                if state[last_of[j], j]:
+                    d, what = deepest(st, int(j))
+                    it["also"].append({"key": meta["key"], "dist": d, "what": what, "hits": []})
+                continue
             hits = hits_of(st, j)
             if hits:
                 it["also"].append({"key": meta["key"], "dist": hits[0][1], "what": hits[0][0], "hits": hits})
@@ -200,7 +211,7 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
     near: dict[str, dict] = {}
     for meta in setups:
         st = by_key.get(meta["key"])
-        if st is None or not st.info.get("dists"):
+        if st is None or not st.info.get("dists") or st.info.get("trigger") is None:    # ohne Schwelle gibt es keinen »nah dran«
             continue
         need = st.info.get("need")
         for j in np.flatnonzero(fresh):

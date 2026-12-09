@@ -30,6 +30,7 @@ DEFAULTS: dict[str, Any] = {
         "rsi_len": 14,
         "rsi_w_oversold": 30.0,
         "below_sma_pct": 50.0,  # Schwelle für »x % unter dem Durchschnitt«
+        "near_sma_pct": 5.0,    # »nahe am 200-Wochen-Schnitt«: der Kurs liegt höchstens so viele Prozent darüber, darunter beliebig weit
         "divergence": {
             "pivot_d": 5, "pivot_w": 3,       # Bars links/rechts für ein Swing-Tief
             "max_gap_d": 60, "max_gap_w": 40,  # maximaler Abstand der beiden Tiefs

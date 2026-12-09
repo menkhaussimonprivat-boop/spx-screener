@@ -13,7 +13,7 @@ FTSE Global All Cap Index Fund hält.
 - **Aktienseite** je Titel mit Kurschart, Bewertung im Zeitverlauf, Wachstum, Rentabilität, Bilanz,
   Ausschüttung und Kurszielen
 - **Kandidaten per E-Mail**: jeden Abend die Aktien, die eine im Backtest geprüfte Regel erfüllen
-- **Backtest**: 29 Regeln aus diesen Signalen und aus Elliott-Wellen und Fibonacci, geprüft an 20 Jahren
+- **Backtest**: 31 Regeln aus diesen Signalen und aus Elliott-Wellen und Fibonacci, geprüft an 20 Jahren
   Kursdaten des S&P 500, mit Urteil je Regel
 
 Das Skript läuft kostenlos auf GitHub (GitHub Actions), das Dashboard liegt auf GitHub Pages.
@@ -361,6 +361,22 @@ Wochen nach dem zweiten Tief fest, weil ein Tief erst dann als Tief gilt. Mail u
 Kandidaten als „eigene Regel“ und nennen das Urteil des Backtests dazu. Jede Regel aus dem Bericht lässt sich so
 dazunehmen, die Kürzel stehen in `screener/strategies.py`. Eine leere Liste (`extra: []`) schaltet das ab.
 
+Zwei weitere eigene Regeln gehören zum 200-Wochen-Schnitt. „Nahe“ heißt: Der Kurs liegt höchstens 5 % darüber, darunter
+beliebig weit (`signals.near_sma_pct` in `config.yaml`). Der Abstand zum Wochen-Schnitt ändert sich nur zum Wochenschluss.
+- `lt_200w_value`: nahe am oder unter dem 200-Wochen-Schnitt **und** mindestens 30 % unter dem Fair Value (der Kurs liegt
+  höchstens bei 70 % davon, mindestens zwei Methoden). Gehalten bis zum Fair Value, spätestens 24 Monate.
+- `lt_200w_sweep`: nahe am oder unter dem 200-Wochen-Schnitt **und** ein Liquidity Sweep nach unten, der höchstens 5
+  Handelstage (Wochenkerze: 2 Wochen) zurückliegt, wie bei den Signalen im Screener: Der Kurs sticht unter ein früheres
+  Swing-Tief und schließt wieder darüber. Gehalten 12 Monate.
+
+Beide liefern erst Kandidaten, wenn der Workflow *Backtest* sie gerechnet hat: Der Bericht enthält Urteil und Zahlen, die
+Mail und Dashboard zeigen. Bis dahin steht im Log des Laufs eine Warnung.
+
+**Mehrere Regeln zugleich**: Erfüllt eine Aktie mehrere Regeln, trägt sie im Dashboard das Kennzeichen „n Treffer“ und
+die Zeile „Zugleich: …“, in der Mail steht „Mehrfach-Treffer: n Gründe zugleich“. Gezählt wird jede Regel, die im Fenster
+ausgelöst hat, bei Regeln über mehrere Durchschnitte jeder, der unter der Schwelle liegt, dazu jede weitere Regel, deren
+Bedingung heute noch gilt („weiter erfüllt“). Mehrfach-Treffer stehen in ihrer Gruppe oben.
+
 ### E-Mail einrichten (Gmail)
 
 1. Im Google-Konto die **Bestätigung in zwei Schritten** einschalten (Sicherheit → So melden Sie sich bei Google an).
@@ -390,7 +406,7 @@ In `config.yaml` unter `notify` steht, wann eine Mail kommt: `send: always` (nac
 
 ## Backtest
 
-Der Reiter **Backtest** zeigt, was die Regeln in der Vergangenheit gebracht hätten: 29 Regeln aus den Signalen
+Der Reiter **Backtest** zeigt, was die Regeln in der Vergangenheit gebracht hätten: 31 Regeln aus den Signalen
 dieses Screeners und aus dem Elliott- und Fibonacci-Teil des TradingView-Indikators, gerechnet auf den Aktien des
 heutigen S&P 500 mit Kursen seit 2005 und Bilanzen seit 2013.
 

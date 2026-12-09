@@ -11,6 +11,7 @@ signals:
   recent_weeks: 2         # ein Wochen-Signal gilt so viele Wochenkerzen als aktuell
   rsi_w_oversold: 30      # Wochen-RSI darunter = überverkauft
   below_sma_pct: 50       # Schwelle für "x % unter dem Durchschnitt" (SMA 200 W, 50 W, 100 T)
+  near_sma_pct: 5         # "nahe am 200-Wochen-Schnitt": Kurs höchstens so viele Prozent darüber, darunter beliebig weit
   capitulation:
     vol_mult_d: 2.5       # Tagesvolumen mindestens das 2,5-Fache des 50-Tage-Schnitts
     vol_mult_w: 2.0       # Wochenvolumen mindestens das Doppelte des 20-Wochen-Schnitts
@@ -25,8 +26,12 @@ fundamentals:
 
 candidates:
   setups: auto            # auto = alle Regeln, die der Backtest stützt. Oder eine eigene Liste, z. B. [lt_any50]
-  extra: [lt_div_w]       # eigene Regeln, die zusätzlich Kandidaten liefern, unabhängig vom Urteil des Backtests
+  extra: [lt_div_w, lt_200w_value, lt_200w_sweep]   # eigene Regeln, die zusätzlich Kandidaten liefern, unabhängig vom Urteil des Backtests
                           # lt_div_w = bullische RSI-Divergenz auf Wochenbasis. Alle Kürzel stehen in screener/strategies.py
+                          # lt_200w_value = nahe am oder unter dem 200-Wochen-Schnitt und mindestens 30 % unter dem Fair Value
+                          # lt_200w_sweep = nahe am oder unter dem 200-Wochen-Schnitt und ein Liquidity Sweep nach unten in den
+                          # letzten signals.recent_days Handelstagen (Wochenkerze: signals.recent_weeks Wochen)
+                          # (neue Regeln liefern erst Kandidaten, wenn der Workflow Backtest sie gerechnet hat)
                           # Elliott und Fibonacci aus dem Indikator: ew_w3, ew_w4, ew_abc, ew_dn5 (kleine Zählung: Endung _s),
                           # fib_50, fib_618. Beispiel: extra: [lt_div_w, ew_w4]
   min_quality: 6          # nur Aktien mit mindestens so vielen Punkten im Qualitätsscore. 0 = ohne Schwelle.
