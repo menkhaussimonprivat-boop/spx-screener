@@ -104,6 +104,13 @@ def from_arrays(z: Any, sector_of: dict[str, str], added_of: dict[str, Any] | No
     return D
 
 
+def load_yahoo(cache_dir: str) -> dict:
+    """Yahoo-Zwischenspeicher (Streubesitz, Marktwert) aus dem Ordner mit einer Datei je Aktie, sonst aus der alten Sammeldatei."""
+    from .store import Cache
+
+    return dict(Cache(os.path.join(cache_dir, "yahoo"), legacy=os.path.join(cache_dir, "yahoo.json")).load())
+
+
 def load(folder: str, drop_last: bool = True) -> tuple[Data, dict]:
     z = np.load(os.path.join(folder, "prices.npz"), allow_pickle=False)
     uni = pd.read_csv(os.path.join(folder, "universe.csv"))
@@ -500,11 +507,7 @@ def main(argv: list[str] | None = None) -> int:
     if len(D.tickers) < args.min_tickers:        # gebremster Abruf: lieber keinen Bericht als einen aus halben Daten
         log.error("Nur %d Aktien mit Kursen (mindestens %d nötig). Der bisherige Bericht bleibt unverändert.", len(D.tickers), args.min_tickers)
         return 2
-    yahoo = {}
-    ypath = os.path.join(args.cache_dir, "yahoo.json")
-    if os.path.exists(ypath):
-        with open(ypath, encoding="utf-8") as fh:
-            yahoo = json.load(fh)
+    yahoo = load_yahoo(args.cache_dir)
     if args.features and os.path.exists(args.features):
         z = np.load(args.features)
         F = {k: z[k] for k in z.files}

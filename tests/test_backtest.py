@@ -246,3 +246,25 @@ def test_fixed_strategy_list_runs_on_demo_data():
         assert len(s["curve"]) == len(report["bench"][s["start"]]["t"])
     import json
     json.dumps(bt.clean(report))                 # der Bericht muss sich als JSON schreiben lassen
+
+
+def test_load_yahoo_reads_the_folder_with_one_file_per_stock(tmp_path):
+    """Der Backtest las früher die Sammeldatei yahoo.json. Seit dem Umstieg auf eine Datei je Aktie gibt es sie nicht mehr,
+    und er rechnete still ohne Streubesitz und Aktienzahl."""
+    from screener.store import Cache
+
+    c = Cache(str(tmp_path / "yahoo"))
+    c["AAPL"] = {"floatShares": 15.0e9, "fetched_at": "2026-12-01"}
+    c["M&M.NS"] = {"floatShares": 1.2e9, "fetched_at": "2026-12-01"}
+    c.save()
+    y = bt.load_yahoo(str(tmp_path))
+    assert set(y) == {"AAPL", "M&M.NS"} and y["AAPL"]["floatShares"] == 15.0e9
+    assert type(y) is dict                                              # ein gewöhnliches Wörterbuch, keine Cache-Hülle
+
+
+def test_load_yahoo_falls_back_to_the_old_collection_file_and_to_nothing(tmp_path):
+    import json
+
+    assert bt.load_yahoo(str(tmp_path)) == {}
+    (tmp_path / "yahoo.json").write_text(json.dumps({"MSFT": {"floatShares": 7.4e9}}), encoding="utf-8")
+    assert bt.load_yahoo(str(tmp_path))["MSFT"]["floatShares"] == 7.4e9
