@@ -212,12 +212,13 @@ def analyse(df: pd.DataFrame, float_shares: float | None, cfg: dict) -> dict[str
 
 
 def history(df: pd.DataFrame, float_shares: float | None, cfg: dict, with_vh: bool = True, with_ew: bool = True,
-            asof: Any = None) -> dict[str, np.ndarray]:
+            asof: Any = None, extra: bool = True) -> dict[str, np.ndarray]:
     """Alle Signale und Zustände als Reihen über die ganze Kurshistorie, für Backtests.
 
     Jeder Wert nutzt nur Daten bis zu seinem Tag. Wochensignale stehen am letzten Handelstag der
     abgeschlossenen Woche, Wochen-Zustände (RSI, Abstand zu den Durchschnitten, Band) gelten ab dann
-    bis zum nächsten Wochenschluss.
+    bis zum nächsten Wochenschluss. Ohne `extra` entfallen die Reihen, die nur die Kombinationsstudie braucht (weitere Durchschnitte,
+    Steigung des 200-Tage-Schnitts, Hole-Ereignisse, rote Balken): Der tägliche Lauf rechnet sie nicht mit.
     """
     sc, vc = cfg["signals"], cfg["vh"]
     w = to_weekly(df)
@@ -234,8 +235,9 @@ def history(df: pd.DataFrame, float_shares: float | None, cfg: dict, with_vh: bo
         rd = vh.compute(o, h, l, c, v, float_shares, vc)
         rw = vh.compute(wo, wh, wl, wc, wv, float_shares, vc)
     else:                                       # nur die schnellen Größen: VH-Felder bleiben leer
-        keys = ("ev_s1", "ev_s2", "ev_s3", "ev_s4", "ev_up", "sweep_lo", "ev_inv", "flip_dn", "rib_red")
+        keys = ("ev_s1", "ev_s2", "ev_s3", "ev_s4", "ev_up", "sweep_lo", "ev_inv", "flip_dn", "rib_red", "ev_new", "ev_new_blue")
         rd, rw = {k: np.zeros(n, dtype=bool) for k in keys}, {k: np.zeros(nw, dtype=bool) for k in keys}
+        rd["whale"], rw["whale"] = np.full(n, np.nan), np.full(nw, np.nan)
 
     # letzter Handelstag jeder Woche; die laufende Woche zählt erst, wenn ihr Freitag erreicht ist. `asof` ist der Tag des
     # Laufs: Damit gilt eine Woche auch dann als fertig, wenn die Börse freitags nicht handelt (Feiertag, oder eine
@@ -276,8 +278,19 @@ def history(df: pd.DataFrame, float_shares: float | None, cfg: dict, with_vh: bo
             lvl[pos[sel]] = res[k][sel]
             ew[k] = lvl
 
+    more: dict[str, np.ndarray] = {}
+    if extra:
+        sma200d = ind.sma(c, 200)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            slope200d = np.full(n, np.nan)         # Steigung des 200-Tage-Schnitts über 20 Handelstage, in Prozent
+            slope200d[20:] = (sma200d[20:] / sma200d[:-20] - 1.0) * 100.0
+        more = {"sma50d_dist": dist(c, 50), "sma200d_dist": dist(c, 200), "sma100w_dist": held(dist(wc, 100)), "sma200d_slope": slope200d,
+                "hole_d": rd["ev_new"], "hole_blue_d": rd["ev_new_blue"],
+                "hole_w": at_week_end(rw["ev_new"]), "hole_blue_w": at_week_end(rw["ev_new_blue"]),
+                "whale_d": np.asarray(rd["whale"], dtype=float), "whale_w": held(rw["whale"])}
+
     return {
-        **ew,
+        **ew, **more,
         "vh_s1_d": rd["ev_s1"], "vh_s2_d": rd["ev_s2"], "vh_s3_d": rd["ev_s3"], "vh_s4_d": rd["ev_s4"],
         "vh_step_d": rd["ev_s2"] | rd["ev_s3"] | rd["ev_s4"], "vh_up_d": rd["ev_up"], "sweep_d": rd["sweep_lo"],
         "stop_d": rd["ev_inv"], "flipdn_d": rd["flip_dn"], "rsi_div_d": div_d, "capit_d": cap_d,

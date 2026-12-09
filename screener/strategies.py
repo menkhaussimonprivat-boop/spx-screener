@@ -316,7 +316,7 @@ def vh_cross_check(D: bt.Data, F: dict[str, np.ndarray], yahoo: dict, cfg: dict)
         else:
             cm = copy.deepcopy(cfg)
             cm["vh"]["mode"] = mode
-            Fm = bt.build_features(D, {}, yahoo, cm, with_ew=False)  # nur VH-Signale, die Bilanzgrößen bleiben dieselben
+            Fm = bt.build_features(D, {}, yahoo, cm, with_ew=False, extra=False)  # nur VH-Signale, die Bilanzgrößen bleiben dieselben
             for k in ("qh", "qh_n", "fv_m", "fv_m_n"):
                 Fm[k] = F[k]
         L, _ = build(D, Fm, cm, control=False)

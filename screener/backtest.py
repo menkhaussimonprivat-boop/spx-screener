@@ -38,6 +38,8 @@ PERIODS = [("2006–2012", "2006-01-01", "2012-12-31"), ("2013–2019", "2013-01
 EVENTS = ["vh_s1_d", "vh_s2_d", "vh_s3_d", "vh_s4_d", "vh_step_d", "vh_up_d", "sweep_d", "stop_d", "flipdn_d", "rsi_div_d", "capit_d",
           "vh_s1_w", "vh_s2_w", "vh_s3_w", "vh_s4_w", "vh_step_w", "vh_up_w", "sweep_w", "stop_w", "flipdn_w", "rsi_div_w", "capit_w"]
 LEVELS = ["rsi_d", "rsi_w", "sma100d_dist", "sma50w_dist", "sma200w_dist", "band_red_d", "band_red_w"]
+EXTRA_EVENTS = ["hole_d", "hole_blue_d", "hole_w", "hole_blue_w"]        # nur für die Kombinationsstudie (siehe combos.py)
+EXTRA_LEVELS = ["sma50d_dist", "sma200d_dist", "sma100w_dist", "sma200d_slope", "whale_d", "whale_w"]
 EW_EVENTS = list(elliott.ALL_EVENTS)          # Elliott-Wellen und Fibonacci auf Wochenbasis
 EW_LEVELS = list(elliott.LEVEL_KEYS)          # Ziel und Ungültigkeitsmarke zum Ereignis
 
@@ -126,17 +128,18 @@ def load(folder: str, drop_last: bool = True) -> tuple[Data, dict]:
 
 
 def build_features(D: Data, sec: dict, yahoo: dict, cfg: dict, with_vh: bool = True, with_ew: bool = True,
-                   asof: Any = None) -> dict[str, np.ndarray]:
+                   asof: Any = None, extra: bool = True) -> dict[str, np.ndarray]:
     """Signale, Zustände und Fundamentaldaten zum jeweiligen Wissensstand als Matrizen Tag × Aktie.
 
     Ohne `with_vh` entfällt das VH-System (die langsamste Rechnung), ohne `with_ew` die Elliott-Zählung;
-    deren Signale bleiben dann leer.
+    deren Signale bleiben dann leer. Ohne `extra` entfallen die zusätzlichen Reihen der Kombinationsstudie (EXTRA_EVENTS,
+    EXTRA_LEVELS): Der tägliche Lauf über Tausende Aktien braucht sie nicht und soll ihren Speicher und ihre Rechenzeit sparen.
     """
     T, N = D.C.shape
     cfg = copy.deepcopy(cfg)
     cfg["vh"]["chip_bars"] = 10 ** 9            # Chip-Verteilung über die ganze Historie: Signale hängen nicht vom Ende der Reihe ab
-    F: dict[str, np.ndarray] = {k: np.zeros((T, N), dtype=bool) for k in EVENTS + EW_EVENTS}
-    F.update({k: np.full((T, N), np.nan, dtype=np.float32) for k in LEVELS + EW_LEVELS + ["qh", "qh_n", "fv_m", "fv_m_n"]})
+    F: dict[str, np.ndarray] = {k: np.zeros((T, N), dtype=bool) for k in EVENTS + EW_EVENTS + (EXTRA_EVENTS if extra else [])}
+    F.update({k: np.full((T, N), np.nan, dtype=np.float32) for k in LEVELS + EW_LEVELS + (EXTRA_LEVELS if extra else []) + ["qh", "qh_n", "fv_m", "fv_m_n"]})
     index_all = pd.DatetimeIndex(D.dates)
     t0 = time.time()
     for j, tk in enumerate(D.tickers):
@@ -150,7 +153,7 @@ def build_features(D: Data, sec: dict, yahoo: dict, cfg: dict, with_vh: bool = T
         y = yahoo.get(tk) or {}
         fl = y.get("floatShares")
         try:
-            hist = signals.history(df, float(fl) if fl else None, cfg, with_vh=with_vh, with_ew=with_ew, asof=asof)
+            hist = signals.history(df, float(fl) if fl else None, cfg, with_vh=with_vh, with_ew=with_ew, asof=asof, extra=extra)
         except Exception as exc:                 # eine fehlerhafte Reihe darf den Backtest nicht stoppen
             log.warning("Signale für %s nicht berechenbar: %s", tk, exc)
             continue

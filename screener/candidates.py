@@ -82,7 +82,7 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
         return out
     D = bt.from_arrays(export_prices.to_arrays(frames, "1900-01-01"), sector_of)
     F = bt.build_features(D, sec_cache, yh_cache, cfg, with_vh=any(s.get("vh") for s in setups), with_ew=any(s.get("ew") for s in setups),
-                          asof=asof)
+                          asof=asof, extra=False)
     # Marktlage wie im Backtest am S&P 500 messen, auch wenn die Liste weltweit ist: Dort stehen Aktien im Schnitt
     # weiter unter ihrem Hoch, und die Schwelle für »Panik« würde ständig gerissen.
     idx_of = {r.ticker: str(getattr(r, "idx", "") or "") for r in uni.itertuples()}
