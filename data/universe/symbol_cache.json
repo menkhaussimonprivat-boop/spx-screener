@@ -3331,16 +3331,20 @@
 "yname": "BW Offshore Limited"
 },
 "BMG174341047": {
-"checked": "2026-12-08",
+"checked": "2026-12-12",
 "country": "CA",
-"how": "kuerzel",
+"how": "offen",
 "nopx": [
+"BNT.NE",
 "BNT.TO"
 ],
-"score": 1.0,
-"symbol": "BNT.NE",
-"v": 2,
-"yname": "BROOKFIELD WEALTH SOLUTIONS LT"
+"symbol": null,
+"tried": [
+"ISIN: BNT.TO",
+"BNT.V: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "BMG1744V1037": {
 "checked": "2026-12-08",
@@ -3909,16 +3913,19 @@
 "yname": "Golar LNG Limited"
 },
 "BMG9460G1015": {
-"checked": "2026-12-08",
+"checked": "2026-12-12",
 "country": "US",
-"how": "name",
+"how": "offen",
 "nopx": [
-"VAL"
+"VAL",
+"VAL-WT"
 ],
-"score": 1.0,
-"symbol": "VAL-WT",
-"v": 2,
-"yname": "Valaris Limited WT"
+"symbol": null,
+"tried": [
+"ISIN: VAL",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "BMG9618E1075": {
 "checked": "2026-12-08",
@@ -5073,16 +5080,20 @@
 "yname": "Aritzia Inc."
 },
 "CA04682R1073": {
-"checked": "2026-12-08",
+"checked": "2026-12-12",
 "country": "CA",
-"how": "kuerzel",
+"how": "offen",
 "nopx": [
+"ATH.NE",
 "ATH.TO"
 ],
-"score": 1.0,
-"symbol": "ATH.NE",
-"v": 2,
-"yname": "ATHABASCA OIL CORP"
+"symbol": null,
+"tried": [
+"ISIN: ATI.F",
+"ATH.V: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "CA04764T1049": {
 "checked": "2026-12-02",
@@ -6166,16 +6177,20 @@
 "yname": "Northland Power Inc."
 },
 "CA66987E2069": {
-"checked": "2026-12-08",
+"checked": "2026-12-12",
 "country": "CA",
-"how": "kuerzel",
+"how": "offen",
 "nopx": [
+"NG.NE",
 "NG.TO"
 ],
-"score": 1.0,
-"symbol": "NG.NE",
-"v": 2,
-"yname": "NOVAGOLD RESOURCES INC"
+"symbol": null,
+"tried": [
+"ISIN: NGR.HA",
+"NG.V: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "CA67000B1040": {
 "checked": "2026-12-08",
@@ -14476,18 +14491,18 @@
 "yname": "Henkel AG & Co. KGaA"
 },
 "DE0006062144": {
-"checked": "2026-12-02",
+"checked": "2026-12-12",
 "country": "DE",
-"how": "kurs",
-"score": 1.0,
-"symbol": "1COV.DE",
+"how": "offen",
+"nopx": [
+"1COV.DE"
+],
+"symbol": null,
 "tried": [
 "ISIN: CVVTF",
-"1COV.DE: unbekannt",
 "Name: kein Treffer an der Heimatbörse"
 ],
-"v": 2,
-"yname": "Covestro AG"
+"v": 2
 },
 "DE0006070006": {
 "checked": "2026-12-02",
@@ -19126,16 +19141,20 @@
 "yname": "Baltic Classifieds Group PLC"
 },
 "GB00BN49H029": {
-"checked": "2026-12-08",
+"checked": "2026-12-12",
 "country": "NO",
-"how": "name",
+"how": "offen",
 "nopx": [
+"CADLRO.OL",
 "CDLR.OL"
 ],
-"score": 1.0,
-"symbol": "CADLRO.OL",
-"v": 2,
-"yname": "Cadeler A/S"
+"symbol": null,
+"tried": [
+"ISIN: CDLR.OL",
+"CDL-R.OL: unbekannt",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "GB00BN7CG237": {
 "checked": "2026-12-08",
@@ -60055,13 +60074,18 @@
 "yname": "Option Care Health, Inc."
 },
 "US68622V1061": {
-"checked": "2026-12-08",
+"checked": "2026-12-12",
 "country": "US",
-"how": "isin",
-"score": 1.0,
-"symbol": "OGN",
-"v": 2,
-"yname": "Organon & Co."
+"how": "offen",
+"nopx": [
+"OGN"
+],
+"symbol": null,
+"tried": [
+"ISIN: OGN, US68622V1061.SG",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "US6866881021": {
 "checked": "2026-12-08",

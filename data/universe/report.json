@@ -6,42 +6,42 @@
    "fund": "Vanguard FTSE All-World UCITS ETF (USD) Accumulating",
    "as_of": "2026-10-31",
    "n_holdings": 3604,
-   "n_symbols": 3520,
-   "n_open": 55
+   "n_symbols": 3519,
+   "n_open": 56
   },
   "A": {
    "fund": "Vanguard FTSE Global All Cap Index Fund GBP Acc",
    "as_of": "2026-10-31",
    "n_holdings": 7307,
-   "n_symbols": 7168,
-   "n_open": 101
+   "n_symbols": 7166,
+   "n_open": 103
   }
  },
  "n_holdings": 7551,
- "n_symbols": 7397,
- "n_open": 110,
+ "n_symbols": 7395,
+ "n_open": 112,
  "weight_share": 99.82,
  "lookups": {
-  "neu": 3900,
-  "offen": 45,
+  "neu": 0,
+  "offen": 0,
   "abgebrochen": 0,
-  "suchen": 4235,
-  "ohne_kurse": 14,
-  "zweiter_durchgang": 8,
+  "suchen": 0,
+  "ohne_kurse": 7,
+  "zweiter_durchgang": 0,
   "gerettet": 0
  },
  "how": {
-  "isin": 7168,
+  "isin": 7167,
   "kuerzel": 207,
-  "kurs": 10,
+  "kurs": 9,
   "name": 12
  },
  "countries": {
   "US": [
    1578,
-   1565,
+   1564,
    67.864,
-   67.773
+   67.77
   ],
   "JP": [
    989,
@@ -93,9 +93,9 @@
   ],
   "DE": [
    132,
-   132,
+   131,
    1.889,
-   1.889
+   1.888
   ],
   "AU": [
    257,
@@ -887,7 +887,7 @@
   }
  ],
  "price_check": {
-  "geprueft": 7402,
-  "mit_kursen": 7397
+  "geprueft": 7395,
+  "mit_kursen": 7395
  }
 }

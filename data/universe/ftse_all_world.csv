@@ -2744,7 +2744,6 @@ AKBNK.IS,AKBNK.IS,Akbank TAS,Financials,Banks,TR,0.00312,TRAAKBNK91N6,EQ.STOCK,i
 ERO.TO,ERO.TO,ERO Copper Corp,Materials,Industrial Metals & Mining,CA,0.00312,CA2960061091,EQ.STOCK,isin,Ero Copper Corp.,1.0,,A
 FIVN,FIVN,Five9 Inc,Information Technology,Software & Computer Services,US,0.00312,US3383071012,EQ.STOCK,isin,"Five9, Inc.",1.0,1288847,A
 028300.KQ,028300.KQ,HLB Co Ltd,Health Care,Medical Equipment & Services,KR,0.00312,KR7028300002,EQ.STOCK,isin,"HLB Co., Ltd.",1.0,,WA
-OGN,OGN,Organon & Co,Health Care,Pharmaceuticals & Biotechnology,US,0.00312,US68622V1061,EQ.STOCK,isin,Organon & Co.,1.0,1821825,A
 MIL.WA,MIL.WA,Bank Millennium SA,Financials,Banks,PL,0.00311,PLBIG0000016,EQ.STOCK,isin,Bank Millennium S.A.,1.0,,A
 BTE.TO,BTE.TO,Baytex Energy Corp,Energy,"Oil, Gas & Coal",CA,0.00311,CA07317Q1054,EQ.STOCK,isin,Baytex Energy Corp.,1.0,,A
 FCR-UN.TO,FCR-UN.TO,First Capital Real Estate Investment Trust,Real Estate,Real Estate Investment Trusts,CA,0.00311,CA31890B1031,EQ.REIT,isin,First Capital Real Estate Investment Trust,1.0,,A
@@ -5429,7 +5428,6 @@ UAA,UAA,Under Armour Inc,Consumer Discretionary,Personal Goods,US,0.0006,US90431
 VIV.PA,VIV.PA,Vivendi SE,Communication Services,Media,FR,0.0006,FR0000127771,EQ.STOCK,isin,Vivendi SE,1.0,,A
 3BBIF.BK,3BBIF.BK,3BB Internet Infrastructure Fund,,Telecommunications Service Providers,TH,0.00059,TH6247010015,EQ.FSH,kuerzel,3BB Internet Infrastructure Fund,1.0,,A
 CY6U.SI,CY6U.SI,Capitaland India Trust,Real Estate,Real Estate Investment Trusts,SG,0.00059,SG1V35936920,EQ.STOCK,isin,CapitaLand India Trust,1.0,,A
-1COV.DE,1COV.DE,Covestro AG,Materials,Chemicals,DE,0.00059,DE0006062144,EQ.STOCK,kurs,Covestro AG,1.0,,WA
 DOM.L,DOM.L,Domino's Pizza Group PLC,Consumer Discretionary,Travel & Leisure,GB,0.00059,GB00BYN59130,EQ.STOCK,isin,Domino's Pizza Group plc,1.0,,A
 RF.PA,RF.PA,Eurazeo SE,Financials,Investment Banking & Brokerage Services,FR,0.00146,FR001400EC63,EQ.STOCK,name,Eurazeo SE,1.0,,A
 PFGRUPOARG.CL,PFGRUPOARG.CL,Grupo Argos SA/Colombia,Materials,Construction & Materials,CO,0.00059,COT09PA00043,EQ.PREF,isin,Grupo Argos S.A.,1.0,,WA
