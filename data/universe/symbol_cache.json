@@ -3321,6 +3321,15 @@
 "v": 2,
 "yname": "Brilliance China Automotive Holdings Limited"
 },
+"BMG162371022": {
+"checked": "2026-12-19",
+"country": "CA",
+"how": "isin",
+"score": 1.0,
+"symbol": "BN.TO",
+"v": 2,
+"yname": "Brookfield Corporation Ltd."
+},
 "BMG1738J1247": {
 "checked": "2026-12-08",
 "country": "NO",
@@ -3840,6 +3849,15 @@
 "symbol": "0297.HK",
 "v": 2,
 "yname": "Sinofert Holdings Limited"
+},
+"BMG850801025": {
+"checked": "2026-12-19",
+"country": "NO",
+"how": "isin",
+"score": 1.0,
+"symbol": "SNI.OL",
+"v": 2,
+"yname": "Stolt-Nielsen Limited"
 },
 "BMG8800F1876": {
 "checked": "2026-12-08",
@@ -5250,6 +5268,15 @@
 "symbol": "BN.TO",
 "yname": "Brookfield Corporation"
 },
+"CA11275T1012": {
+"checked": "2026-12-19",
+"country": "CA",
+"how": "kuerzel",
+"score": 1.0,
+"symbol": "BIP.TO",
+"v": 2,
+"yname": "Brookfield Infrastructure Partners Inc."
+},
 "CA11276H1064": {
 "checked": "2026-12-08",
 "country": "CA",
@@ -6141,6 +6168,15 @@
 "v": 2,
 "yname": "NGEx Minerals Ltd."
 },
+"CA62930A2011": {
+"checked": "2026-12-19",
+"country": "CA",
+"how": "isin",
+"score": 1.0,
+"symbol": "NGEX.TO",
+"v": 2,
+"yname": "NGEx Minerals Ltd."
+},
 "CA6330671034": {
 "checked": "2026-12-02",
 "country": "CA",
@@ -6599,6 +6635,15 @@
 "v": 2,
 "yname": "Tamarack Valley Energy Ltd."
 },
+"CA87505Y8889": {
+"checked": "2026-12-19",
+"country": "CA",
+"how": "isin",
+"score": 1.0,
+"symbol": "TVE.TO",
+"v": 2,
+"yname": "Tamarack Valley Energy Ltd."
+},
 "CA87807B1076": {
 "checked": "2026-12-02",
 "country": "CA",
@@ -6708,6 +6753,15 @@
 "symbol": "TKO.TO",
 "v": 2,
 "yname": "Trekor Metals Limited"
+},
+"CA89609X1050": {
+"checked": "2026-12-19",
+"country": "CA",
+"how": "isin",
+"score": 1.0,
+"symbol": "TBX.TO",
+"v": 2,
+"yname": "TRIBUTARY EXPLORATION INC"
 },
 "CA89679A2092": {
 "checked": "2026-12-08",
@@ -6838,6 +6892,15 @@
 "symbol": "XENE",
 "v": 2,
 "yname": "Xenon Pharmaceuticals Inc."
+},
+"CA|BN|Brookfield Corp": {
+"checked": "2026-12-19",
+"country": "CA",
+"how": "kuerzel",
+"score": 1.0,
+"symbol": "BN.TO",
+"v": 2,
+"yname": "Brookfield Corporation Ltd."
 },
 "CH0000816824": {
 "checked": "2026-12-08",
@@ -14192,6 +14255,15 @@
 "symbol": "PFCIBEST.CL",
 "yname": "Grupo Cibest S.A."
 },
+"CWN3916K1077": {
+"checked": "2026-12-19",
+"country": "NL",
+"how": "isin",
+"score": 1.0,
+"symbol": "HAL.AS",
+"v": 2,
+"yname": "HAL Holding N.V"
+},
 "CY0200352116": {
 "checked": "2026-12-08",
 "country": "NO",
@@ -15049,6 +15121,15 @@
 "symbol": "NA9.DE",
 "v": 2,
 "yname": "Nagarro SE"
+},
+"DE000A41YH12": {
+"checked": "2026-12-19",
+"country": "DE",
+"how": "isin",
+"score": 1.0,
+"symbol": "DHE1.DE",
+"v": 2,
+"yname": "Delivery Hero SE              z"
 },
 "DE000A41YHG1": {
 "checked": "2026-12-08",
@@ -16496,6 +16577,24 @@
 "score": 1.0,
 "symbol": "UPM.HE",
 "yname": "UPM-Kymmene Oyj"
+},
+"FI4000603345": {
+"checked": "2026-12-19",
+"country": "FI",
+"how": "isin",
+"score": 1.0,
+"symbol": "WISA.HE",
+"v": 2,
+"yname": "WISA Group Oyj"
+},
+"FI4000625488": {
+"checked": "2026-12-19",
+"country": "FI",
+"how": "name",
+"score": 1.0,
+"symbol": "KESKOB.HE",
+"v": 2,
+"yname": "Kesko Oyj"
 },
 "FI|SAMPO|Sampo Oyj": {
 "checked": "2026-12-02",
@@ -27006,6 +27105,15 @@
 "v": 2,
 "yname": "International Workplace Group plc"
 },
+"JE00C08DXT95": {
+"checked": "2026-12-19",
+"country": "GB",
+"how": "isin",
+"score": 1.0,
+"symbol": "IGG.L",
+"v": 2,
+"yname": "IG Group Holdings plc"
+},
 "JP3027670003": {
 "checked": "2026-12-02",
 "country": "JP",
@@ -28374,6 +28482,15 @@
 "score": 1.0,
 "symbol": "3288.T",
 "yname": "Open House Group Co., Ltd."
+},
+"JP3174200000": {
+"checked": "2026-12-19",
+"country": "JP",
+"how": "isin",
+"score": 1.0,
+"symbol": "6282.T",
+"v": 2,
+"yname": "Oiles Corporation"
 },
 "JP3174300008": {
 "checked": "2026-12-08",
@@ -32717,6 +32834,15 @@
 "v": 2,
 "yname": "Nippon Kayaku Co., Ltd."
 },
+"JP3695010003": {
+"checked": "2026-12-19",
+"country": "JP",
+"how": "isin",
+"score": 1.0,
+"symbol": "9347.T",
+"v": 2,
+"yname": "NIPPON KANZAI Holdings Co.,Ltd."
+},
 "JP3695200000": {
 "checked": "2026-12-02",
 "country": "JP",
@@ -33754,6 +33880,15 @@
 "score": 1.0,
 "symbol": "6702.T",
 "yname": "Fujitsu Limited"
+},
+"JP3818700001": {
+"checked": "2026-12-19",
+"country": "JP",
+"how": "isin",
+"score": 1.0,
+"symbol": "2908.T",
+"v": 2,
+"yname": "Fujicco Co., Ltd."
 },
 "JP3819400007": {
 "checked": "2026-12-02",
@@ -39313,6 +39448,20 @@
 "symbol": "2616.HK",
 "v": 2,
 "yname": "CStone Pharmaceuticals"
+},
+"KYG2590P1090": {
+"checked": "2026-12-19",
+"country": "HK",
+"how": "offen",
+"nopx": [
+"1821.HK"
+],
+"symbol": null,
+"tried": [
+"ISIN: 1821.HK",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "KYG2816P1072": {
 "checked": "2026-12-08",
@@ -46047,6 +46196,18 @@
 "v": 2,
 "yname": "Mycronic AB (publ)"
 },
+"SE0030336244": {
+"checked": "2026-12-19",
+"country": "SE",
+"how": "name",
+"nopx": [
+"SKFVER-B.ST"
+],
+"score": 1.0,
+"symbol": "SKFVER-A.ST",
+"v": 2,
+"yname": "SKF Vertevo AB ser. A"
+},
 "SG0531000230": {
 "checked": "2026-12-02",
 "country": "SG",
@@ -48178,6 +48339,15 @@
 "score": 1.0,
 "symbol": "1216.TW",
 "yname": "Uni-President Enterprises Corp."
+},
+"TW0001217008": {
+"checked": "2026-12-19",
+"country": "TW",
+"how": "isin",
+"score": 1.0,
+"symbol": "1217.TW",
+"v": 2,
+"yname": "AGV Products Corporation"
 },
 "TW0001227007": {
 "checked": "2026-12-08",
@@ -51265,6 +51435,15 @@
 "symbol": "8069.TWO",
 "yname": "E Ink Holdings Inc."
 },
+"TW0008076001": {
+"checked": "2026-12-19",
+"country": "TW",
+"how": "isin",
+"score": 1.0,
+"symbol": "8076.TWO",
+"v": 2,
+"yname": "Firich Enterprises Co., Ltd."
+},
 "TW0008081001": {
 "checked": "2026-12-08",
 "country": "TW",
@@ -52376,6 +52555,15 @@
 "symbol": "AM",
 "v": 2,
 "yname": "Antero Midstream Corporation"
+},
+"US03703U1079": {
+"checked": "2026-12-19",
+"country": "US",
+"how": "isin",
+"score": 1.0,
+"symbol": "ANT",
+"v": 2,
+"yname": "Anthropic, PBC"
 },
 "US03743Q1085": {
 "checked": "2026-12-08",
@@ -57643,13 +57831,18 @@
 "yname": "iQIYI, Inc."
 },
 "US46269C1027": {
-"checked": "2026-12-08",
+"checked": "2026-12-19",
 "country": "US",
-"how": "isin",
-"score": 1.0,
-"symbol": "IRDM",
-"v": 2,
-"yname": "Iridium Communications Inc."
+"how": "offen",
+"nopx": [
+"IRDM"
+],
+"symbol": null,
+"tried": [
+"ISIN: IRDM",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "US46284V1017": {
 "checked": "2026-12-02",
@@ -63776,6 +63969,15 @@
 "symbol": "WAY",
 "v": 2,
 "yname": "Waystar Holding Corp."
+},
+"US94708K1034": {
+"checked": "2026-12-19",
+"country": "US",
+"how": "isin",
+"score": 1.0,
+"symbol": "WFRD",
+"v": 2,
+"yname": "Weatherford International Corp"
 },
 "US9488491047": {
 "checked": "2026-12-08",
