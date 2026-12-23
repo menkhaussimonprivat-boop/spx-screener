@@ -359,6 +359,13 @@ Das Ergebnis steht im Reiter **Kandidaten** und geht auf Wunsch per E-Mail raus.
 - **Mindest-Börsenwert**: Gelistet werden nur Aktien ab 500 Mio. US-Dollar Börsenwert (`candidates.min_mcap_musd` in
   `config.yaml`, in Millionen, 0 schaltet die Grenze ab). Andere Währungen rechnet der Lauf zum aktuellen Wechselkurs um.
   Ein unbekannter Börsenwert gilt als zu klein. Die Grenze gilt auch für „Nah am Auslöser“ und die E-Mail.
+- **Wachstum laut Prognose**: Umsatz und Gewinn je Aktie müssen beide in jedem der nächsten drei Geschäftsjahre über dem
+  Jahr davor liegen, beginnend mit dem laufenden (`candidates.forecast_growth` in `config.yaml`, `false` schaltet die
+  Bedingung ab). Yahoo liefert Analystenschätzungen nur für zwei Jahre. Das dritte schreibt der Screener mit dem Wachstum
+  vom ersten auf das zweite fort (beim Gewinn mit der langfristigen Analystenschätzung, falls Yahoo eine nennt, was kaum
+  noch vorkommt). Es bestätigt also meist nur die ersten beiden. Fehlt ein Wert, bleibt die Aktie draußen. Das trifft auch
+  Firmen, die im laufenden oder nächsten Jahr Verlust erwarten, weil sich daraus kein drittes Jahr fortschreiben lässt.
+  Die Bedingung gilt auch für „Nah am Auslöser“ und die E-Mail. Der Backtest hat die Regeln ohne sie geprüft.
 - **Mehrfach-Treffer**: Treffen mehrere Gründe zugleich zu, ist die Zeile markiert und nennt sie alle. Gezählt wird
   jede Regel, die im Fenster ausgelöst hat; bei der Regel über mehrere Durchschnitte jeder Durchschnitt, unter dessen
   Schwelle der Kurs heute liegt. Dazu kommt jede weitere Regel, deren Bedingung heute erfüllt ist, obwohl ihr Auslöser

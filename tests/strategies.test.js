@@ -180,6 +180,18 @@ test('Kandidaten und Backtest: Info-Knopf an den Kacheln', () => {
   ['cand_new', 'cand_active', 'multi', 'cand_near', 'market'].forEach((k) => assert.ok(html.includes('data-info="' + k + '"'), k));
 });
 
+test('Wachstum laut Prognose: ein Satz dazu, wie viele Aktien nur daran scheitern', () => {
+  const lead = 'Umsatz und Gewinn je Aktie müssen laut Prognose in jedem der nächsten drei Geschäftsjahre wachsen (zwei Jahre Analystenschätzung, das dritte fortgeschrieben).';
+  const note = (n, unknown) => X.growthNote({ forecast_growth: true, below_growth: { n, unknown } });
+  assert.strictEqual(X.growthNote({}), '');
+  assert.strictEqual(note(0, 0), lead);
+  assert.strictEqual(note(1, 0), lead + ' 1 weitere Aktie scheitert nur daran.');
+  assert.strictEqual(note(9, 2), lead + ' 9 weitere Aktien scheitern nur daran, 2 davon, weil Schätzungen fehlen.');
+  assert.strictEqual(note(3, 3), lead + ' 3 weitere Aktien scheitern nur daran, weil Schätzungen fehlen.');
+  assert.ok(X.candidatesHtml(Object.assign({}, cand, { forecast_growth: true }), '2026-11-27').includes('data-info="cand_growth"'));
+  assert.ok(!X.candidatesHtml(cand, '2026-11-27').includes('laut Prognose'));           // ältere Kandidatenliste ohne die Bedingung
+});
+
 test('Mindest-Börsenwert: ein Satz dazu, wie viele Aktien nur an ihm scheitern', () => {
   const lead = 'Der Börsenwert muss mindestens 500 Mio. US-Dollar betragen.';
   assert.strictEqual(X.mcapNote({}), '');

@@ -120,6 +120,19 @@ def check_trailing_eps(reported: float, ni_ttm: float, shares_now: float, shares
     return reported, False
 
 
+def forecast_growth(rev_base: float, rev_path: list[float], eps_base: float, eps_path: list[float]) -> int | None:
+    """Wachsen Umsatz und Gewinn je Aktie laut Prognose in jedem der nächsten drei Geschäftsjahre?
+
+    1 = ja, 0 = mindestens ein Jahr ohne Zuwachs, None = nicht zu beurteilen, weil ein Wert fehlt. Verglichen wird jedes
+    Jahr mit dem davor, das erste mit dem Vorjahr. Eine Jahresrate über den ganzen Zeitraum würde einen Rückgang
+    dazwischen verdecken und versagt bei Verlusten. Das dritte Jahr ist fortgeschrieben: Yahoo liefert nur zwei.
+    """
+    steps = [(a, b) for base, path in ((rev_base, rev_path), (eps_base, eps_path)) for a, b in zip([base, *path[:2]], path[:3])]
+    if any(_ok(a) and _ok(b) and b <= a for a, b in steps):
+        return 0
+    return 1 if all(_ok(a) and _ok(b) for a, b in steps) else None
+
+
 def projections(eps_path: list[float], rev_path: list[float], eps_base: float, ni: list[float], ebit: list[float],
                 ocf: list[float], fcf: list[float], rev: list[float], dps: list[float], shares_now: float,
                 is_fin: bool = False, div_paid: list[float] | None = None) -> dict[str, Any]:
@@ -451,6 +464,7 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
     rev_base = _f(yh.get("rev_year_ago"))
     if not _ok(rev_base) and n:
         rev_base = rev[last]
+    out["fc_up"] = forecast_growth(rev_base, rev_path, _f(yh.get("eps_year_ago")), eps_path)
     rev_fc = cagr(rev_base, _f(yh.get("rev_1y")), 2.0)
     if not _ok(rev_fc):
         rev_fc = cagr(rev_base, _f(yh.get("rev_0y")), 1.0)

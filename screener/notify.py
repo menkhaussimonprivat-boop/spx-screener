@@ -124,6 +124,22 @@ def mcap_text(cand: dict) -> str:
     return txt + "."
 
 
+def growth_text(cand: dict) -> str:
+    """Ein Satz zum verlangten Wachstum laut Prognose und dazu, wie viele Aktien nur daran scheitern."""
+    if not cand.get("forecast_growth"):
+        return ""
+    b = cand.get("below_growth") or {}
+    txt = ("Umsatz und Gewinn je Aktie müssen laut Prognose in jedem der nächsten drei Geschäftsjahre wachsen "
+           "(zwei Jahre Analystenschätzung, das dritte fortgeschrieben).")
+    n, unknown = b.get("n") or 0, b.get("unknown") or 0
+    if not n:
+        return txt
+    txt += f" {n} weitere {'Aktie scheitert' if n == 1 else 'Aktien scheitern'} nur daran"
+    if unknown:
+        txt += ", weil Schätzungen fehlen" if unknown == n else f", {unknown} davon, weil Schätzungen fehlen"
+    return txt + "."
+
+
 def facts(it: dict) -> list[str]:
     out = [depth_text(it)]
     if it.get("quality") is not None and it.get("q_n"):
@@ -242,7 +258,7 @@ def compose(cand: dict, meta: dict, cfg: dict) -> tuple[str, str, str]:
     if mt:
         T += [mt, ""]
         H.append(f'<p style="margin:0;">{e(mt)}</p>')
-    qt = " ".join(x for x in (quality_text(cand), mcap_text(cand)) if x)
+    qt = " ".join(x for x in (quality_text(cand), mcap_text(cand), growth_text(cand)) if x)
     if qt:
         T += [qt, ""]
         H.append(f"<p {P}>{e(qt)}</p>")
@@ -311,6 +327,8 @@ def compose(cand: dict, meta: dict, cfg: dict) -> tuple[str, str, str]:
             warn += " Die Schwelle beim Qualitätsscore ist deine Vorgabe. Geprüft wurden die Regeln ohne sie."
         if cand.get("min_mcap_musd"):
             warn += " Der Mindest-Börsenwert ist ebenfalls deine Vorgabe und nicht Teil des Backtests."
+        if cand.get("forecast_growth"):
+            warn += " Auch das verlangte Wachstum laut Prognose ist deine Vorgabe und wurde nicht im Backtest geprüft."
         T.extend([warn, ""])
         H.append(f"<p {P}>{e(warn)}</p>")
 

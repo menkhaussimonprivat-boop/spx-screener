@@ -66,6 +66,8 @@ def test_forward_pe_path():
     assert out["eps3"] == pytest.approx(9.0 * 1.1) and out["eps5"] == pytest.approx(9.0 * 1.1 ** 3)
     assert out["fpe1"] > out["fpe2"] > out["fpe3"] > out["fpe4"] > out["fpe5"]
     assert out["eps_g_src"] == "langfristige Analystenschätzung"
+    assert out["fc_up"] == 1 and fa.analyse(rec, dict(yh, rev_0y=410e9), px, 270.0, "Information Technology", DEFAULTS)["fc_up"] == 0
+    assert fa.analyse(rec, dict(yh, eps_year_ago=None), px, 270.0, "Information Technology", DEFAULTS)["fc_up"] is None
     yh2 = dict(yh, ltg=None)
     out2 = fa.analyse(rec, yh2, px, 270.0, "Information Technology", DEFAULTS)
     assert out2["eps_g"] == pytest.approx((9.0 / 8.2 - 1) * 100) and out2["eps_g_src"].startswith("Wachstum")
@@ -304,3 +306,19 @@ def test_magic_number_needs_a_dividend_now_and_five_years_ago():
     assert none["div_yield"] == 0 and none["magic12"] is None                       # 0 plus nichts ergibt keinen Wert
     short = fa.analyse(None, {"marketCap": 5e9}, _payer(2.0, 4.0, years=4), 100.0, "Industrials", DEFAULTS)
     assert short["magic12"] is None                                                 # Kurshistorie reicht nicht fünf Jahre zurück
+
+
+# ── Wachstum laut Prognose (Bedingung für Kandidaten) ──
+
+@pytest.mark.parametrize("rev_base, rev, eps_base, eps, want", [
+    (100.0, [110.0, 120.0, 130.0], 1.0, [1.1, 1.2, 1.3], 1),
+    (100.0, [110.0, 110.0, 110.0], 1.0, [1.1, 1.2, 1.3], 0),               # Stillstand ist kein Wachstum
+    (100.0, [95.0, 120.0, 130.0], 1.0, [1.1, 1.2, 1.3], 0),                # Rückgang nur im ersten Jahr, über zwei Jahre trotzdem ein Plus
+    (100.0, [110.0, 120.0, 130.0], 1.0, [1.1, 1.0, 0.9], 0),               # Umsatz wächst, Gewinn nicht
+    (100.0, [110.0, 120.0, 130.0], -1.0, [0.5, 0.8, 1.0], 1),              # aus dem Verlust heraus
+    (math.nan, [110.0, 120.0, 130.0], 1.0, [1.1, 1.2, 1.3], None),              # Vorjahr fehlt
+    (100.0, [110.0, 120.0, 130.0], -2.0, [-1.0, -0.5, math.nan], None),         # Verlust lässt sich nicht fortschreiben
+    (100.0, [110.0, 100.0, math.nan], 1.0, [math.nan] * 3, 0),                 # ein bekannter Rückgang genügt
+])
+def test_forecast_growth_compares_every_year_with_the_one_before(rev_base, rev, eps_base, eps, want):
+    assert fa.forecast_growth(rev_base, rev, eps_base, eps) == want

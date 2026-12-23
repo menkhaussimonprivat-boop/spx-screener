@@ -84,6 +84,7 @@ DEFAULTS: dict[str, Any] = {
         "backtest": "docs/data/backtest.json",
         "min_quality": 6,        # nur Aktien mit mindestens so vielen Punkten im Qualitätsscore (0 = ohne Schwelle)
         "min_mcap_musd": 500,    # nur Aktien mit mindestens so vielen Millionen US-Dollar Börsenwert (0 = ohne Grenze)
+        "forecast_growth": True, # nur Aktien, deren Umsatz und Gewinn je Aktie laut Prognose drei Jahre in Folge wachsen
         "window_days": 10,       # so viele Handelstage bleibt eine Aktie nach dem Auslöser auf der Liste
         "near_points": 5.0,      # »Nah am Auslöser«: höchstens so viele Prozentpunkte fehlen
         "near_max": 8,

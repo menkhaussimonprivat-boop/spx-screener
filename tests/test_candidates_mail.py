@@ -30,7 +30,7 @@ def world():
         df.iloc[-len(fall):, df.columns.get_loc(col)] = df[col].iloc[-len(fall) - 1] * __import__("numpy").array(fall)
     px = {**px, "DEMO02": df}
     rows = [{"ticker": t, "name": f"Firma <{t}>", "sector": "Industrials", "price": float(px[t]["Close"].iloc[-1]), "quality": 6, "q_n": 10,
-             "mcap_usd": 5e9, "fv_n": 3, "upside": 20.0, "fpe1": 12.0, "n_sig": 2} for t in px]
+             "mcap_usd": 5e9, "fc_up": 1, "fv_n": 3, "upside": 20.0, "fpe1": 12.0, "n_sig": 2} for t in px]
     return uni, px, sec_cache, yh, rows
 
 
@@ -364,6 +364,46 @@ def test_only_stocks_above_the_minimum_market_cap_are_listed(world):
     cfg["candidates"]["min_mcap_musd"] = 0
     off = with_mcap(None)
     assert "DEMO02" in {i["ticker"] for i in off["items"]} and off["min_mcap_musd"] is None and notify.mcap_text(off) == ""
+
+
+def test_only_stocks_with_growing_forecasts_are_listed(world):
+    uni, px, sec_cache, yh, rows = world
+    cfg = config.load_config(None)
+    assert cfg["candidates"]["forecast_growth"] is True is config.load_config("config.yaml")["candidates"]["forecast_growth"]
+    full = find(world)
+    near = {n["ticker"] for n in full["near"]}
+    assert near and "DEMO02" in {i["ticker"] for i in full["items"]}
+    assert full["forecast_growth"] is True and full["below_growth"] == {"n": 0, "unknown": 0}
+
+    def with_growth(value, **more):
+        changed = [dict(r, fc_up=value, **more) if r["ticker"] == "DEMO02" or r["ticker"] in near else r for r in rows]
+        return candidates.find(cfg, uni, px, sec_cache, yh, changed, REPORT, None)
+
+    falls = with_growth(0)
+    assert "DEMO02" not in {i["ticker"] for i in falls["items"]} and falls["below_growth"] == {"n": 1, "unknown": 0}
+    assert not near & {n["ticker"] for n in falls["near"]} and falls["n_active"] == len(falls["items"])
+    unknown = with_growth(None)                                                    # ohne Schätzung ist das Wachstum nicht belegt
+    assert "DEMO02" not in {i["ticker"] for i in unknown["items"]} and unknown["below_growth"] == {"n": 1, "unknown": 1}
+    both = with_growth(0, mcap_usd=1e6)                                            # scheitert an beidem: an keinem »nur«
+    assert "DEMO02" not in {i["ticker"] for i in both["items"]} and both["below_growth"]["n"] == both["below_mcap"]["n"] == 0
+    cfg["candidates"]["forecast_growth"] = False
+    off = with_growth(None)
+    assert "DEMO02" in {i["ticker"] for i in off["items"]} and off["forecast_growth"] is False and notify.growth_text(off) == ""
+
+
+def test_mail_states_the_growth_condition(world):
+    lead = ("Umsatz und Gewinn je Aktie müssen laut Prognose in jedem der nächsten drei Geschäftsjahre wachsen "
+            "(zwei Jahre Analystenschätzung, das dritte fortgeschrieben).")
+    _subject, text, body = notify.compose(run.clean(find(world)), {}, config.load_config(None))
+    assert lead in text and lead in body and "wurde nicht im Backtest geprüft" in text
+
+    def sentence(n, unknown):
+        return notify.growth_text({"forecast_growth": True, "below_growth": {"n": n, "unknown": unknown}})
+
+    assert sentence(1, 0) == lead + " 1 weitere Aktie scheitert nur daran."
+    assert sentence(9, 2) == lead + " 9 weitere Aktien scheitern nur daran, 2 davon, weil Schätzungen fehlen."
+    assert sentence(3, 3) == lead + " 3 weitere Aktien scheitern nur daran, weil Schätzungen fehlen."
+    assert notify.growth_text({}) == ""                                            # ältere Kandidatenliste ohne die Bedingung
 
 
 def test_mail_states_the_minimum_market_cap(world):
