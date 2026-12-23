@@ -12,7 +12,6 @@ APD,Air Products,Materials,Industrial Gases,2969,1985-04-30,APD
 ABNB,Airbnb,Consumer Discretionary,"Hotels, Resorts & Cruise Lines",1559720,2023-09-18,ABNB
 AKAM,Akamai Technologies,Information Technology,Internet Services & Infrastructure,1086222,2007-07-12,AKAM
 ALB,Albemarle Corporation,Materials,Specialty Chemicals,915913,2016-07-01,ALB
-ARE,Alexandria Real Estate Equities,Real Estate,Office REITs,1035443,2017-03-20,ARE
 ALGN,Align Technology,Health Care,Health Care Supplies,1097149,2017-06-19,ALGN
 ALLE,Allegion,Industrials,Building Products,1579241,2013-12-02,ALLE
 LNT,Alliant Energy,Utilities,Electric Utilities,352541,2016-07-01,LNT
@@ -96,6 +95,7 @@ CF,CF Industries,Materials,Fertilizers & Agricultural Chemicals,1324404,2008-08-
 CRL,Charles River Laboratories,Health Care,Life Sciences Tools & Services,1100682,2021-05-14,CRL
 SCHW,Charles Schwab Corporation,Financials,Investment Banking & Brokerage,316709,1997-06-02,SCHW
 CHTR,Charter Communications,Communication Services,Cable & Satellite,1091667,2016-09-08,CHTR
+LNG,Cheniere Energy,Energy,Oil & Gas Storage & Transportation,3570,2026-12-21,LNG
 CVX,Chevron Corporation,Energy,Integrated Oil & Gas,93410,1957-03-04,CVX
 CMG,Chipotle Mexican Grill,Consumer Discretionary,Restaurants,1058090,2011-04-28,CMG
 CB,Chubb Limited,Financials,Property & Casualty Insurance,896159,2010-07-15,CB
@@ -319,7 +319,6 @@ MPWR,Monolithic Power Systems,Information Technology,Semiconductors,1280452,2021
 MNST,Monster Beverage,Consumer Staples,Soft Drinks & Non-alcoholic Beverages,865752,2012-06-28,MNST
 MCO,Moody's Corporation,Financials,Financial Exchanges & Data,1059556,1998-07-01,MCO
 MS,Morgan Stanley,Financials,Investment Banking & Brokerage,895421,1993-07-29,MS
-MOS,Mosaic Company (The),Materials,Fertilizers & Agricultural Chemicals,1285785,2011-09-26,MOS
 MSI,Motorola Solutions,Information Technology,Communications Equipment,68505,1957-03-04,MSI
 MSCI,MSCI,Financials,Financial Exchanges & Data,1408198,2018-04-04,MSCI
 NDAQ,"Nasdaq, Inc.",Financials,Financial Exchanges & Data,1120193,2008-10-22,NDAQ
@@ -393,6 +392,7 @@ RVTY,Revvity,Health Care,Health Care Equipment,31791,1985-05-31,RVTY
 HOOD,Robinhood Markets,Financials,Investment Banking & Brokerage,1783879,2025-09-22,HOOD
 RKT,Rocket Companies,Financials,Commercial & Residential Mortgage Finance,1805284,2026-12-04,RKT
 ROK,Rockwell Automation,Industrials,Electrical Components & Equipment,1024478,2000-03-12,ROK
+ROIV,Roivant Sciences,Health Care,Biotechnology,1635088,2026-12-21,ROIV
 ROL,"Rollins, Inc.",Industrials,Environmental & Facilities Services,84839,2018-10-01,ROL
 ROP,Roper Technologies,Information Technology,Electronic Equipment & Instruments,882835,2009-12-23,ROP
 ROST,Ross Stores,Consumer Discretionary,Apparel Retail,745732,2009-12-21,ROST
