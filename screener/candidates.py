@@ -72,7 +72,8 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
     window = int(cc["window_days"])
     setups = feeding(report, cfg)
     out: dict[str, Any] = {"v": 1, "date": None, "window": window, "market": None, "setups": [_setup_meta(s) for s in setups],
-                           "items": [], "near": [], "n_new": 0, "n_active": 0, "min_quality": None, "below_quality": {"n": 0, "no_score": 0}}
+                           "items": [], "near": [], "n_new": 0, "n_active": 0, "min_quality": None, "below_quality": {"n": 0, "no_score": 0},
+                           "min_mcap_musd": None, "below_mcap": {"n": 0, "unknown": 0}}
     if not report:
         out["note"] = "Der Backtest-Bericht fehlt. Ohne ihn werden keine Kandidaten ausgewählt."
         return out
@@ -171,10 +172,24 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
     def good(quality: Any) -> bool:
         return min_q is None or min_q <= 0 or (_num(quality) is not None and float(quality) >= min_q)
 
+    # Danach der Börsenwert in US-Dollar. Gezählt werden hier nur Aktien, die allein an ihm scheitern. Ein unbekannter
+    # Börsenwert gilt als zu klein, er ließe sich sonst nicht von einem Kleinstwert unterscheiden.
+    min_mcap = _num(cc.get("min_mcap_musd")) or 0.0
+
+    def mcap_of(sym: str) -> float | None:
+        return _num((row_of.get(sym) or {}).get("mcap_usd"))
+
+    def big(sym: str) -> bool:
+        return min_mcap <= 0 or (mcap_of(sym) or 0.0) >= min_mcap * 1e6
+
     below = [it for it in items.values() if not good(it.get("quality"))]
     items = {k: it for k, it in items.items() if good(it.get("quality"))}
     out["min_quality"] = int(min_q) if min_q else None
     out["below_quality"] = {"n": len(below), "no_score": sum(1 for it in below if _num(it.get("quality")) is None)}
+    small = [k for k in items if not big(k)]
+    items = {k: it for k, it in items.items() if big(k)}
+    out["min_mcap_musd"] = min_mcap if min_mcap > 0 else None
+    out["below_mcap"] = {"n": len(small), "unknown": sum(1 for k in small if mcap_of(k) is None)}
     for it in items.values():
         it["setups"].sort(key=lambda s: s["days_ago"])
         it["days_ago"], it["date"], it["since"] = it["setups"][0]["days_ago"], it["setups"][0]["date"], it["setups"][0]["since"]
@@ -217,7 +232,7 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
         for j in np.flatnonzero(fresh):
             sym = symbol_of[D.tickers[int(j)]]
             d, what = deepest(st, int(j))
-            if d is None or sym in items or (need is not None and not need[last_of[j], j]) or not good((row_of.get(sym) or {}).get("quality")):
+            if d is None or sym in items or (need is not None and not need[last_of[j], j]) or not good((row_of.get(sym) or {}).get("quality")) or not big(sym):
                 continue
             gap = d - float(st.info["trigger"])
             if not 0 < gap <= float(cc["near_points"]) or (sym in near and near[sym]["gap"] <= gap):

@@ -254,3 +254,15 @@ test('CSV-Export führt die PEG-Spalten mit', () => {
   assert.equal(L.toCsv([{ ticker: 'A', peg: 0.8, peg_ttm: null }], ['ticker', 'peg', 'peg_ttm']), 'ticker,peg,peg_ttm\nA,0.8,');
 });
 
+
+test('Filter Rule of 40 und Magic Number 12: Grenze zählt mit, ohne Wert fällt die Aktie heraus', () => {
+  const rows = [{ ticker: 'A', rule40: 40, magic12: 11.9 }, { ticker: 'B', rule40: 39.9, magic12: 12 }, { ticker: 'C', rule40: null, magic12: null }, { ticker: 'D' }];
+  const pick = (over) => rows.filter((r) => L.matches(r, F(over))).map((r) => r.ticker);
+  assert.deepEqual(pick({}), ['A', 'B', 'C', 'D']);
+  assert.deepEqual(pick({ minRule40: 40 }), ['A']);
+  assert.deepEqual(pick({ minMagic12: 12 }), ['B']);
+  const hash = L.encodeState({ filter: F({ minRule40: 40, minMagic12: 12 }), view: 'qualitaet', sortKey: null });
+  assert.equal(hash, 'minRule40=40&minMagic12=12&ansicht=qualitaet');
+  assert.equal(L.decodeState(hash).filter.minRule40, 40);
+  assert.equal(L.activeCount(L.decodeState(hash).filter), 2);
+});

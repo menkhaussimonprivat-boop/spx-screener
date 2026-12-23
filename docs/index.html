@@ -218,11 +218,9 @@ dialog::backdrop { background: rgba(10, 14, 40, .6); }
 .d-body section:first-child h3 { border-top: 0; margin-top: 8px; }
 .d-body h4 { font: 700 18px/1.3 var(--cond); margin: 24px 0 7px; }
 #s-daten .kpis dd { font-size: 19px; line-height: 1.3; hyphens: auto; }                /* Wörter statt Zahlen */
-#s-vh > .kv .h { border-bottom: 3px solid var(--vh); }
 .d-body .kv, .d-body .siglist, .d-body .crit, .d-body .fpe { max-width: 760px; }
 .d-body p.note { color: var(--muted); font-size: 13.5px; margin: 6px 0 0; max-width: 76ch; }
 .kv { display: grid; grid-template-columns: minmax(120px, 1.1fr) 1fr 1fr; font-size: 15px; }
-.kv.two { grid-template-columns: minmax(150px, 1.4fr) 1fr; }
 .kv > * { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line); min-width: 0; }
 .kv .h { color: var(--muted); font-size: 13.5px; font-weight: 600; border-bottom-color: var(--ink); }
 .kv .k { color: var(--muted); }
@@ -643,6 +641,8 @@ body.is-page #wlbar { display: none; }
       <fieldset>
         <legend>Qualität</legend>
         <label class="field"><span>Mindestens so viele von 10 Punkten</span><input type="number" name="minQuality" min="0" max="10" step="1" inputmode="numeric"></label>
+        <label class="field"><span>Rule of 40 mindestens</span><input type="number" name="minRule40" step="5" inputmode="decimal" placeholder="z. B. 40"></label>
+        <label class="field"><span>Magic Number 12 mindestens</span><input type="number" name="minMagic12" step="1" inputmode="decimal" placeholder="z. B. 12"></label>
         <label class="check" style="margin-top:8px"><input type="checkbox" name="completeOnly"> nur Aktien mit vollständigen Daten</label>
       </fieldset>
 
@@ -753,6 +753,8 @@ body.is-page #wlbar { display: none; }
     roce: { label: 'ROCE', short: 'ROCE', kind: 'pct', digits: 0 },
     roic: { label: 'ROIC', short: 'ROIC', kind: 'pct', digits: 0 },
     exp_ret: { label: 'Renditeerwartung', short: 'Rendite', kind: 'pct' },
+    rule40: { label: 'Rule of 40', short: 'R40', kind: 'num', goal: 40 },
+    magic12: { label: 'Magic Number 12', short: 'MN12', kind: 'num', goal: 12 },
     candle_w: { label: 'Kerze W', short: 'W', kind: 'candle', left: 1 },
     candle_d: { label: 'Kerze T', short: 'T', kind: 'candle', left: 1 },
     candle_m: { label: 'Kerze M', short: 'M', kind: 'candle', left: 1 },
@@ -766,7 +768,7 @@ body.is-page #wlbar { display: none; }
   var VIEWS = {
     signale: { label: 'Signale', sort: ['n_sig', 'desc'], cols: ['price', 'chg_1d', 'strip', 'n_sig', 'new_n', 'rsi_w', 'sma200w_dist', 'ladder_w', 'quality', 'upside'], mobile: ['quality', 'upside', 'fpe1'] },
     bewertung: { label: 'Bewertung', sort: ['upside', 'desc'], cols: ['price', 'fv_sel', 'upside', 'peg', 'pe_ttm', 'fpe1', 'fpe2', 'fpe3', 'fpe4', 'fpe5', 'ev_ebit', 'quality'], mobile: ['upside', 'fpe1', 'peg', 'fpe3', 'quality'] },
-    qualitaet: { label: 'Qualität', sort: ['quality', 'desc'], cols: ['quality', 'qbar', 'rev_cagr', 'ebit_cagr', 'nd_ebit', 'roe', 'roce', 'roic', 'exp_ret', 'upside'], mobile: ['quality', 'roce', 'exp_ret', 'upside'] },
+    qualitaet: { label: 'Qualität', sort: ['quality', 'desc'], cols: ['quality', 'qbar', 'rev_cagr', 'ebit_cagr', 'nd_ebit', 'roe', 'roce', 'roic', 'exp_ret', 'rule40', 'magic12', 'upside'], mobile: ['quality', 'roce', 'exp_ret', 'rule40', 'magic12', 'upside'] },
     vh: { label: 'VH-System', sort: ['ladder_w', 'desc'], cols: ['price', 'candle_w', 'candle_d', 'candle_m', 'band_w', 'hole_w', 'ladder_w', 'ladder_d', 'whales_w', 'poc_dist_w'], mobile: ['candle_w', 'candle_d', 'candle_m', 'ladder_w', 'whales_w'] },
     technik: { label: 'Technik', sort: ['rsi_w', 'asc'], cols: ['price', 'chg_1d', 'chg_1m', 'chg_1y', 'rsi_d', 'rsi_w', 'sma100d_dist', 'sma50w_dist', 'sma200w_dist', 'hi52_dist'], mobile: ['rsi_w', 'sma200w_dist', 'hi52_dist'] }
   };
@@ -817,7 +819,7 @@ body.is-page #wlbar { display: none; }
         return '<span class="num' + (c.tone ? tone(v, c.tone) : '') + '">' + L.fmtPct(v, c.digits, c.signed) + '</span>';
       case 'num':
         v = row[key];
-        return '<span class="num' + (c.est ? ' dim' : '') + '">' + L.fmt(v, c.digits === undefined ? 1 : c.digits) + '</span>';
+        return '<span class="num' + (c.est ? ' dim' : '') + (c.goal && typeof v === 'number' && v >= c.goal ? ' pos' : '') + '">' + L.fmt(v, c.digits === undefined ? 1 : c.digits) + '</span>';
       case 'int':
         v = L.value(row, key, f);
         return '<span class="num' + (v ? '' : ' dim') + '">' + (v === null ? '–' : v) + '</span>';
@@ -993,32 +995,6 @@ body.is-page #wlbar { display: none; }
   }
 
   /* ── Detailansicht ── */
-  function kv(rows, cls, head) {
-    var h = '<div class="kv ' + (cls || '') + '">';
-    if (head) head.forEach(function (x) { h += '<div class="h">' + esc(x) + '</div>'; });
-    rows.forEach(function (r) {
-      var lab = Array.isArray(r[0]) ? (I ? I.label(esc(r[0][0]), r[0][1]) : esc(r[0][0])) : esc(r[0]);
-      h += '<div class="k">' + lab + '</div>';
-      for (var i = 1; i < r.length; i++) h += '<div>' + r[i] + '</div>';
-    });
-    return h + '</div>';
-  }
-  function n1(x, d) { return '<span class="num">' + L.fmt(x, d === undefined ? 1 : d) + '</span>'; }
-  function pc(x, d, signed, t) { var v = typeof x === 'number' ? x : null; return '<span class="num' + (t ? tone(v, t) : '') + '">' + L.fmtPct(v, d, signed) + '</span>'; }
-  function pr(x) { return '<span class="num">' + L.fmtPrice(x) + '</span>'; }
-  function cand(v) { return v ? '<span class="sq ' + esc(v) + '"></span>' + esc(v) : '<span class="dim">–</span>'; }
-  function holeTxt(r, tf) {
-    var st = r['hole_' + tf];
-    if (!st || st === 'kein') return '<span class="dim">keines</span>';
-    var z = st !== 'abgelaufen' && r['hole_bot_' + tf] !== null ? ' ' + pr(r['hole_bot_' + tf]) + '–' + pr(r['hole_top_' + tf]) : '';
-    return esc(st) + z + (r['hole_type_' + tf] ? ' <span class="dim">(' + (r['hole_type_' + tf] === 'blau' ? 'im blauen Band' : 'im roten Band') + ')</span>' : '');
-  }
-  function ladTxt(r, tf) {
-    var st = r['ladder_state_' + tf], p = r['ladder_' + tf];
-    if (!st || st === 'keine') return '<span class="dim">keine</span>';
-    if (st === 'gestoppt') return 'gestoppt';
-    return n1(p, 0) + ' % ' + esc(st) + (r['ladder_res_' + tf] ? ' <span class="dim">S3 ab ' + L.fmtPrice(r['ladder_res_' + tf]) + '</span>' : '');
-  }
   var S = window.ScreenerStock, openTicker = null;
 
   function loadDetail(t) {                    /* Zeitreihen einer Aktie: erst beim Öffnen geladen */
@@ -1048,27 +1024,6 @@ body.is-page #wlbar { display: none; }
       });
       f.signals += '</ul>';
     } else f.signals = '<p class="note">Kein Signal aktiv.</p>';
-
-    f.vh = kv([
-      [['Kerze', 'candle'], cand(r.candle_w), cand(r.candle_d)],
-      [['Band', 'band'], cand(r.band_w) + (r.band_fall_w && r.band_w === 'blau' ? ', fallend' : ''), cand(r.band_d) + (r.band_fall_d && r.band_d === 'blau' ? ', fallend' : '')],
-      [['Volatility Hole', 'hole'], holeTxt(r, 'w'), holeTxt(r, 'd')],
-      [['Kauf-Leiter', 'ladder'], ladTxt(r, 'w'), ladTxt(r, 'd')],
-      [['Whales / Retail', 'whales'], pc(r.whales_w, 0) + ' / ' + pc(r.retail_w, 0), pc(r.whales_d, 0) + ' / ' + pc(r.retail_d, 0)],
-      [['POC', 'poc'], pr(r.poc_w) + ' <span class="dim">(' + L.fmtPct(r.poc_dist_w, 0, true) + ')</span>', pr(r.poc_d) + ' <span class="dim">(' + L.fmtPct(r.poc_dist_d, 0, true) + ')</span>'],
-      [['Schwerster Balken darüber', 'overhead'], pr(r.overhead_w), pr(r.overhead_d)],
-      [['Liquidität darüber', 'liq'], pr(r.liq_up_w), pr(r.liq_up_d)],
-      [['Liquidität darunter', 'liq'], pr(r.liq_dn_w), pr(r.liq_dn_d)]
-    ], '', ['', 'Woche', 'Tag']) + '<p class="note">Monat: Kerze ' + cand(r.candle_m) + ', Band ' + cand(r.band_m) + '</p>';
-
-    f.technik = kv([
-      [['RSI Woche / Tag', 'rsi_w'], n1(r.rsi_w, 0) + ' / ' + n1(r.rsi_d, 0)],
-      [['Abstand zum SMA 200 Wochen', 'sma200w_dist'], pc(r.sma200w_dist, 1, true)],
-      [['Abstand zum SMA 50 Wochen', 'sma50w_dist'], pc(r.sma50w_dist, 1, true)],
-      [['Abstand zum SMA 100 Tage', 'sma100d_dist'], pc(r.sma100d_dist, 1, true)],
-      [['Abstand zum 52-Wochen-Hoch / -Tief', 'hi52_dist'], pc(r.hi52_dist, 0, true) + ' / ' + pc(r.lo52_dist, 0, true)],
-      [['1 Monat / 1 Jahr', 'chg_1y'], pc(r.chg_1m, 1, true, 0.0001) + ' / ' + pc(r.chg_1y, 1, true, 0.0001)]
-    ], 'two');
 
     f.notes = '';
     if ((r.notes || []).length) {
@@ -1314,7 +1269,7 @@ body.is-page #wlbar { display: none; }
     f.fvMethod = fm.fvMethod.value || 'fv';
     f.peYear = parseInt(fm.peYear.value, 10) || 1;
     f.signals = Array.prototype.filter.call(fm.querySelectorAll('input[name=sig]'), function (c) { return c.checked; }).map(function (c) { return c.value; });
-    ['minSig', 'minUpside', 'minQuality', 'maxPe', 'minPeg', 'maxPeg', 'maxRsiW', 'below200', 'below50', 'below100'].forEach(function (k) {
+    ['minSig', 'minUpside', 'minQuality', 'maxPe', 'minPeg', 'maxPeg', 'minRule40', 'minMagic12', 'maxRsiW', 'below200', 'below50', 'below100'].forEach(function (k) {
       var v = fm[k].value.replace(',', '.');
       f[k] = v === '' || !isFinite(parseFloat(v)) ? null : parseFloat(v);
     });
@@ -1332,7 +1287,7 @@ body.is-page #wlbar { display: none; }
     fm.fvMethod.value = f.fvMethod;
     fm.peYear.value = String(f.peYear);
     Array.prototype.forEach.call(fm.querySelectorAll('input[name=sig]'), function (c) { c.checked = f.signals.indexOf(c.value) >= 0; });
-    ['minSig', 'minUpside', 'minQuality', 'maxPe', 'minPeg', 'maxPeg', 'maxRsiW', 'below200', 'below50', 'below100'].forEach(function (k) { fm[k].value = f[k] === null ? '' : f[k]; });
+    ['minSig', 'minUpside', 'minQuality', 'maxPe', 'minPeg', 'maxPeg', 'minRule40', 'minMagic12', 'maxRsiW', 'below200', 'below50', 'below100'].forEach(function (k) { fm[k].value = f[k] === null ? '' : f[k]; });
   }
   function saveState() {
     var h = L.encodeState(STATE);

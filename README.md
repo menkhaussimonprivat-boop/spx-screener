@@ -71,7 +71,7 @@ GitHub dir eine E-Mail.
   Magenta die Branche (ersatzweise der Sektor) und Grau alle Aktien. Grün und Rot heißen besser und schlechter.
 - **Filter** (links, am Handy über den Knopf *Filter*): Aktienliste (alle, nur S&P 500, nur ETF-Titel), Region und
   Land der Börse, Signale ankreuzen (eines davon oder alle), nur neue Signale, Mindestabstand zum Fair Value,
-  höchstes erwartetes KGV für ein Jahr deiner Wahl, PEG von/bis, Mindest-Qualität, Wochen-RSI, Abstand zu den Durchschnitten, Sektor.
+  höchstes erwartetes KGV für ein Jahr deiner Wahl, PEG von/bis, Mindest-Qualität, Rule of 40, Magic Number 12, Wochen-RSI, Abstand zu den Durchschnitten, Sektor.
 - **Watchlists** (Leiste über der Liste): beliebig viele benannte Listen, um ausgewählte Aktien genauer zu beobachten.
   *+ Neue Liste* legt eine an, ein Klick auf ihren Namen zeigt nur ihre Aktien, in jeder Ansicht und mit allen Filtern
   und Sortierungen. Ticker trägst du im Feld darüber ein (mehrere auf einmal, getrennt durch Leerzeichen oder
@@ -170,7 +170,7 @@ Dasselbe gilt für die Spalten der Tabelle, die Kandidaten und den Backtest. Die
 | Bilanz | Nettoschulden, Verschuldungsgrad und Eigenkapitalquote im selben Vergleich, Eigenkapital, Finanzschulden und liquide Mittel im Zeitverlauf, Nettoschulden im Verhältnis zum EBIT je Geschäftsjahr und nach vorn. |
 | Ausschüttung | Dividende je Aktie mit Hochrechnung, Dividenden und Aktienrückkäufe im Vergleich zum Free Cashflow (alle drei mit fünf Jahren nach vorn), Zahl der Aktien. |
 | Vergleich | Die größten Aktien der Vergleichsgruppe als Karten mit kleinem Spinnennetz und sechs Kennzahlen. Antippen öffnet die Aktie. |
-| Qualität, VH-System | die zehn Kriterien mit ihren Werten, der Stand des VH-Systems auf Wochen- und Tagesbasis. |
+| Qualität | die zehn Kriterien mit ihren Werten, darunter die Faustregeln Rule of 40 und Magic Number 12 mit ihren Bestandteilen. |
 
 **Vergleichsgruppe**: alle Aktien der Liste aus derselben Branche, weltweit. Die Einteilung folgt dem Schema des ETF
 (ICB, gut 40 Branchen). Aktien, die nur im S&P 500 stehen, bekommen die Branche ihrer Nachbarn. Hat eine Branche
@@ -277,6 +277,20 @@ selbst aus Rohdaten nachgerechnet. Er ist nicht der offizielle Wert und kann dav
 den Kriterien 2, 4 und 10: Gratis-Daten enthalten nur Schätzungen für zwei Jahre, und Kriterium 4 nutzt das
 erwartete Gewinnwachstum je Aktie statt einer EBIT-Prognose.
 
+### Rule of 40 und Magic Number 12
+
+Zwei Faustregeln neben dem Score. Sie zählen nicht zu den zehn Punkten. Beide stehen in der Ansicht *Qualität*
+(grün, sobald erfüllt), im Filter und auf der Aktienseite unter „Qualität“.
+
+- **Rule of 40**: Umsatzwachstum des letzten Geschäftsjahres plus Free-Cashflow-Marge desselben Jahres, erfüllt ab 40.
+  Kein Wert bei Banken, Versicherern und Vermögensverwaltern (Finanzwerte ohne ausgewiesene kurzfristige
+  Verbindlichkeiten; Visa oder Mastercard haben einen), ohne Angabe zu den Investitionen und wenn das Vorjahr fehlt.
+- **Magic Number 12** (Chowder-Regel): Dividendenrendite plus Dividendenwachstum pro Jahr über fünf Jahre, erfüllt ab 12.
+  Kein Wert, wenn die Aktie heute oder vor fünf Jahren keine Dividende zahlte. Reichen die Abschlüsse keine fünf Jahre
+  zurück (meist außerhalb der USA), kommt das Wachstum aus den Dividenden der Kursdaten: die letzten zwölf Monate gegen
+  die zwölf Monate vor fünf Jahren. Die ursprüngliche Regel verlangt bei einer Rendite unter 3 % eine Summe von 15.
+  Sonderdividenden und eine winzige Dividende vor fünf Jahren treiben den Wert künstlich nach oben (Cigna: 175).
+
 ### Erwartetes KGV, Jahr +1 bis +5
 
 Kurs geteilt durch den erwarteten Gewinn je Aktie.
@@ -342,6 +356,9 @@ Das Ergebnis steht im Reiter **Kandidaten** und geht auf Wunsch per E-Mail raus.
   Schwelle scheitern, steht dabei. Außerhalb der USA liegen nur vier Jahre Bilanzdaten vor, dort sind höchstens
   6 Punkte erreichbar: Eine Aktie von dort braucht also alle sechs. Der Backtest hat die Regeln ohne die Schwelle
   geprüft.
+- **Mindest-Börsenwert**: Gelistet werden nur Aktien ab 500 Mio. US-Dollar Börsenwert (`candidates.min_mcap_musd` in
+  `config.yaml`, in Millionen, 0 schaltet die Grenze ab). Andere Währungen rechnet der Lauf zum aktuellen Wechselkurs um.
+  Ein unbekannter Börsenwert gilt als zu klein. Die Grenze gilt auch für „Nah am Auslöser“ und die E-Mail.
 - **Mehrfach-Treffer**: Treffen mehrere Gründe zugleich zu, ist die Zeile markiert und nennt sie alle. Gezählt wird
   jede Regel, die im Fenster ausgelöst hat; bei der Regel über mehrere Durchschnitte jeder Durchschnitt, unter dessen
   Schwelle der Kurs heute liegt. Dazu kommt jede weitere Regel, deren Bedingung heute erfüllt ist, obwohl ihr Auslöser

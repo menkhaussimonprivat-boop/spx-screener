@@ -30,7 +30,7 @@ def world():
         df.iloc[-len(fall):, df.columns.get_loc(col)] = df[col].iloc[-len(fall) - 1] * __import__("numpy").array(fall)
     px = {**px, "DEMO02": df}
     rows = [{"ticker": t, "name": f"Firma <{t}>", "sector": "Industrials", "price": float(px[t]["Close"].iloc[-1]), "quality": 6, "q_n": 10,
-             "fv_n": 3, "upside": 20.0, "fpe1": 12.0, "n_sig": 2} for t in px]
+             "mcap_usd": 5e9, "fv_n": 3, "upside": 20.0, "fpe1": 12.0, "n_sig": 2} for t in px]
     return uni, px, sec_cache, yh, rows
 
 
@@ -339,6 +339,42 @@ def test_only_stocks_with_enough_quality_points_are_listed(world):
     cfg["candidates"]["min_quality"] = 0                                           # Schwelle abgeschaltet: alles wie zuvor
     off = candidates.find(cfg, uni, px, sec_cache, yh, with_quality(None), REPORT, None)
     assert "DEMO02" in {i["ticker"] for i in off["items"]} and off["min_quality"] is None and off["below_quality"]["n"] == 0
+
+
+def test_only_stocks_above_the_minimum_market_cap_are_listed(world):
+    uni, px, sec_cache, yh, rows = world
+    cfg = config.load_config(None)
+    assert cfg["candidates"]["min_mcap_musd"] == 500 == config.load_config("config.yaml")["candidates"]["min_mcap_musd"]
+    near = {n["ticker"] for n in find(world)["near"]}
+    assert near
+
+    def with_mcap(value, **more):
+        changed = [dict(r, mcap_usd=value, **more) if r["ticker"] == "DEMO02" or r["ticker"] in near else r for r in rows]
+        return candidates.find(cfg, uni, px, sec_cache, yh, changed, REPORT, None)
+
+    edge = with_mcap(500e6)                                                        # genau an der Grenze zählt mit
+    assert "DEMO02" in {i["ticker"] for i in edge["items"]} and edge["below_mcap"] == {"n": 0, "unknown": 0} and edge["min_mcap_musd"] == 500
+    small = with_mcap(499.9e6)
+    assert "DEMO02" not in {i["ticker"] for i in small["items"]} and small["below_mcap"] == {"n": 1, "unknown": 0}
+    assert not near & {n["ticker"] for n in small["near"]} and small["n_active"] == len(small["items"])
+    unknown = with_mcap(None)
+    assert "DEMO02" not in {i["ticker"] for i in unknown["items"]} and unknown["below_mcap"] == {"n": 1, "unknown": 1}
+    both = with_mcap(1e6, quality=5)                                               # scheitert schon an der Qualität: nicht doppelt gezählt
+    assert both["below_quality"]["n"] == 1 and both["below_mcap"]["n"] == 0
+    cfg["candidates"]["min_mcap_musd"] = 0
+    off = with_mcap(None)
+    assert "DEMO02" in {i["ticker"] for i in off["items"]} and off["min_mcap_musd"] is None and notify.mcap_text(off) == ""
+
+
+def test_mail_states_the_minimum_market_cap(world):
+    cand = run.clean(find(world))
+    _subject, text, body = notify.compose(cand, {}, config.load_config(None))
+    assert "Der Börsenwert muss mindestens 500 Mio. US-Dollar betragen." in text and "mindestens 500 Mio. US-Dollar" in body
+    assert "Der Mindest-Börsenwert ist ebenfalls deine Vorgabe und nicht Teil des Backtests." in text
+    lead = "Der Börsenwert muss mindestens 500 Mio. US-Dollar betragen."
+    assert notify.mcap_text({"min_mcap_musd": 500, "below_mcap": {"n": 1, "unknown": 0}}) == lead + " 1 weitere Aktie scheitert nur daran."
+    assert notify.mcap_text({"min_mcap_musd": 500, "below_mcap": {"n": 9, "unknown": 2}}) == lead + " 9 weitere Aktien scheitern nur daran, 2 davon, weil der Börsenwert unbekannt ist."
+    assert notify.mcap_text({"min_mcap_musd": 500, "below_mcap": {"n": 3, "unknown": 3}}) == lead + " 3 weitere Aktien scheitern nur daran, weil ihr Börsenwert unbekannt ist."
 
 
 def test_several_triggers_at_once_are_counted_and_listed_first(world_div):

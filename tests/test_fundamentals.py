@@ -242,3 +242,65 @@ def test_no_fair_value_below_a_pe_of_one(trailing, n_methods):
     assert [out[f"fv_{k}"] is None for k in ("pe", "ebit", "ocf", "fcf", "dcf")] == [n_methods == 0] * 5
     assert (out["fv"] is None and out["upside"] is None) == (n_methods == 0)
     assert any("KGV aktuell unter 1" in n for n in out["notes"]) == (n_methods == 0)
+
+
+# ── Faustregeln: Rule of 40 und Magic Number 12 ──
+
+def test_rule_of_40_adds_growth_and_cash_margin_of_the_same_year():
+    ends = ["2024-12-31", "2025-12-31"]
+    total, growth = fa.rule_of_40([100.0, 125.0], [5.0, 25.0], ends)               # 25 % Wachstum, 20 % Marge
+    assert growth == pytest.approx(0.25) and total == pytest.approx(0.45)
+    assert fa.rule_of_40([100.0, 80.0], [5.0, 8.0], ends)[0] == pytest.approx(-0.10)   # schrumpfender Umsatz zählt negativ
+    assert fa.rule_of_40([100.0, 125.0], [5.0, 25.0], ["2025-01-31", "2026-01-25"])[0] == pytest.approx(0.45)   # Geschäftsjahr mit 52 Wochen
+
+
+def test_rule_of_40_stays_empty_instead_of_guessing():
+    ends, nan = ["2024-12-31", "2025-12-31"], float("nan")
+    total, growth = fa.rule_of_40([100.0, 125.0], [5.0, nan], ends)                # Investitionen fehlen: kein Free Cashflow
+    assert math.isnan(total) and growth == pytest.approx(0.25)
+    assert math.isnan(fa.rule_of_40([100.0, 125.0], [5.0, 25.0], ends, is_bank=True)[0])
+    assert math.isnan(fa.rule_of_40([100.0, 125.0], [5.0, 25.0], ["2023-12-31", "2025-12-31"])[0])     # ein Jahr fehlt
+    assert math.isnan(fa.rule_of_40([nan, 125.0], [5.0, 25.0], ends)[0]) and math.isnan(fa.rule_of_40([125.0], [25.0], ends[1:])[0])
+
+
+def test_rule_of_40_apple_and_not_part_of_the_score():
+    rec, yh, px = _aapl()
+    out = fa.analyse(rec, yh, px, 270.0, "Information Technology", DEFAULTS)
+    assert out["rev_g1"] == pytest.approx((416.161 / 391.035 - 1) * 100, abs=0.05)
+    assert out["rule40"] == pytest.approx(out["rev_g1"] + out["m_fcf"])
+    assert out["rule40"] < 40 and out["quality"] == 10                              # nicht erfüllt, der Score bleibt bei 10 von 10
+    # Finanzwert mit ausgewiesenen kurzfristigen Verbindlichkeiten (wie Visa): Wert. Ohne sie (Banken, Versicherer): keiner.
+    assert fa.analyse(rec, yh, px, 270.0, "Financials", DEFAULTS)["rule40"] == pytest.approx(out["rule40"])
+    for y in rec["years"]:
+        y["liab_current"] = None
+    bank = fa.analyse(rec, yh, px, 270.0, "Financials", DEFAULTS)
+    assert bank["rule40"] is None and bank["rev_g1"] is not None
+    assert fa.analyse(rec, yh, px, 270.0, "Information Technology", DEFAULTS)["rule40"] is not None
+    empty = fa.analyse(None, None, None, 50.0, "Industrials", DEFAULTS)
+    assert empty["rule40"] is None and empty["rev_g1"] is None and empty["magic12"] is None
+
+
+def _payer(first: float, last: float, years: int = 8) -> pd.DataFrame:
+    """Kurs 100, jedes Jahr im Mai eine Dividende, die gleichmäßig von `first` (vor fünf Jahren) auf `last` wächst."""
+    idx = pd.bdate_range(end="2026-11-27", periods=years * 261)
+    px = pd.DataFrame({"Close": 100.0, "Stock Splits": 0.0, "Dividends": 0.0}, index=idx)
+    for year in range(2019, 2027):
+        value = first * (last / first) ** ((year - 2021) / 5) if first > 0 else (last if year >= 2024 else 0.0)
+        px.loc[px.index[px.index >= f"{year}-05-11"][0], "Dividends"] = value
+    return px
+
+
+def test_magic_number_uses_price_history_when_statements_are_short():
+    """Abschlüsse von Yahoo reichen vier Jahre zurück. Das Wachstum über fünf Jahre kommt dann aus den Dividenden der Kursdaten."""
+    out = fa.analyse(None, {"marketCap": 5e9}, _payer(2.0, 4.0), 100.0, "Industrials", DEFAULTS)
+    assert out["div_yield"] == pytest.approx(4.0) and out["div_cagr5"] == pytest.approx((2 ** 0.2 - 1) * 100)
+    assert out["magic12"] == pytest.approx(4.0 + 14.87, abs=0.01)
+
+
+def test_magic_number_needs_a_dividend_now_and_five_years_ago():
+    young = fa.analyse(None, {"marketCap": 5e9}, _payer(0.0, 4.0), 100.0, "Industrials", DEFAULTS)
+    assert young["div_yield"] == pytest.approx(4.0) and young["div_cagr5"] is None and young["magic12"] is None
+    none = fa.analyse(None, {"marketCap": 5e9}, _payer(0.0, 0.0), 100.0, "Industrials", DEFAULTS)
+    assert none["div_yield"] == 0 and none["magic12"] is None                       # 0 plus nichts ergibt keinen Wert
+    short = fa.analyse(None, {"marketCap": 5e9}, _payer(2.0, 4.0, years=4), 100.0, "Industrials", DEFAULTS)
+    assert short["magic12"] is None                                                 # Kurshistorie reicht nicht fünf Jahre zurück

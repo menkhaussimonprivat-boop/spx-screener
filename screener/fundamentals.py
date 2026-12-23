@@ -15,6 +15,10 @@ Fair Value
     Vier Multiplikator-Methoden (Gewinn, EBIT, operativer Cashflow, Free Cashflow): historischer
     Median-Multiplikator der letzten bis zu zehn Geschäftsjahre mal aktuelle Kennzahl. Dazu ein
     einfaches zweistufiges DCF. Der kombinierte Wert ist der Median der verfügbaren Methoden.
+
+Faustregeln neben dem Score (sie zählen nicht zu den zehn Punkten)
+    Rule of 40: Umsatzwachstum des letzten Geschäftsjahres plus Free-Cashflow-Marge desselben Jahres, erfüllt ab 40.
+    Magic Number 12 (Chowder-Regel): Dividendenrendite plus Dividendenwachstum über fünf Jahre, erfüllt ab 12.
 """
 from __future__ import annotations
 
@@ -258,6 +262,33 @@ def peg_ratios(fpe: float | None, pe: float | None, growth: float,
     if growth > 1.0:                             # meist die Erholung von einem winzigen Ausgangsgewinn
         notes.append("PEG: Gewinnwachstum über 100 %, wenig aussagekräftig")
     return values, notes
+
+
+def rule_of_40(rev: list[float], fcf: list[float], ends: list[str], is_bank: bool = False) -> tuple[float, float]:
+    """Rule of 40 als Anteil: Umsatzwachstum des letzten Geschäftsjahres plus Free-Cashflow-Marge desselben Jahres.
+
+    Rückgabe: (Summe, Umsatzwachstum). Das Wachstum braucht zwei aufeinanderfolgende Geschäftsjahre: Nach einer Lücke oder
+    einem Rumpfjahr stünde das Wachstum eines anderen Zeitraums da. Bei Banken und Versicherern sagt der Free Cashflow
+    nichts aus, dort bleibt die Summe leer.
+    """
+    if len(rev) < 2 or not (_ok(rev[-1]) and _ok(rev[-2])) or rev[-1] <= 0 or rev[-2] <= 0:
+        return NAN, NAN
+    if not 0.95 <= _years_between(ends[-2], ends[-1]) <= 1.05:
+        return NAN, NAN
+    growth = rev[-1] / rev[-2] - 1.0
+    return (growth + fcf[-1] / rev[-1] if _ok(fcf[-1]) and not is_bank else NAN), growth
+
+
+def dividend_growth_from_prices(px: pd.DataFrame | None, years: int = 5) -> float:
+    """Dividendenwachstum pro Jahr aus der Kurshistorie: die letzten zwölf Monate gegen die zwölf Monate vor `years` Jahren.
+
+    Yahoos Abschlüsse reichen nur vier Jahre zurück, die Dividenden in den Kursdaten aber zehn. Ohne diesen Weg bliebe
+    das Wachstum bei fast allen Aktien außerhalb der USA leer."""
+    if px is None or not len(px):
+        return NAN
+    now = px.index[-1]
+    then, year = now - pd.DateOffset(years=years), pd.Timedelta(days=365)
+    return cagr(dividends_between(px, then - year, then), dividends_between(px, now - year, now), float(years))
 
 
 def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: float,
@@ -546,6 +577,10 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
         "m_fcf": pct(fcf[last] / rev[last]) if n and _ok(fcf[last]) and _ok(rev[last]) and rev[last] > 0 else None,
         "fcf_yield": pct(base_yield), "exp_ret": pct(exp_ret),
     })
+    # Der Sektor »Financials« enthält auch Zahlungsfirmen und Börsenbetreiber (Visa, Adyen), deren Cashflow sehr wohl zählt.
+    # Banken, Versicherer und Vermögensverwalter erkennt man daran, dass ihre Bilanz keine kurzfristigen Verbindlichkeiten ausweist.
+    rule40, rev_g1 = rule_of_40(rev, fcf, [y["end"] for y in years], is_fin and not (n and _ok(liab_c[last])))
+    out.update({"rule40": pct(rule40), "rev_g1": pct(rev_g1)})
 
     # ── Fair Value ──
     fv: dict[str, float] = {}
@@ -608,7 +643,7 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
             div_streak += 1
         else:
             break
-    div_cagr5 = cagr(dps_y[last - 5], dps_y[last], _years_between(years[last - 5]["end"], years[last]["end"])) if n >= 6 else NAN
+    div_cagr5 = cagr(dps_y[last - 5], dps_y[last], _years_between(years[last - 5]["end"], years[last]["end"])) if n >= 6 else dividend_growth_from_prices(px)
     tgt_mean = _f(yh.get("targetMeanPrice"))
     out.update({
         "dps_ttm": dps_ttm if _ok(dps_ttm) else None,
@@ -632,6 +667,8 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
     # Verwässerung: Aktienzahl heute gegen die fünf Geschäftsjahre davor (um Splits bereinigt)
     out["sh_chg5"] = ((shares_adj[last] / shares_adj[last - 5] - 1.0) * 100.0
                       if n >= 6 and _ok(shares_adj[last]) and _ok(shares_adj[last - 5]) and shares_adj[last - 5] > 0 else None)
+    # Magic Number 12 (Chowder-Regel): ohne Dividende oder ohne fünf Jahre Dividendenhistorie kein Wert, statt mit null zu rechnen
+    out["magic12"] = out["div_yield"] + out["div_cagr5"] if out["div_yield"] and out["div_cagr5"] is not None else None
     # Ausschüttungsrendite: Dividende plus Rückkäufe, bezogen auf den Börsenwert
     out["pay_yield"] = out["div_yield"] + (out["bb_yield"] or 0.0) if out["div_yield"] is not None else None
 

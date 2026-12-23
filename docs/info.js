@@ -27,15 +27,12 @@
     sma50w_dist: ['Abstand zum 50-Wochen-Schnitt', 'Kurs im Verhältnis zum Durchschnitt der letzten 50 Wochenschlusskurse, minus 1.'],
     sma200w_dist: ['Abstand zum 200-Wochen-Schnitt', 'Kurs im Verhältnis zum Durchschnitt der letzten 200 Wochenschlusskurse (knapp vier Jahre), minus 1.'],
     hi52_dist: ['Abstand zum 52-Wochen-Hoch', 'Schlusskurs im Verhältnis zum höchsten Tageshoch der letzten 252 Handelstage, minus 1.'],
-    lo52_dist: ['Abstand zum 52-Wochen-Tief', 'Schlusskurs im Verhältnis zum tiefsten Tagestief der letzten 252 Handelstage, minus 1.'],
     candle: ['Kerzenfarbe im VH-System', 'Stand der J-Linie des KDJ-Indikators (9, 3, 3): rot, wenn sie 50 gerade nach oben kreuzt, gelb beim Kreuzen nach unten, dunkelblau über 50, hellblau darunter. W, T und M stehen für Woche, Tag und Monat.'],
     band: ['Band im VH-System', 'Zwei geglättete Durchschnitte von (Schluss + Tief) / 2. Rot, wenn die schnelle Linie über der langsamen liegt, sonst blau.'],
     hole: ['Volatility Hole', 'Eine Zone ungewöhnlich enger Kursspanne, begrenzt durch Hoch und Tief der Kerzen, die sie auslösen. „Offen“ heißt: Der Kurs hat die Zone noch nicht verlassen. Dahinter stehen ihre Unter- und Obergrenze.'],
     ladder: ['Kauf-Leiter', 'Anteil der geplanten Position, der nach den Stufen des VH-Systems aufgebaut wäre: S1 30 %, S2 25 %, S3 25 %, S4 20 %. „Gestoppt“ heißt: Schluss unter der Untergrenze des Holes.'],
     whales: ['Whales und Retail', 'Das gehandelte Volumen wird nach Preis verteilt, ältere Umsätze verblassen. Whales: Anteil, der mehr als 10 % unter dem heutigen Kurs liegt, also klar im Gewinn, geglättet über fünf Kerzen. Retail: Anteil, der mehr als 10 % über dem Kurs liegt.'],
     poc: ['Point of Control', 'Der Preis, bei dem in der gealterten Volumenverteilung am meisten gehandelt wurde. Daneben der Abstand des Kurses dazu.'],
-    overhead: ['Schwerster Balken darüber', 'Der größte Volumen-Gipfel oberhalb des Kurses. Dort liegt viel früherer Umsatz, der als Widerstand wirken kann.'],
-    liq: ['Liquidität darüber und darunter', 'Das nächste unberührte Swing-Hoch über dem Kurs und das nächste Swing-Tief darunter. Dort liegen häufig Stop-Orders.'],
     signals: ['Aktive Signale', 'Alle Signale, die gerade aktiv sind, mit ihrem Alter. Ereignisse gelten 5 Handelstage oder 2 Wochenkerzen lang, Zustände so lange, wie sie zutreffen.'],
 
     /* Qualität */
@@ -49,6 +46,8 @@
     ebit_pos: ['Jahre mit Betriebsgewinn', 'Zahl der Geschäftsjahre mit positivem EBIT, von allen verfügbaren. Das Kriterium braucht mindestens fünf Jahre.'],
     ebit_maxdd: ['Größter EBIT-Rückgang', 'Der größte Rückgang des EBIT von einem früheren Höchstwert, über alle verfügbaren Jahre.'],
     exp_ret: ['Renditeerwartung', 'Cashflow-Rendite plus erwartetes Gewinnwachstum pro Jahr, das Wachstum begrenzt auf −10 bis +20 %. Eine Faustformel, keine Prognose.'],
+    rule40: ['Rule of 40', 'Umsatzwachstum des letzten Geschäftsjahres plus Free-Cashflow-Marge desselben Jahres, beides in Prozent. Erfüllt ab 40. Die Regel stammt von Softwarefirmen: Wer wenig verdient, soll schnell wachsen, und umgekehrt. Grenzen: Zukäufe zählen als Wachstum. Banken und Versicherer haben keinen Wert.'],
+    magic12: ['Magic Number 12', 'Dividendenrendite plus Dividendenwachstum pro Jahr über fünf Jahre (Chowder-Regel). Erfüllt ab 12. Ohne Dividende oder ohne Dividende vor fünf Jahren gibt es keinen Wert. Grenzen: Sonderdividenden und eine winzige Dividende vor fünf Jahren verzerren das Wachstum. Die ursprüngliche Regel verlangt unter 3 % Rendite 15 statt 12.'],
 
     /* Bewertung */
     fv: ['Fair Value', 'Median der verfügbaren Methoden: Gewinn, EBIT, operativer Cashflow, Free Cashflow und DCF. Bei Banken und Versicherern zählt nur die Gewinn-Methode, bei Immobilienwerten nur der operative Cashflow. Liegt das KGV aktuell unter 1, gibt es keinen Fair Value.'],
@@ -101,7 +100,7 @@
     /* Ausschüttung */
     div_yield: ['Dividendenrendite', 'Dividenden der letzten zwölf Monate geteilt durch den Kurs.'],
     payout: ['Ausschüttungsquote', 'Dividende der letzten zwölf Monate geteilt durch den Gewinn je Aktie derselben Zeit.'],
-    div_cagr5: ['Dividendenwachstum', 'Durchschnittliches Wachstum der Dividende je Aktie pro Jahr über die letzten fünf Geschäftsjahre.'],
+    div_cagr5: ['Dividendenwachstum', 'Durchschnittliches Wachstum der Dividende je Aktie pro Jahr über die letzten fünf Geschäftsjahre. Reichen die Abschlüsse nicht so weit zurück (meist außerhalb der USA), zählen die Dividenden der letzten zwölf Monate gegen die zwölf Monate vor fünf Jahren.'],
     div_streak: ['Erhöhungen in Folge', 'Zahl der Geschäftsjahre in Folge, in denen die Dividende je Aktie höher war als im Jahr davor.'],
     bb_yield: ['Rückkaufrendite', 'Aktienrückkäufe des letzten Geschäftsjahres geteilt durch den Börsenwert.'],
     pay_yield: ['Ausschüttungsrendite', 'Dividendenrendite plus Rückkaufrendite: was in einem Jahr an die Aktionäre geflossen ist, bezogen auf den Börsenwert.'],
@@ -132,6 +131,7 @@
     market: ['Marktlage', 'Wie weit die Durchschnittsaktie im S&P 500 unter ihrem höchsten Schlusskurs der letzten 252 Handelstage steht. Bis 12 % ruhig, ab 20 % Panik, dazwischen angespannt.'],
     multi: ['Mehrfach-Treffer', 'Aktien, bei denen mehrere Gründe zugleich zutreffen. Gezählt wird jede Regel, die in den letzten 10 Handelstagen ausgelöst hat; bei der Regel über mehrere Durchschnitte jeder Durchschnitt, unter dessen Schwelle der Kurs heute liegt. Dazu kommt jede weitere Regel, deren Bedingung heute erfüllt ist, obwohl ihr Auslöser länger zurückliegt („weiter erfüllt“).'],
     cand_quality: ['Qualitätsschwelle', 'Gelistet werden nur Aktien mit mindestens so vielen Punkten im Qualitätsscore. Aktien ohne Score fallen heraus. Die Schwelle steht in config.yaml unter candidates.min_quality. Der Backtest hat die Regeln ohne sie geprüft.'],
+    cand_mcap: ['Mindest-Börsenwert', 'Gelistet werden nur Aktien ab diesem Börsenwert, zum aktuellen Wechselkurs in US-Dollar umgerechnet. Ein unbekannter Börsenwert gilt als zu klein. Die Grenze steht in config.yaml unter candidates.min_mcap_musd. Der Backtest hat die Regeln ohne sie geprüft.'],
     cand_dist: ['Abstand zum Durchschnitt', 'Kurs im Verhältnis zu dem Durchschnitt, auf den sich die Regel bezieht, minus 1. Bei mehreren Durchschnitten der tiefste Wert.'],
     since: ['Seither', 'Kursveränderung seit dem Schlusskurs am Tag des Auslösers.'],
 
@@ -171,7 +171,7 @@
   var ALIAS = {
     fpe1: 'fpe', fpe2: 'fpe', fpe3: 'fpe', fpe4: 'fpe', fpe5: 'fpe', fv_sel: 'fv', candle_w: 'candle', candle_d: 'candle', candle_m: 'candle',
     band_w: 'band', band_d: 'band', hole_w: 'hole', hole_d: 'hole', ladder_w: 'ladder', ladder_d: 'ladder', whales_w: 'whales', whales_d: 'whales',
-    poc_dist_w: 'poc', poc_w: 'poc', poc_d: 'poc', overhead_w: 'overhead', liq_up_w: 'liq', liq_dn_w: 'liq', tgt_mean: 'tgt', tgt_upside: 'tgt',
+    poc_dist_w: 'poc', poc_w: 'poc', poc_d: 'poc', tgt_mean: 'tgt', tgt_upside: 'tgt',
     rk_val: 'ax_val', rk_grf: 'ax_grf', rk_gr: 'ax_gr', rk_roce: 'ax_prof', rk_roe: 'ax_prof', rk_bal: 'ax_bal', rk_pay: 'ax_pay', rk_q: 'ax_q', rk_mom: 'ax_mom',
     m_pe: 'pe_hist', m_ev_ebit: 'ev_ebit', m_p_ocf: 'p_ocf', m_p_fcf: 'p_fcf', peg_ttm: 'peg'
   };

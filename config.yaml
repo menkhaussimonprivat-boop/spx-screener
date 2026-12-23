@@ -36,6 +36,8 @@ candidates:
                           # fib_50, fib_618. Beispiel: extra: [lt_div_w, ew_w4]
   min_quality: 6          # nur Aktien mit mindestens so vielen Punkten im Qualitätsscore. 0 = ohne Schwelle.
                           # Außerhalb der USA sind höchstens 6 Punkte erreichbar (vier Jahre Bilanzdaten), dort bleibt also nur 6 von 6.
+  min_mcap_musd: 500      # nur Aktien mit mindestens so vielen Millionen US-Dollar Börsenwert. 0 = ohne Grenze.
+                          # Andere Währungen rechnet der Lauf zum aktuellen Wechselkurs um.
   window_days: 10         # so viele Handelstage bleibt eine Aktie nach dem Auslöser auf der Liste
   near_points: 5          # "Nah am Auslöser": höchstens so viele Prozentpunkte fehlen
 

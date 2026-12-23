@@ -353,6 +353,16 @@ def _col(r: Any, name: str, default: Any = None) -> Any:
     return default if v is None or (isinstance(v, float) and math.isnan(v)) or v is pd.NA else v
 
 
+def mcap_in_usd(row: dict, fx: yfund.Fx) -> float | None:
+    """Börsenwert in US-Dollar, damit eine gemeinsame Grenze für alle Börsen gilt (für die Kandidaten).
+
+    `mcap` steht in der Währung des Kurses. Kennt Yahoo sie bei einer US-Aktie nicht, ist es der Dollar. Sonst bleibt der
+    Wert ohne Währung oder Wechselkurs leer: Yen für Dollar zu halten hieße, um das 150-Fache danebenzuliegen."""
+    cur = row.get("cur_m") or ("USD" if row.get("ctry") == "US" and not row.get("cur") else None)
+    rate = fx.rate(cur, "USD") if cur else None
+    return row["mcap"] * rate if row.get("mcap") is not None and rate is not None else None
+
+
 def build_rows(uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, yh_cache: dict, cfg: dict,
                stmt_cache: dict | None = None, fx: yfund.Fx | None = None) -> tuple[list[dict], list[str], list[str], dict[str, dict]]:
     rows: list[dict] = []
@@ -412,6 +422,7 @@ def build_rows(uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, 
                 for k in MONEY_EST:
                     if isinstance((hist.get("est") or {}).get(k), list):
                         hist["est"][k] = [v / unit if isinstance(v, (int, float)) else v for v in hist["est"][k]]
+            row["mcap_usd"] = mcap_in_usd(row, fx)
         except Exception as exc:                 # eine fehlerhafte Aktie darf den Lauf nicht stoppen
             log.exception("Fehler bei %s", r.symbol)
             errors.append(f"{r.symbol}: {exc}")

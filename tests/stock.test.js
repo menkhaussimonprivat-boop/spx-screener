@@ -21,13 +21,13 @@ const base = { sector: 'Information Technology', peer: 'Software & Computer Serv
   rk_val: 73, rk_grf: 68, rk_gr: 96, rk_roce: 42, rk_roe: 45, rk_bal: 56, rk_pay: 23, rk_q: 83, rk_mom: 3, industry: 'Software - Application', employees: 29187, country: 'United States' };
 const row = Object.assign({ ticker: 'NOW', name: 'ServiceNow', w: 0.2 }, base);
 const peers = Array.from({ length: 10 }, (_, i) => Object.assign({}, base, { ticker: 'P' + i, name: 'Peer <' + i + '>', w: 1 - i * 0.05, fpe1: 15 + i, roce: 20 + i, roic: 12 + i, rk_val: 40 + i }));
-const f = { signals: '<p class="note">Kein Signal aktiv.</p>', vh: '<div class="kv"></div>', technik: '<div class="kv"></div>', notes: '' };
+const f = { signals: '<p class="note">Kein Signal aktiv.</p>', notes: '' };
 const ctxFor = (rows) => ({ L, META: { n_rows: rows.length }, esc, deDate: (s) => s, rows });
 
 test('die Aktienseite hat alle Abschnitte, und die Sprungleiste kennt sie', () => {
   const html = S.page(row, f, ctxFor([row].concat(peers)));
   S.SECTIONS.forEach((s) => assert.ok(html.includes('<section id="' + s[0] + '"'), 'Abschnitt ' + s[0] + ' fehlt'));
-  assert.deepStrictEqual(S.SECTIONS.map((s) => s[1]), ['Überblick', 'Kurs', 'Bewertung', 'Wachstum', 'Rentabilität', 'Bilanz', 'Ausschüttung', 'Vergleich', 'Qualität', 'VH-System']);
+  assert.deepStrictEqual(S.SECTIONS.map((s) => s[1]), ['Überblick', 'Kurs', 'Bewertung', 'Wachstum', 'Rentabilität', 'Bilanz', 'Ausschüttung', 'Vergleich', 'Qualität']);
   const nav = S.nav();
   S.SECTIONS.forEach((s) => assert.ok(nav.includes('data-go="' + s[0] + '"')));
   assert.ok(!/undefined|NaN|\[object/.test(html), 'Platzhalter im Text');
@@ -36,7 +36,7 @@ test('die Aktienseite hat alle Abschnitte, und die Sprungleiste kennt sie', () =
 test('jede Kennzahl trägt ihren Info-Knopf, keiner ohne Erklärung', () => {
   const html = S.page(row, f, ctxFor([row].concat(peers)));
   const keys = [...html.matchAll(/data-info="([^"]*)"/g)].map((m) => m[1]);
-  assert.ok(keys.length >= 85, 'nur ' + keys.length + ' Knöpfe');       // weitere kommen im Browser dazu (Vergleichszeilen aus den Jahresreihen, VH-Tabelle)
+  assert.ok(keys.length >= 85, 'nur ' + keys.length + ' Knöpfe');       // weitere kommen im Browser dazu (Vergleichszeilen aus den Jahresreihen)
   keys.forEach((k) => assert.ok(k && global.ScreenerInfo.TEXT[k], 'Knopf ohne Erklärung: ' + k));
   ['roic', 'roce', 'roe', 'roa', 'fv', 'fpe', 'radar', 'peer', 'takeaways', 'pe_ttm', 'g_rev', 'g_ebit', 'g_ni', 'g_fcf', 'g_eps', 'dps', 'tgt', 'quality', 'm_ebit', 'nd_ebit', 'pay_yield']
     .forEach((k) => assert.ok(keys.indexOf(k) >= 0, 'kein Knopf für ' + k));
@@ -142,4 +142,23 @@ test('Diagramm „Kurs und Gewinn-Fair-Value“: bei einem KGV unter 1 nur der H
   } finally {
     Object.assign(C, orig);
   }
+});
+
+test('Aktienseite ohne die Abschnitte VH-System und Technik, die Signale bleiben', () => {
+  const html = S.page(row, f, ctxFor([row].concat(peers)));
+  assert.ok(!html.includes('id="s-vh"') && !html.includes('<h4>Technik</h4>') && !html.includes('Kauf-Leiter'));
+  assert.ok(html.includes('Kein Signal aktiv.') && html.includes('data-chart="pxw"'));
+});
+
+test('Faustregeln: Summe, Bestandteile und Urteil, ohne Wert steht der Grund dabei', () => {
+  const qual = (over) => { const h = S.page(Object.assign({}, row, over), f, ctxFor([row].concat(peers))); return h.slice(h.indexOf('id="s-qual"')).replace(/\u00a0/g, ' '); };
+  const yes = qual({ rule40: 54.9, rev_g1: 20.4, m_fcf: 34.5, magic12: 12, div_yield: 3.2, div_cagr5: 8.8 });
+  assert.ok(yes.includes('>54,9<') && yes.includes('erfüllt (ab 40): Umsatz +20,4 %, Free-Cashflow-Marge 34,5 %'));
+  assert.ok(yes.includes('>12,0<') && yes.includes('<small>erfüllt (ab 12): Dividendenrendite 3,2 %, Dividendenwachstum +8,8 %'));
+  assert.ok(yes.includes('data-info="rule40"') && yes.includes('data-info="magic12"') && yes.includes('Qualität: 9 von 10'));
+  assert.ok(qual({ rule40: 39.9, rev_g1: 5.4, magic12: null }).includes('nicht erfüllt (ab 40)'));
+  assert.ok(qual({ rule40: null, magic12: null, div_yield: 0 }).includes('zahlt keine Dividende'));
+  assert.ok(qual({ rule40: null, magic12: null, div_yield: 1.2 }).includes('keine Dividende vor fünf Jahren'));
+  assert.ok(qual({ rule40: null, magic12: null, sector: 'Financials', roce: null }).includes('bei Banken und Versicherern nicht aussagekräftig'));
+  assert.ok(qual({}).includes('kommt mit dem nächsten Lauf'));                 // ältere Ergebnisdatei ohne die Felder
 });

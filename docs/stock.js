@@ -14,7 +14,7 @@
     ['div', 'RSI-Divergenz', RSI, 1], ['capit', 'Kapitulations-Volumen', VOL, 2]
   ];
   var SECTIONS = [['s-top', 'Überblick'], ['s-kurs', 'Kurs'], ['s-bew', 'Bewertung'], ['s-wachstum', 'Wachstum'], ['s-rent', 'Rentabilität'],
-    ['s-bilanz', 'Bilanz'], ['s-aus', 'Ausschüttung'], ['s-peers', 'Vergleich'], ['s-qual', 'Qualität'], ['s-vh', 'VH-System']];
+    ['s-bilanz', 'Bilanz'], ['s-aus', 'Ausschüttung'], ['s-peers', 'Vergleich'], ['s-qual', 'Qualität']];
   var REC = { strong_buy: 'klar kaufen', buy: 'kaufen', hold: 'halten', underperform: 'untergewichten', sell: 'verkaufen', strong_sell: 'klar verkaufen' };
   /* Kennzahlen, für die der Median der Vergleichsgruppe und aller Aktien gebraucht wird */
   var MED_KEYS = ['pe_ttm', 'fpe1', 'peg', 'peg_ttm', 'ev_ebit', 'p_fcf', 'rev_cagr', 'ebit_cagr', 'rev_fc', 'eps_fc', 'roe', 'roce', 'roic', 'roa', 'm_ebit', 'm_ni', 'm_fcf',
@@ -241,13 +241,24 @@
       if (c[1] === 'ebit_cagr' && !isNum(v) && (q === 1 || q === 0)) val = q === 1 ? 'aus Verlust' : 'Verlust';
       h += '<li class="' + (q === 1 ? 'y' : q === 0 ? 'n' : 'na') + '"><span class="m">' + (q === 1 ? '✓' : q === 0 ? '✗' : '–') + '</span><span>' + lab(esc(c[0]), c[1]) + '</span><span class="num">' + esc(val) + '</span></li>';
     });
-    h += '</ul>' + (isNum(r.q_n) && r.q_n < 10 ? '<p class="note">' + (10 - r.q_n) + ' Kriterien ließen sich mangels Daten nicht berechnen. Sie zählen als nicht erfüllt.</p>' : '') + '</section>';
+    h += '</ul>' + (isNum(r.q_n) && r.q_n < 10 ? '<p class="note">' + (10 - r.q_n) + ' Kriterien ließen sich mangels Daten nicht berechnen. Sie zählen als nicht erfüllt.</p>' : '') + rulesOfThumb(r, L) + '</section>';
 
-    h += '<section id="s-vh"><h3>VH-System</h3>' + f.vh + '<h4>Technik</h4>' + f.technik + '</section>';
     h += '<section id="s-daten"><h3>Unternehmen und Daten</h3>' + kpis([
       ['Sektor', esc(r.sector || '–')], r.industry ? ['Branche', esc(r.industry)] : null, isNum(r.employees) ? ['Beschäftigte', L.fmt(r.employees, 0)] : null, r.country ? ['Land', esc(r.country)] : null
     ]) + f.notes + '</section>';
     return h;
+  }
+
+  /* Rule of 40 und Magic Number 12 mit ihren beiden Bestandteilen. Fehlt der Wert, steht der Grund dabei. */
+  function rulesOfThumb(r, L) {
+    function sum(v, goal, parts) { return (v >= goal ? 'erfüllt' : 'nicht erfüllt') + ' (ab ' + goal + '): ' + parts; }
+    var later = 'kommt mit dem nächsten Lauf';
+    var r40 = isNum(r.rule40) ? sum(r.rule40, 40, 'Umsatz ' + L.fmtPct(r.rev_g1, 1, true) + ', Free-Cashflow-Marge ' + L.fmtPct(r.m_fcf, 1))
+      : r.rule40 === undefined ? later : r.sector === 'Financials' && !isNum(r.roce) ? 'bei Banken und Versicherern nicht aussagekräftig' : 'Umsatz oder Free Cashflow des letzten Jahres fehlt';
+    var m12 = isNum(r.magic12) ? sum(r.magic12, 12, 'Dividendenrendite ' + L.fmtPct(r.div_yield, 1) + ', Dividendenwachstum ' + L.fmtPct(r.div_cagr5, 1, true))
+      : r.magic12 === undefined ? later : isNum(r.div_yield) && r.div_yield > 0 ? 'keine Dividende vor fünf Jahren' : 'zahlt keine Dividende';
+    return '<h4>Faustregeln</h4>' + kpis([['Rule of 40', L.fmt(r.rule40), r40, 'rule40'], ['Magic Number 12', L.fmt(r.magic12), m12, 'magic12']]) +
+      '<p class="note">Die beiden Faustregeln zählen nicht zu den zehn Punkten.</p>';
   }
 
   /* Ränge als Liste: dieselben Achsen wie das Spinnennetz, dazu Qualität und Kursverlauf, mit Zahl und Einordnung. */

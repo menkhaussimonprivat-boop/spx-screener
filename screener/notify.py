@@ -108,6 +108,22 @@ def quality_text(cand: dict) -> str:
 
 
 
+def mcap_text(cand: dict) -> str:
+    """Ein Satz zum Mindest-Börsenwert und dazu, wie viele Aktien nur an ihm scheitern."""
+    m = cand.get("min_mcap_musd")
+    if not m:
+        return ""
+    b = cand.get("below_mcap") or {}
+    txt = f"Der Börsenwert muss mindestens {de(m, 0)} Mio. US-Dollar betragen."
+    n, unknown = b.get("n") or 0, b.get("unknown") or 0
+    if not n:
+        return txt
+    txt += f" {n} weitere {'Aktie scheitert' if n == 1 else 'Aktien scheitern'} nur daran"
+    if unknown:
+        txt += (", weil ihr Börsenwert unbekannt ist" if unknown == n else f", {unknown} davon, weil der Börsenwert unbekannt ist")
+    return txt + "."
+
+
 def facts(it: dict) -> list[str]:
     out = [depth_text(it)]
     if it.get("quality") is not None and it.get("q_n"):
@@ -226,7 +242,7 @@ def compose(cand: dict, meta: dict, cfg: dict) -> tuple[str, str, str]:
     if mt:
         T += [mt, ""]
         H.append(f'<p style="margin:0;">{e(mt)}</p>')
-    qt = quality_text(cand)
+    qt = " ".join(x for x in (quality_text(cand), mcap_text(cand)) if x)
     if qt:
         T += [qt, ""]
         H.append(f"<p {P}>{e(qt)}</p>")
@@ -293,6 +309,8 @@ def compose(cand: dict, meta: dict, cfg: dict) -> tuple[str, str, str]:
                      "Ob sie an anderen Börsen genauso wirken, hat der Backtest nicht untersucht.")
         if cand.get("min_quality"):
             warn += " Die Schwelle beim Qualitätsscore ist deine Vorgabe. Geprüft wurden die Regeln ohne sie."
+        if cand.get("min_mcap_musd"):
+            warn += " Der Mindest-Börsenwert ist ebenfalls deine Vorgabe und nicht Teil des Backtests."
         T.extend([warn, ""])
         H.append(f"<p {P}>{e(warn)}</p>")
 

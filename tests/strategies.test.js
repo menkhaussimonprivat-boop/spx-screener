@@ -179,3 +179,13 @@ test('Kandidaten und Backtest: Info-Knopf an den Kacheln', () => {
   const html = X.candidatesHtml(cand, '2026-11-27');
   ['cand_new', 'cand_active', 'multi', 'cand_near', 'market'].forEach((k) => assert.ok(html.includes('data-info="' + k + '"'), k));
 });
+
+test('Mindest-Börsenwert: ein Satz dazu, wie viele Aktien nur an ihm scheitern', () => {
+  const lead = 'Der Börsenwert muss mindestens 500 Mio. US-Dollar betragen.';
+  assert.strictEqual(X.mcapNote({}), '');
+  assert.strictEqual(X.mcapNote({ min_mcap_musd: 500, below_mcap: { n: 0, unknown: 0 } }), lead);
+  assert.strictEqual(X.mcapNote({ min_mcap_musd: 500, below_mcap: { n: 1, unknown: 0 } }), lead + ' 1 weitere Aktie scheitert nur daran.');
+  assert.strictEqual(X.mcapNote({ min_mcap_musd: 500, below_mcap: { n: 9, unknown: 2 } }), lead + ' 9 weitere Aktien scheitern nur daran, 2 davon, weil der Börsenwert unbekannt ist.');
+  assert.ok(X.candidatesHtml(Object.assign({}, cand, { min_mcap_musd: 500, below_mcap: { n: 2, unknown: 2 } }), '2026-11-27').includes('data-info="cand_mcap"'));
+  assert.ok(!X.candidatesHtml(cand, '2026-11-27').includes('Der Börsenwert muss'));      // ältere Kandidatenliste ohne die Grenze
+});

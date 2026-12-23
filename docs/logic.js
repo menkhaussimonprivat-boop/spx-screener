@@ -7,7 +7,7 @@
 
   var DEFAULT_FILTER = {
     q: '', liste: '', region: '', land: '', sector: '', signals: [], sigMode: 'any', onlyNew: false, minSig: null,
-    fvMethod: 'fv', minUpside: null, minQuality: null, peYear: 1, maxPe: null, minPeg: null, maxPeg: null,
+    fvMethod: 'fv', minUpside: null, minQuality: null, peYear: 1, maxPe: null, minPeg: null, maxPeg: null, minRule40: null, minMagic12: null,
     maxRsiW: null, below200: null, below50: null, below100: null, completeOnly: false
   };
 
@@ -124,6 +124,8 @@
       if (up === null || up < f.minUpside) return false;
     }
     if (f.minQuality !== null && (num(row.quality) === null || row.quality < f.minQuality)) return false;
+    if (f.minRule40 !== null && (num(row.rule40) === null || row.rule40 < f.minRule40)) return false;
+    if (f.minMagic12 !== null && (num(row.magic12) === null || row.magic12 < f.minMagic12)) return false;
     if (f.maxPe !== null) {
       var pe = num(row['fpe' + (f.peYear || 1)]);
       if (pe === null || pe <= 0 || pe > f.maxPe) return false;
@@ -168,7 +170,7 @@
   }
 
   /* Zustand in der Adresszeile, damit sich eine Filterung als Lesezeichen speichern lässt. */
-  var NUM_KEYS = ['minSig', 'minUpside', 'minQuality', 'maxPe', 'minPeg', 'maxPeg', 'maxRsiW', 'below200', 'below50', 'below100'];
+  var NUM_KEYS = ['minSig', 'minUpside', 'minQuality', 'maxPe', 'minPeg', 'maxPeg', 'minRule40', 'minMagic12', 'maxRsiW', 'below200', 'below50', 'below100'];
 
   function encodeState(s) {
     var f = s.filter, out = [];

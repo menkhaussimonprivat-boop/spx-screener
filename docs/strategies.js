@@ -95,6 +95,15 @@
     if (!rest) return t + lead + (n === 1 ? ', hat aber keinen Score, weil Bilanzdaten fehlen, und bleibt' : ', haben aber keinen Score, weil Bilanzdaten fehlen, und bleiben') + ' deshalb draußen.';
     return t + lead + (n === 1 ? ' und bleibt' : ' und bleiben') + ' deshalb draußen (' + list(parts) + ').';
   }
+  /* Mindest-Börsenwert: derselbe Satz wie in der E-Mail (notify.mcap_text). */
+  function mcapNote(c) {
+    if (!c || !c.min_mcap_musd) return '';
+    var b = c.below_mcap || {}, n = b.n || 0, unknown = b.unknown || 0, t = 'Der Börsenwert muss mindestens ' + de(c.min_mcap_musd, 0) + ' Mio. US-Dollar betragen.';
+    if (!n) return t;
+    t += ' ' + n + (n === 1 ? ' weitere Aktie scheitert' : ' weitere Aktien scheitern') + ' nur daran';
+    if (unknown) t += unknown === n ? ', weil ihr Börsenwert unbekannt ist' : ', ' + unknown + ' davon, weil der Börsenwert unbekannt ist';
+    return t + '.';
+  }
   function candRow(it, setups) {
     var names = (it.setups || []).map(function (s) { return setups[s.key] ? setups[s.key].name : s.key; });
     var multi = isNum(it.n_hits) && it.n_hits >= 2;
@@ -136,6 +145,8 @@
     if (c.note) h += '<p class="callout">' + esc(c.note) + '</p>';
     var qn = qualityNote(c);
     if (qn) h += '<p class="callout">' + lab(esc(qn), 'cand_quality') + '</p>';
+    var mn = mcapNote(c);
+    if (mn) h += '<p class="callout">' + lab(esc(mn), 'cand_mcap') + '</p>';
     var bt = c.backtest || {};
     if (isNum(c.n_stocks) && isNum(bt.n_tickers) && c.n_stocks > bt.n_tickers * 1.5) {
       h += '<p class="callout">Gesucht wird in ' + c.n_stocks.toLocaleString('de-AT') + ' Aktien weltweit, geprüft wurden die Regeln an ' + bt.n_tickers.toLocaleString('de-AT') + ' Aktien des S&amp;P 500. ' +
@@ -326,7 +337,7 @@
 
   return {
     de: de, signed: signed, pct: pct, deDate: deDate, daysText: daysText, marketWord: marketWord, list: list, ruleSentence: ruleSentence,
-    esc: esc, survivorSentence: survivorSentence, hitList: hitList, qualityNote: qualityNote, candidatesHtml: candidatesHtml, backtestHtml: backtestHtml, verdictGroups: verdictGroups,
+    esc: esc, survivorSentence: survivorSentence, hitList: hitList, qualityNote: qualityNote, mcapNote: mcapNote, candidatesHtml: candidatesHtml, backtestHtml: backtestHtml, verdictGroups: verdictGroups,
     curveConfig: curveConfig, mountBacktest: mountBacktest
   };
 });

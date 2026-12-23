@@ -224,6 +224,7 @@ def test_rows_for_a_london_stock_reporting_in_dollars(tmp_path):
     r = by["SHEL.L"]
     assert (r["ctry"], r["idx"], r["cur"], r["cur_m"], r["src"]) == ("GB", "W", "GBp", "GBP", "yahoo")
     assert r["mcap"] == pytest.approx(price / 100.0 * 10.0)                            # Börsenwert wieder in Pfund
+    assert r["mcap_usd"] == pytest.approx(r["mcap"] / 0.8)                             # und in Dollar, für die gemeinsame Grenze der Kandidaten
     assert r["net_debt"] == pytest.approx((300.0 - 100.0) * 0.8)                       # Dollar → Pfund
     assert r["pe_ttm"] == pytest.approx(price / (13.0 * 0.8 * 100.0))                  # Kurs in Pence durch Gewinn je Aktie in Pence
     assert r["fpe1"] == pytest.approx(price / (14.0 * 0.8 * 100.0))
@@ -233,6 +234,9 @@ def test_rows_for_a_london_stock_reporting_in_dollars(tmp_path):
     assert any("USD" in n and "GBP" in n for n in r["notes"])
     us = next(x for x in rows if x["ctry"] == "US")
     assert us["src"] == "sec" and us["hist_years"] >= 10 and us["cur"] in ("USD", None)
+    assert us["mcap_usd"] == pytest.approx(us["mcap"])                                 # US-Aktie ohne Währungsangabe: Dollar
+    assert run.mcap_in_usd({"mcap": 5e10, "cur_m": "JPY", "cur": "JPY", "ctry": "JP"}, fx) is None   # ohne Wechselkurs kein Wert, nicht 50 Mrd. Dollar
+    assert run.mcap_in_usd({"mcap": 5e10, "cur_m": None, "cur": None, "ctry": "JP"}, fx) is None
     jp = by["7203.T"]
     assert jp["src"] is None and jp["cur"] is None and jp["quality"] is None and jp["price"] > 0     # Kurs und Signale ja, Kennzahlen noch nicht
 
