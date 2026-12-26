@@ -2136,7 +2136,7 @@ DBX,DBX,Dropbox Inc,Information Technology,Software & Computer Services,US,0.004
 ISS.CO,ISS.CO,ISS A/S,Industrials,Industrial Support Services,DK,0.0049,DK0060542181,EQ.STOCK,isin,ISS A/S,1.0,,A
 IG.MI,IG.MI,Italgas SpA,Utilities,"Gas, Water & Multi-utilities",IT,0.0049,IT0005211237,EQ.STOCK,isin,Italgas S.p.A.,1.0,,WA
 NE,NE,Noble Corp PLC,Energy,"Oil, Gas & Coal",US,0.0049,GB00BMXNWH07,EQ.STOCK,isin,Noble Corporation plc,1.0,1895262,A
-WTM,WTM,White Mountains Insurance Group Ltd,Financials,Non-life Insurance,US,0.0049,BMG9618E1075,EQ.STOCK,isin,"White Mountains Insurance Group, Ltd.",1.0,776867,A
+WTM,WTM,White Mountains Insurance Group Ltd,Financials,Non-life Insurance,US,0.0049,BMG9618E1075,EQ.STOCK,isin,"White Mountains Insurance Group, Ltd.",1.0,,A
 4005.T,4005.T,Sumitomo Chemical Co Ltd,Materials,Chemicals,JP,0.00489,JP3401400001,EQ.STOCK,isin,"Sumitomo Chemical Company, Limited",1.0,,WA
 VSNT,VSNT,Versant Media Group Inc,Communication Services,Media,US,0.00489,US9252831030,EQ.STOCK,isin,"Versant Media Group, Inc.",1.0,2067876,A
 LAGR-B.ST,LAGR-B.ST,Lagercrantz Group AB,Information Technology,Technology Hardware & Equipment,SE,0.00488,SE0014990966,EQ.STOCK,isin,Lagercrantz Group AB (publ),1.0,,A
@@ -2288,7 +2288,6 @@ VCTR,VCTR,Victory Capital Holdings Inc,Financials,Investment Banking & Brokerage
 047810.KS,047810.KS,Korea Aerospace Industries Ltd,Industrials,Aerospace & Defense,KR,0.00437,KR7047810007,EQ.STOCK,isin,"Korea Aerospace Industries, Ltd.",1.0,,WA
 ABDN.L,ABDN.L,abrdn plc,Financials,Investment Banking & Brokerage Services,GB,0.00437,GB00BF8Q6K64,EQ.STOCK,isin,Aberdeen Group Plc,0.0,,A
 KCHOL.IS,KCHOL.IS,KOC Holding AS,Industrials,"Oil, Gas & Coal",TR,0.00436,TRAKCHOL91Q8,EQ.STOCK,isin,Koç Holding A.S.,1.0,,WA
-MKTX,MKTX,MarketAxess Holdings Inc,Financials,Investment Banking & Brokerage Services,US,0.00436,US57060D1081,EQ.STOCK,isin,MarketAxess Holdings Inc.,1.0,1278021,A
 DHE1.DE,DHE1.DE,Delivery Hero SE,Consumer Discretionary,Consumer Services,DE,0.00435,DE000A41YH12,EQ.STOCK,isin,Delivery Hero SE              z,1.0,,WA
 2376.TW,2376.TW,Gigabyte Technology Co Ltd,Information Technology,Technology Hardware & Equipment,TW,0.00435,TW0002376001,EQ.STOCK,kuerzel,"Giga-Byte Technology Co., Ltd.",0.5,,WA
 MRCY,MRCY,Mercury Systems Inc,Industrials,Aerospace & Defense,US,0.00435,US5893781089,EQ.STOCK,isin,"Mercury Systems, Inc.",1.0,1049521,A
@@ -2456,7 +2455,6 @@ HRI,HRI,Herc Holdings Inc,Industrials,Industrial Transportation,US,0.00386,US427
 2413.T,2413.T,M3 Inc,Health Care,Health Care Providers,JP,0.00386,JP3435750009,EQ.STOCK,isin,"M3, Inc.",1.0,,WA
 SR,SR,Spire Inc,Utilities,"Gas, Water & Multi-utilities",US,0.00386,US84857L1017,EQ.STOCK,isin,Spire Inc.,1.0,1126956,A
 VAU.AX,VAU.AX,Vault Minerals Ltd,Materials,Precious Metals & Mining,AU,0.00386,AU0000355588,EQ.STOCK,isin,Vault Minerals Limited,1.0,,A
-BEPC.TO,BEPC.TO,Brookfield Renewable Corp,Utilities,Electricity,CA,0.00504,CA11285B1085,EQ.STOCK,kuerzel,Brookfield Renewable Corporation,1.0,,A
 GNTX,GNTX,Gentex Corp,Consumer Discretionary,Automobiles & Parts,US,0.00385,US3719011096,EQ.STOCK,isin,Gentex Corporation,1.0,355811,A
 VER.VI,VER.VI,Verbund AG,Utilities,Electricity,AT,0.00385,AT0000746409,EQ.STOCK,isin,VERBUND AG,1.0,,WA
 GHC,GHC,Graham Holdings Co,Consumer Discretionary,Consumer Services,US,0.00384,US3846371041,EQ.STOCK,isin,Graham Holdings Company,1.0,104889,A
@@ -7381,6 +7379,7 @@ SONDA.SN,SONDA.SN,SONDA SA,Information Technology,Software & Computer Services,C
 SOLB.BR,SOLB.BR,Solvay SA,Materials,Chemicals,BE,0.0,BE0003470755,EQ.STOCK,kuerzel,Solvay SA,1.0,,WA
 1562.KL,1562.KL,Sports Toto Bhd,Consumer Discretionary,Travel & Leisure,MY,0.0,MYL1562OO007,EQ.STOCK,isin,Sports Toto Berhad,1.0,,A
 TUI1.DE,TUI1.DE,TUI AG,Consumer Discretionary,Travel & Leisure,DE,0.0,DE000TUAG505,EQ.STOCK,isin,TUI AG,1.0,,WA
+0ACY.L,0ACY.L,TUI AG,Consumer Discretionary,Travel & Leisure,GB,0.0,,EQ.STOCK,name,TUI AG,1.0,,W
 003240.KS,003240.KS,Taekwang Industrial Co Ltd,Materials,Chemicals,KR,0.0,KR7003240009,EQ.STOCK,isin,"Taekwang Industrial Co., Ltd.",1.0,,A
 UTG.L,UTG.L,UNITE Group PLC/The,Real Estate,Real Estate Investment Trusts,GB,0.0,GB0006928617,EQ.REIT,isin,Unite Group PLC,1.0,,WA
 UMI.BR,UMI.BR,Umicore SA,Materials,Chemicals,BE,0.0,BE0974320526,EQ.STOCK,isin,Umicore SA,1.0,,WA
