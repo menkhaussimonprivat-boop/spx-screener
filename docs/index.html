@@ -618,6 +618,36 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
 .konto .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .konto .btn:disabled { opacity: .55; cursor: default; }
 .konto .btn.danger { color: var(--neg); }
+/* Tagebuch: Trades mit Gründen, Formular */
+.trade { border-bottom: 1px solid var(--line); padding: 12px 0; }
+.trade header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; align-items: baseline; }
+.trade h4, .trstock .trade h4 { margin: 0; font: 700 18px/1.3 var(--cond); }
+.trade h4 small { font: 400 14px/1.3 var(--ui); color: var(--muted); }
+.trade time { color: var(--muted); font-size: 14px; }
+.trade p { margin: 4px 0; }
+.trade dl { margin: 6px 0; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 3px 12px; font-size: 15px; max-width: 760px; }
+.trade dt { color: var(--muted); }
+.trade dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.trtag { display: inline-block; padding: 1px 7px; border-radius: 2px; background: var(--ink); color: var(--paper); font-size: 14px; }
+.trtag.verkauf { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.tracts { display: flex; gap: 8px; margin-top: 6px; }
+.tracts .btn { padding: 3px 10px; font-size: 14px; }
+.trpage .dim, .trstock .dim { color: var(--muted); }
+.trpos td, .trpos th { text-align: right; }
+.trpos .left { text-align: left; }
+.trpage .pos, .trstock .pos { color: var(--pos); } .trpage .neg, .trstock .neg { color: var(--neg); }
+.trfilter { display: block; max-width: 360px; }
+.trfilter select, .konto .field input, .konto .field textarea { width: 100%; padding: 7px 9px; background: var(--surface); border: 1px solid var(--field); border-radius: 2px; font: inherit; color: inherit; }
+.konto .field textarea { resize: vertical; }
+.konto .field { display: block; margin-top: 8px; }
+.trgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.trgrid .wide { grid-column: 1 / -1; }
+.trgrid p.note { margin: 2px 0 0; min-height: 1.4em; }
+.konto details { margin-top: 12px; }
+.konto summary { cursor: pointer; }
+.pin rect, .pin path { fill: var(--ink); } .pin text { fill: var(--paper); font: 700 10.5px/1 var(--cond); }
+.pin.sell rect { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; } .pin.sell text { fill: var(--ink); }
+@media (max-width: 560px) { .trade dl { grid-template-columns: minmax(0, 1fr); gap: 0; } .trade dd { margin-bottom: 6px; } .trpos small { font-size: 12.5px; } }
 </style>
 </head>
 <body>
@@ -722,10 +752,12 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
 
 <dialog id="detail" aria-labelledby="dTitle"></dialog>
 <dialog id="konto" class="konto" aria-labelledby="kontoTitle"></dialog>
+<dialog id="trade" class="konto" aria-labelledby="tradeTitle"></dialog>
 
 <script src="logic.js"></script>
 <script src="watchlists.js"></script>
 <script src="savedfilters.js"></script>
+<script src="trades.js"></script>
 <script src="account.js"></script>
 <script src="cloud.js"></script>
 <script src="firebase-config.js"></script>
@@ -734,6 +766,7 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
 <script src="stock.js"></script>
 <script src="strategies.js"></script>
 <script src="macro.js"></script>
+<script src="diary.js"></script>
 <script src="combos.js"></script>
 <script>
 (function () {
@@ -751,9 +784,10 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
   try { WS = W.createStore(window.localStorage); } catch (e) { WS = W.createStore(null); }      /* schon der Zugriff auf den Speicher kann scheitern */
   /* Gespeicherte Filter (savedfilters.js) und Konto (account.js). KONTO gibt es nur, wenn firebase-config.js ausgefüllt ist.
      TOUCHED: Der Nutzer hat auf dieser Seite schon etwas eingestellt; dann ändert ein Abgleich die Anzeige nicht mehr unter seinen Händen. */
-  var F = window.ScreenerSavedFilters, FS, KONTO = null, STORAGE = null, TOUCHED = !!location.hash;
+  var T = window.ScreenerTrades, F = window.ScreenerSavedFilters, FS, TS, DIARY = null, KONTO = null, STORAGE = null, TOUCHED = !!location.hash;
   try { STORAGE = window.localStorage; } catch (e) { /* ohne Speicher weiterarbeiten */ }
   FS = F.createStore(STORAGE);
+  TS = T.createStore(STORAGE);
 
   /* Welche Spalte zu welcher Signalfamilie gehört: Farbe unter der Überschrift. */
   var COLFAM = { rsi_d: 'rsi', rsi_w: 'rsi', sma100d_dist: 'sma', sma50w_dist: 'sma', sma200w_dist: 'sma',
@@ -905,8 +939,8 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
     var l = wlActive();
     return l ? l.tickers.map(function (t) { return BY_TICKER[t]; }).filter(Boolean) : ROWS;
   }
-  /* Kandidaten, Makro, Backtest und Kombinationen sind eigene Seiten: ohne Filter, mit eigenen Daten, die erst beim Öffnen geladen werden. */
-  var PAGES = { kandidaten: { label: 'Kandidaten', file: 'data/candidates.json' }, makro: { label: 'Makro', file: 'data/macro.json' }, backtest: { label: 'Backtest', file: 'data/backtest.json' }, kombinationen: { label: 'Kombinationen', file: 'data/combos.json' } };
+  /* Tagebuch, Kandidaten, Makro, Backtest und Kombinationen sind eigene Seiten: ohne Filter, mit eigenen Daten, die erst beim Öffnen geladen werden. */
+  var PAGES = { kandidaten: { label: 'Kandidaten', file: 'data/candidates.json' }, makro: { label: 'Makro', file: 'data/macro.json' }, backtest: { label: 'Backtest', file: 'data/backtest.json' }, kombinationen: { label: 'Kombinationen', file: 'data/combos.json' }, tagebuch: { label: 'Tagebuch' } };
   var PAGE_DATA = {};
   function loadPage(name) {
     if (!(name in PAGE_DATA)) {
@@ -919,6 +953,7 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
   }
   function renderPage(name) {
     var out = $('out'), X = window.ScreenerStrategies;
+    if (name === 'tagebuch') { out.innerHTML = DIARY.html(); return; }                 /* eigene Daten, sofort da */
     out.innerHTML = '<div class="empty"><p>Wird geladen</p></div>';
     if (name === 'makro') {
       loadPage(name).then(function (d) {
@@ -1057,7 +1092,14 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
   /* Sprung zu einer Aktie über die Adresse, aus der E-Mail oder aus dem Charting-Tool. */
   function openFromHash() {
     var port = /(?:^|[#&])charts=(\d{4,5})(?:&|$)/.exec(location.hash), hit = /(?:^|[#&])aktie=([^&]+)/.exec(location.hash), t = '';
+    var trade = /(?:^|[#&])trade=([^&]*)/.exec(location.hash);
     if (port) try { STORAGE.setItem('screener-charts', port[1]); } catch (e) { /* ohne Speicher kein Knopf */ }
+    if (trade) {                                                /* „Trade eintragen“ aus dem Charting-Tool */
+      try { t = decodeURIComponent(trade[1]).toUpperCase(); } catch (e) { return; }
+      if ($('detail').open) $('detail').close();
+      STATE.view = 'tagebuch'; saveState(); render(); DIARY.open(t);
+      return;
+    }
     if (!hit) return;
     try { t = decodeURIComponent(hit[1]).toUpperCase(); } catch (e) { return; }
     var known = wlResolve(t);
@@ -1073,6 +1115,7 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
   }
   window.addEventListener('hashchange', function () { if (META) openFromHash(); });
 
+  function stockCtx(r) { return { L: L, META: META, esc: esc, deDate: deDate, rows: ROWS, pins: function (days) { return DIARY.pins(L.yahooSymbol(r.ticker), days); } }; }
   function openDetail(ticker) {
     var r = null;
     ROWS.forEach(function (x) { if (x.ticker === ticker) r = x; });
@@ -1080,6 +1123,7 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
     var d = $('detail'), f = {}, h = '';
     h += '<div class="d-head"><div class="bar"><button class="close" type="button" data-act="closeDetail">Zurück<span class="only-wide"> zur Liste</span></button>';
     h += '<div class="ttl"><h2 id="dTitle">' + esc(r.ticker) + '</h2>' + wlStar(r.ticker) +
+      '<button class="wl-star" type="button" data-act="trNew" data-s="' + esc(r.ticker) + '" title="Kauf oder Verkauf ins Trading-Tagebuch eintragen">Trade</button>' +
       (chartPort() ? '<a class="wl-star" href="' + esc(chartUrl(r.ticker)) + '" target="charting" title="Im Charting-Tool öffnen. Es muss auf diesem Rechner laufen.">Chart</a>' : '') + '</div>';
     h += '<div class="px num">' + L.fmtPrice(r.price) + (L.curOf(r) ? '\u00a0' + esc(L.curOf(r)) : '') + '<small class="' + tone(r.chg_1d, 0.0001).trim() + '">' + L.fmtPct(r.chg_1d, 1, true) + '</small></div>';
     h += '<p>' + esc(r.name) + (r.sector ? ', ' + esc(r.sector) : '') + (L.ctryOf(r) !== 'US' ? ', Börse: ' + esc(L.countryName(L.ctryOf(r))) : '') + '</p></div>' + S.nav() + '</div>';
@@ -1104,7 +1148,8 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
     f.notes += '<p class="note">Kurse vom ' + esc(deDate(r.date)) + (r.fy_end ? ', letzter Jahresabschluss zum ' + esc(deDate(r.fy_end)) : '') + (r.est_date ? ', Schätzungen abgerufen am ' + esc(deDate(r.est_date)) : '') + '. Bilanzdaten: ' + (r.src === 'yahoo' ? 'Yahoo Finance (höchstens vier Jahre)' : r.src === 'sec' || !r.src && L.ctryOf(r) === 'US' ? 'SEC EDGAR' : 'noch keine') + '. Kurse, Dividenden, Schätzungen und Kursziele: Yahoo Finance.</p>';
     if (!META.demo) f.notes += '<div class="links"><a href="https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(L.tvSymbol(r.ticker)) + '" target="_blank" rel="noopener">Chart in TradingView öffnen</a><a href="https://finance.yahoo.com/quote/' + encodeURIComponent(L.yahooSymbol(r.ticker)) + '" target="_blank" rel="noopener">Yahoo Finance öffnen</a></div>';
 
-    var ctx = { L: L, META: META, esc: esc, deDate: deDate, rows: ROWS };
+    f.trades = DIARY.stockHtml(L.yahooSymbol(r.ticker));
+    var ctx = stockCtx(r);
     d.className = 'nodata';
     d.innerHTML = h + '<div class="d-body">' + S.page(r, f, ctx) + '</div>';
     if (!d.open) d.showModal();
@@ -1295,6 +1340,7 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
   /* Ein anderer Tab hat die Listen geändert */
   window.addEventListener('storage', function (ev) {
     if (ev.key === null || ev.key === F.KEY) renderSf();
+    if (ev.key === null || ev.key === T.KEY) diaryChanged();
     if (ev.key !== null && ev.key !== W.KEY) return;
     WD = null;
     wlRefresh();
@@ -1322,6 +1368,27 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
     $('sfName').value = '';
     sfSay('„' + F.find(res.data, res.id).name + '“ gespeichert.' + (res.saved ? '' : ' Dieser Browser behält ihn aber nur bis zum Schließen der Seite.'));
     renderSf();
+  });
+
+  /* ── Tagebuch ── */
+  function diaryChanged() {
+    if (!META) return;
+    if (STATE.view === 'tagebuch') { var y = window.scrollY; render(); window.scrollTo(0, y); }
+    if (openTicker && $('dTrades')) {
+      var r = BY_TICKER[wlResolve(openTicker)];
+      $('dTrades').innerHTML = DIARY.stockHtml(L.yahooSymbol(openTicker));
+      loadDetail(openTicker).then(function (det) { if (r && openTicker === r.ticker && det) S.repin($('detail'), r, det, stockCtx(r)); });
+    }
+  }
+  DIARY = window.ScreenerDiary.create({
+    store: TS, rows: function () { return ROWS; }, rowOf: function (s) { return BY_TICKER[wlResolve(s)] || null; }, signed: signedIn, canSign: !!window.SCREENER_FIREBASE,
+    dateText: function () { return META && META.data_date ? deDate(META.data_date) : ''; },
+    touch: function () { if (KONTO) KONTO.touch(); }, changed: diaryChanged,
+    lists: function (fn) { wlUpdate(fn); wlAlign(); wlRefresh(); }
+  });
+  document.addEventListener('change', function (ev) {
+    if (ev.target.id === 'trFilter') { DIARY.setFilter(ev.target.value); render(); $('trFilter').focus(); }
+    else if (ev.target.id === 'trFile' && ev.target.files[0]) { DIARY.load(ev.target.files[0]); ev.target.value = ''; }
   });
 
   /* ── Konto ── */
@@ -1352,6 +1419,7 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
     var pop = $('detail').querySelector('.wlpop');
     if (pop && !pop.contains(document.activeElement)) fillPop(pop);
   }
+  var DIARY_SIGNED = false;
   function kontoChanged() {
     var s = KONTO.status(), b = $('kontoBtn'), u = s.user;
     b.textContent = u ? 'Konto' + (u.name ? ': ' + u.name.split(' ')[0] : '') : 'Anmelden';
@@ -1359,20 +1427,21 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
     $('wlWhere').textContent = u ? 'Die Watchlists liegen in deinem Konto und sind auf jedem Gerät da, auf dem du dich anmeldest.' : 'Die Watchlists liegen nur in diesem Browser auf diesem Gerät, nicht auf dem Server.';
     if (META && !$('wlBody').contains(document.activeElement)) renderWl();
     if ($('konto').open) renderKonto();
+    if (META && STATE.view === 'tagebuch' && DIARY_SIGNED !== !!u) { DIARY_SIGNED = !!u; diaryChanged(); }
   }
   function renderKonto(note) {
     var s = KONTO.status(), u = s.user, h, link = String(window.SCREENER_FIREBASE.datenschutz || '');
     var bad = s.message ? '<p class="bad" role="alert">' + esc(s.message) + '</p>' : '';
     if (u) {
       h = '<h2 id="kontoTitle">Dein Konto</h2><p>Angemeldet als <b>' + esc(u.name || u.email) + '</b>' + (u.name && u.email ? '<br><span class="note">' + esc(u.email) + '</span>' : '') + '</p>' + bad +
-        '<p role="status">' + (s.sync === 'läuft' ? 'Wird abgeglichen …' : s.sync === 'ok' ? 'Watchlists und Filter sind gespeichert.' : 'Noch nicht alles gespeichert.') + '</p>' +
-        '<p class="note">Beim Abmelden verschwinden Watchlists und Filter aus diesem Browser. Im Konto bleiben sie.</p>' +
+        '<p role="status">' + (s.sync === 'läuft' ? 'Wird abgeglichen …' : s.sync === 'ok' ? 'Watchlists, Filter und Trades sind gespeichert.' : 'Noch nicht alles gespeichert.') + '</p>' +
+        '<p class="note">Beim Abmelden verschwinden Watchlists, Filter und Trades aus diesem Browser. Im Konto bleiben sie.</p>' +
         '<div class="acts"><button class="btn primary" type="button" data-act="kontoLogout">Abmelden</button><button class="btn" type="button" data-act="kontoSync">Jetzt abgleichen</button>' +
         '<button class="btn danger" type="button" data-act="kontoDelete">Konto löschen</button><button class="btn" type="button" data-act="kontoClose">Schließen</button></div>';
     } else {
       h = '<h2 id="kontoTitle">Anmelden</h2>' + (note ? '<p role="status">' + esc(note) + '</p>' : '') + bad +
-        '<p>Mit einem Google-Konto sind deine Watchlists und Filter auf jedem Gerät da. Was du in diesem Browser schon angelegt hast, kommt mit ins Konto.</p>' +
-        '<p class="note">Gespeichert werden Name, E-Mail-Adresse und Profilbild deines Google-Kontos sowie deine Watchlists, die Liste deiner Aktien im Besitz (Owned), gespeicherten Filter und die zuletzt benutzten Filter. Das liegt bei Firebase, einem Dienst von Google. Andere Besucher sehen nichts davon, der Betreiber dieser Seite kann es einsehen. Du kannst das Konto jederzeit hier löschen.' +
+        '<p>Mit einem Google-Konto sind deine Watchlists, Filter und Trades auf jedem Gerät da. Was du in diesem Browser schon angelegt hast, kommt mit ins Konto.</p>' +
+        '<p class="note">Gespeichert werden Name, E-Mail-Adresse und Profilbild deines Google-Kontos sowie deine Watchlists, die Liste deiner Aktien im Besitz (Owned), dein Trading-Tagebuch, gespeicherte Filter und die zuletzt benutzten Filter. Das liegt bei Firebase, einem Dienst von Google. Andere Besucher sehen nichts davon, der Betreiber dieser Seite kann es einsehen. Du kannst das Konto jederzeit hier löschen.' +
         (/^https?:\/\//.test(link) ? ' <a href="' + esc(link) + '" target="_blank" rel="noopener">Datenschutzerklärung</a>' : '') + '</p>' +
         '<div class="acts"><button class="btn primary" type="button" data-act="kontoLogin"' + (s.loaded ? '' : ' disabled') + '>' + (s.loaded || s.message ? 'Mit Google anmelden' : 'Wird geladen …') + '</button><button class="btn" type="button" data-act="kontoClose">Schließen</button></div>';
     }
@@ -1397,12 +1466,15 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
       return r;
     }).then(function (r) { if (r === true && $('konto').open) renderKonto('Du bist abgemeldet.'); });
     else if (a === 'kontoDelete') {
-      if (confirm('Konto mit allen gespeicherten Watchlists und Filtern löschen? Google fragt dich gleich noch einmal nach deinem Konto. In diesem Browser bleiben deine Listen erhalten.'))
+      if (confirm('Konto mit allen gespeicherten Watchlists, Filtern und Trades löschen? Google fragt dich gleich noch einmal nach deinem Konto. In diesem Browser bleiben deine Listen und Trades erhalten.'))
         KONTO.remove().then(function (r) { if (r === true && $('konto').open) renderKonto('Dein Konto ist gelöscht.'); });
     }
   }
   if (window.SCREENER_FIREBASE && window.ScreenerCloud) {
-    KONTO = window.ScreenerAccount.createSession({ cloud: window.ScreenerCloud.create(window.SCREENER_FIREBASE), storage: STORAGE, read: kontoRead, write: kontoWrite, changed: kontoChanged });
+    KONTO = window.ScreenerAccount.createSession({ cloud: window.ScreenerCloud.create(window.SCREENER_FIREBASE), storage: STORAGE, read: kontoRead, write: kontoWrite, changed: kontoChanged, parts: [{
+      key: 'screener-konto-trades', doc: 'trades', label: 'Tagebuch', tooBig: 'konto/trades-zu-gross', sanitize: T.sanitize, merge: T.merge, empty: T.empty, read: TS.get,
+      write: function (d) { TS.update(function () { return { data: d }; }); diaryChanged(); }
+    }] });
     $('kontoBtn').hidden = false;
     if (KONTO.remembered()) KONTO.load().catch(function () { /* offline: Die Seite arbeitet mit dem Stand des Browsers weiter */ });
     /* Beim Zurückkehren holen, was ein anderes Gerät geändert hat; beim Verlassen sofort sichern statt erst nach der Wartezeit. */
@@ -1433,7 +1505,7 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
     /* Die All-Cap-Liste lässt sich in config.yaml abwählen; dann bliebe die Auswahl leer. */
     $('filters').liste.querySelector('option[value="A"]').hidden = !ROWS.some(function (r) { return String(r.idx || '').indexOf('A') >= 0; });
     function tabBtn(k, label) { return '<button type="button" role="tab" data-view="' + k + '">' + esc(label) + '</button>'; }
-    $('tabs').innerHTML = tabBtn('kandidaten', PAGES.kandidaten.label) + Object.keys(VIEWS).map(function (k) { return tabBtn(k, VIEWS[k].label); }).join('') + tabBtn('makro', PAGES.makro.label) + tabBtn('backtest', PAGES.backtest.label) + tabBtn('kombinationen', PAGES.kombinationen.label);
+    $('tabs').innerHTML = tabBtn('kandidaten', PAGES.kandidaten.label) + Object.keys(VIEWS).map(function (k) { return tabBtn(k, VIEWS[k].label); }).join('') + tabBtn('tagebuch', PAGES.tagebuch.label) + tabBtn('makro', PAGES.makro.label) + tabBtn('backtest', PAGES.backtest.label) + tabBtn('kombinationen', PAGES.kombinationen.label);
   }
   function formToState() {
     var fm = $('filters'), f = STATE.filter;
@@ -1504,6 +1576,7 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
       else if (a === 'wlExport') wlExport();
       else if (a === 'wlImport') $('wlFile').click();
       else if (/^konto/.test(a)) kontoAct(a);
+      else if (/^tr[A-Z]/.test(a)) DIARY.act(a, act);
       else if (a === 'sfApply') {
         var sf = F.find(FS.get(), act.dataset.sf);
         if (sf) { STATE.filter = F.decode(sf.state); sfSay(''); stateToForm(); saveState(); SHOWN = PAGE_SIZE; render(); }

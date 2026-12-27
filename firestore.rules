@@ -1,24 +1,29 @@
 // Zugriffsregeln der Datenbank für die Anmeldung im Dashboard. Sie wirken erst, wenn sie in der Firebase-Konsole
 // unter Firestore Database → Regeln eingefügt und veröffentlicht sind.
-// Jeder Nutzer hat genau ein Dokument unter seiner eigenen Kennung und sieht nur dieses. Alles andere ist gesperrt.
+// Jeder Nutzer hat unter seiner eigenen Kennung ein Dokument für Watchlists und Filter (nutzer) und eines für das
+// Trading-Tagebuch (trades) und sieht nur diese beiden. Alles andere ist gesperrt.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function eigenes(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    // Form und Größe sind festgelegt, damit niemand die Datenbank als fremden Speicher benutzt.
+    function gueltig() {
+      return request.resource.data.keys().hasOnly(['v', 'daten', 'stand'])
+        && request.resource.data.keys().hasAll(['v', 'daten', 'stand'])
+        && request.resource.data.v == 1
+        && request.resource.data.daten is string
+        && request.resource.data.daten.size() <= 900000
+        && request.resource.data.stand == request.time;
+    }
     match /nutzer/{uid} {
-      function eigenes() {
-        return request.auth != null && request.auth.uid == uid;
-      }
-      // Form und Größe sind festgelegt, damit niemand die Datenbank als fremden Speicher benutzt.
-      function gueltig() {
-        return request.resource.data.keys().hasOnly(['v', 'daten', 'stand'])
-          && request.resource.data.keys().hasAll(['v', 'daten', 'stand'])
-          && request.resource.data.v == 1
-          && request.resource.data.daten is string
-          && request.resource.data.daten.size() <= 900000
-          && request.resource.data.stand == request.time;
-      }
-      allow get, delete: if eigenes();
-      allow create, update: if eigenes() && gueltig();
+      allow get, delete: if eigenes(uid);
+      allow create, update: if eigenes(uid) && gueltig();
+    }
+    match /trades/{uid} {
+      allow get, delete: if eigenes(uid);
+      allow create, update: if eigenes(uid) && gueltig();
     }
   }
 }

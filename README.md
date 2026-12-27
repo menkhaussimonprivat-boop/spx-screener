@@ -75,7 +75,7 @@ Die Daten der Nutzer liegen bei Firebase, einem Dienst von Google. Der Gratis-Ta
 7. Nach dem nächsten Lauf steht der Knopf *Anmelden* im Dashboard.
 
 Anmelden kann sich jeder mit einem Google-Konto. Damit verarbeitest du personenbezogene Daten anderer (Name,
-E-Mail-Adresse, Watchlists) und brauchst dafür in der Regel eine Datenschutzerklärung. Ihre Adresse kommt in
+E-Mail-Adresse, Watchlists, Trades) und brauchst dafür in der Regel eine Datenschutzerklärung. Ihre Adresse kommt in
 `docs/firebase-config.js` unter `datenschutz`; dann steht der Link im Anmeldefenster.
 
 ## Benutzen
@@ -103,11 +103,15 @@ E-Mail-Adresse, Watchlists) und brauchst dafür in der Regel eine Datenschutzerk
   den Browserspeicher löscht, verliert sie. Unter *Sichern und auf ein anderes Gerät übertragen* gibt es eine Datei
   zum Sichern und zum Laden auf einem anderen Gerät (Listen gleichen Namens werden zusammengeführt).
   „Owned“ ist eine feste Liste für Aktien im Besitz.
-- **Charting-Tool:** Mit demselben Google-Konto sind Watchlists und „Owned“ dort und hier gleich. Der Knopf *Insights*
+- **Tagebuch:** Käufe und Verkäufe mit Hypothese, Invalidation und weiteren Gründen. Der Reiter zeigt offene Positionen
+  mit aktuellem Kurs, Ergebnisse je Währung (Durchschnittskosten, ohne Steuern und Dividenden) und alle Trades. Eintragen
+  geht dort oder mit *Trade* auf der Aktienseite, wo die eigenen Käufe (K) und Verkäufe (V) auch im Kursdiagramm stehen.
+  Ein Kauf setzt die Aktie auf „Owned“, ein vollständiger Verkauf nimmt sie herunter. Jeder Nutzer sieht nur seine Trades.
+- **Charting-Tool:** Mit demselben Google-Konto sind Watchlists, „Owned“ und Trades dort und hier gleich. Der Knopf *Insights*
   im Charting-Tool öffnet die Aktienseite. Danach zeigt sie in diesem Browser den Knopf *Chart* für den Weg zurück. Das
   Charting-Tool läuft nur auf dem eigenen Rechner und muss dafür gestartet sein.
 - **Konto** (Knopf *Anmelden* oben rechts, nur wenn [eingerichtet](#anmeldung-mit-google-einrichten)): Mit einem
-  Google-Konto sind Watchlists, gespeicherte Filter und die zuletzt benutzten Filter auf jedem Gerät da. Beim ersten
+  Google-Konto sind Watchlists, Trades, gespeicherte Filter und die zuletzt benutzten Filter auf jedem Gerät da. Beim ersten
   Anmelden kommt mit, was schon im Browser liegt. Ohne Verbindung arbeitet die Seite weiter und gleicht später ab.
   Beim Abmelden verschwinden die Daten aus dem Browser und bleiben im Konto. *Konto löschen* entfernt sie auch dort.
 - **Kürzel**: US-Aktien stehen unter ihrem Börsenkürzel (`AAPL`), alle anderen unter dem Kürzel von Yahoo mit
@@ -659,6 +663,7 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `docs/account.js`, `docs/cloud.js` | Konto: Abgleich zwischen Browser und Konto (ohne DOM, getestet), Verbindung zu Firebase |
 | `docs/firebase-config.js`, `firestore.rules` | Zugang zum Firebase-Projekt (leer = keine Anmeldung) und die Zugriffsregeln der Datenbank |
 | `docs/savedfilters.js` | gespeicherte Filter (ohne DOM, getestet) |
+| `docs/trades.js`, `docs/diary.js` | Trading-Tagebuch: Prüfen, Auswerten und Abgleichen (ohne DOM, getestet), Anzeige und Formular |
 | `docs/watchlists.js` | Watchlists: Listen, Speicher im Browser, Sichern und Laden (ohne DOM, getestet) |
 | `docs/fonts/` | die Schrift Sofia Sans (SIL Open Font License), damit die Seite nichts bei fremden Servern nachlädt (einzige Ausnahme ist Firebase bei der Anmeldung) |
 | `docs/stock.js`, `docs/charts.js` | die Aktienseite und ihre Diagramme (eigener Code, keine Fremdbibliothek) |

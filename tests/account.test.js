@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const A = require('../docs/account.js');
+const T = require('../docs/trades.js');
 
 const list = (id, name, ...tickers) => ({ id, name, tickers });
 const fil = (id, name, state) => ({ id, name, state });
@@ -59,23 +60,26 @@ test('zu viele Listen: Abbruch statt stillem Verlust', () => {
 function memStorage() { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; }
 function server() { return { docs: new Map(), fail: null, failData: null, writes: 0 }; }
 /* Ein Gerät: eigener Speicher, eigene Anmeldung, gemeinsamer Server. */
-function device(srv) {
-  const d = { page: data(), timers: [], user: null, listener: null, calls: [] };
+function device(srv, withTrades) {
+  const d = { page: data(), trades: T.empty(), timers: [], user: null, listener: null, calls: [] };
   const set = (u) => { d.user = u; d.listener(u); };
   const cloud = {
     load: async () => {}, onUser: (fn) => { d.listener = fn; fn(d.user); },
     signIn: async () => { if (srv.fail) throw srv.fail; set({ uid: d.next || 'u1', name: 'Test', email: '' }); },
     signOut: async () => { d.calls.push('signOut'); set(null); }, reauth: async () => { if (d.reauthFail) throw d.reauthFail; }, deleteUser: async () => { d.calls.push('deleteUser'); set(null); },
-    transact: async (uid, fn) => {
+    transact: async (user, fn, doc) => {
+      if (doc && srv.noTrades) throw { code: 'permission-denied' };
+      const uid = doc ? doc + '/' + user : user;
       if (srv.fail || srv.failData) throw srv.fail || srv.failData;
       const out = fn(srv.docs.has(uid) ? srv.docs.get(uid) : null);
       if (d.during) { const f = d.during; d.during = null; f(); }
       if (out !== null) { srv.docs.set(uid, out); srv.writes++; }
     },
-    remove: async (uid) => { srv.docs.delete(uid); },
+    remove: async (uid) => { srv.docs.delete(uid); srv.docs.delete('trades/' + uid); },
   };
   d.s = A.createSession({ cloud, storage: memStorage(), read: () => clone(d.page), write: (x) => { d.page = clone(x); },
-    setTimer: (f) => { d.timers.push(f); return d.timers.length - 1; }, clearTimer: (i) => { d.timers[i] = null; } });
+    setTimer: (f) => { d.timers.push(f); return d.timers.length - 1; }, clearTimer: (i) => { d.timers[i] = null; },
+    parts: withTrades ? [{ key: 'screener-konto-trades', doc: 'trades', label: 'Tagebuch', tooBig: 'konto/trades-zu-gross', sanitize: T.sanitize, merge: T.merge, empty: T.empty, read: () => clone(d.trades), write: (x) => { d.trades = clone(x); } }] : undefined });
   d.login = async (uid) => { d.next = uid; await d.s.load(); await d.s.signIn(); await d.s.sync(); };
   return d;
 }
@@ -202,4 +206,44 @@ test('Owned aus zwei Tools wird eine Liste, auch wenn beide sie getrennt angeleg
   assert.deepEqual(m.lists, [list('owned', 'Owned', 'NVDA', '^GDAXI', 'SAP.DE'), list('x', 'Tech', 'AMD')]);
   const full = data([list('owned', 'Owned', 'SAP.DE'), ...Array.from({ length: 50 }, (_, i) => list('l' + i, 'L' + i))]);
   assert.equal(A.merge(null, full, data()).lists.length, 51);
+});
+
+/* ── Trading-Tagebuch als eigener Teil ── */
+const buy = (d, menge) => { d.trades = T.add(d.trades, T.parse({ seite: 'kauf', symbol: 'SAP.DE', menge: String(menge), preis: '100', waehrung: 'EUR', datum: '2026-12-01' }).values).data; };
+const amounts = (d) => d.trades.trades.map((t) => t.menge);
+
+test('Trades: eigenes Dokument, auf jedem Gerät da, je Nutzer getrennt', async () => {
+  const srv = server(), pc = device(srv, true), handy = device(srv, true);
+  buy(pc, 1); await pc.login('anna'); buy(handy, 2); await handy.login('anna'); await pc.s.sync();
+  assert.deepEqual([amounts(pc).sort(), amounts(handy).sort()], [[1, 2], [1, 2]]);
+  assert.doesNotMatch(srv.docs.get('anna'), /SAP/);
+  pc.trades = T.remove(pc.trades, pc.trades.trades[0].kennung).data; await pc.s.sync(); await handy.s.sync();
+  assert.equal(amounts(handy).length, 1);
+  await handy.s.signOut(); assert.deepEqual(amounts(handy), []);
+  await handy.login('ben'); assert.deepEqual(amounts(handy), []);
+  await pc.s.remove(); assert.deepEqual([...srv.docs.keys()].sort(), ['ben', 'trades/ben']);
+  assert.equal(amounts(pc).length, 1);
+});
+
+test('Trades: eine ältere Fassung der Seite löscht sie nicht', async () => {
+  const srv = server(), neu = device(srv, true), alt = device(srv);
+  buy(neu, 1); await neu.login('anna'); await alt.login('anna'); alt.page.lists = [list('a', 'A')]; await alt.s.sync(); await neu.s.sync();
+  assert.deepEqual(amounts(neu), [1]);
+  assert.deepEqual(names(neu), ['A']);
+});
+
+test('Trades: fehlen die Datenbankregeln, laufen die Watchlists weiter und nichts landet bei einem anderen Nutzer', async () => {
+  const srv = server(), d = device(srv, true);
+  srv.noTrades = true; buy(d, 1); d.page = data([list('a', 'A')]);
+  await d.login('anna');
+  assert.match(d.s.status().message, /^Tagebuch: .*Regeln/);
+  assert.match(srv.docs.get('anna'), /"A"/);
+  assert.equal(await d.s.signOut(), 'offen');                                 // erst nachfragen: Die Trades stehen noch nirgends sonst
+  assert.deepEqual(amounts(d), [1]);
+  d.listener(null); srv.noTrades = false; await d.login('ben');
+  assert.deepEqual(amounts(d), []);
+  assert.doesNotMatch(srv.docs.get('trades/ben'), /SAP/);
+  const e = device(srv, true); srv.noTrades = true; buy(e, 3); await e.login('carl'); srv.noTrades = false; await e.s.sync();
+  assert.match(srv.docs.get('trades/carl'), /SAP/);                           // Regeln nachgetragen: Die Trades folgen
+  assert.equal(e.s.status().message, '');
 });

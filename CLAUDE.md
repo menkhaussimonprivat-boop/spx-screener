@@ -18,9 +18,9 @@ Ausführliche Beschreibung für Nutzer: `README.md`. Einstellungen: `config.yaml
 - `store.py`: Zwischenspeicher mit einer Datei je Aktie; `demo.py`: erfundene Beispieldaten (DEMO01 …)
 
 **`docs/`** – das Dashboard, statisches HTML/JS ohne Build-Schritt und ohne Fremdbibliothek (Ausnahme: Firebase, erst bei der Anmeldung geladen)
-- `index.html`, `logic.js` (Filter/Sortierung ohne DOM), `stock.js` und `charts.js` (Aktienseite), `info.js` (Erklärtexte), `strategies.js` (Kandidaten, Backtest), `combos.js` (Reiter Kombinationen, Textbausteine aus `docs/data/combos.json`), `macro.js` (Reiter Makro), `watchlists.js` (Watchlists im Browser, `localStorage`, ohne DOM), `savedfilters.js` (gespeicherte Filter, ohne DOM)
+- `index.html`, `logic.js` (Filter/Sortierung ohne DOM), `stock.js` und `charts.js` (Aktienseite), `info.js` (Erklärtexte), `strategies.js` (Kandidaten, Backtest), `combos.js` (Reiter Kombinationen, Textbausteine aus `docs/data/combos.json`), `macro.js` (Reiter Makro), `trades.js` (Trading-Tagebuch: Regeln und Auswertung, ohne DOM) und `diary.js` (Reiter Tagebuch, Formular), `watchlists.js` (Watchlists im Browser, `localStorage`, ohne DOM), `savedfilters.js` (gespeicherte Filter, ohne DOM)
 - `account.js` (Abgleich mit dem Konto, ohne DOM und Firebase), `cloud.js` (Firebase: Google-Anmeldung, Firestore), `firebase-config.js` (`null` = keine Anmeldung); Zugriffsregeln in `firestore.rules`, müssen in der Firebase-Konsole eingefügt werden
-- `logic.js`, `watchlists.js`, `savedfilters.js`, `account.js`, `cloud.js` und `firebase-config.js` liegen als Kopie auch im Repository `charting` (`web-src/screener/`); nach Änderungen dort nachziehen, beide Programme teilen sich ein Konto
+- `logic.js`, `watchlists.js`, `savedfilters.js`, `trades.js`, `account.js`, `cloud.js` und `firebase-config.js` liegen als Kopie auch im Repository `charting` (`web-src/screener/`); nach Änderungen dort nachziehen, beide Programme teilen sich ein Konto
 - `docs/data/`: Ergebnisse der Läufe, vom Bot geschrieben (`latest.*`, `macro.json` und `detail/` sind in `.gitignore`)
 
 **`tests/`** – pytest für `screener/` (`test_*.py`, Fixtures in `tests/fixtures/`), `node:test` für `docs/` (`*.test.js`).

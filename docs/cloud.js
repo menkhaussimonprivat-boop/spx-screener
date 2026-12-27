@@ -1,4 +1,5 @@
-/* Verbindung zu Firebase: Anmeldung mit Google und ein Dokument je Nutzer in Firestore. Der Abgleich selbst steht in account.js.
+/* Verbindung zu Firebase: Anmeldung mit Google und je Nutzer ein Dokument für Watchlists und Filter und eines für
+   das Trading-Tagebuch in Firestore. Der Abgleich selbst steht in account.js.
    Die Bibliothek ist die einzige fremde im Dashboard. Sie kommt von Google und wird erst geladen, wenn jemand das Anmeldefenster
    öffnet oder in diesem Browser schon angemeldet ist. Wer sich nicht anmeldet, lädt nichts von fremden Servern. */
 (function () {
@@ -7,7 +8,7 @@
 
   window.ScreenerCloud = { create: function (config) {
     var A, D, auth, db;
-    function doc(uid) { return D.doc(db, 'nutzer', uid); }
+    function doc(uid, name) { return D.doc(db, name || 'nutzer', uid); }
     function provider() {
       var p = new A.GoogleAuthProvider();
       p.setCustomParameters({ prompt: 'select_account' });       /* immer fragen, welches Konto: am geteilten Gerät sonst leicht das falsche */
@@ -31,15 +32,20 @@
       deleteUser: function () { return A.deleteUser(auth.currentUser); },
       /* fn bekommt den Text im Konto (null = noch keiner) und liefert den neuen oder null für „unverändert“.
          Schreibt gleichzeitig ein anderes Gerät, wiederholt Firestore den Vorgang mit dem neuen Stand. */
-      transact: function (uid, fn) {
+      transact: function (uid, fn, name) {
         return D.runTransaction(db, function (tx) {
-          return tx.get(doc(uid)).then(function (snap) {
+          return tx.get(doc(uid, name)).then(function (snap) {
             var out = fn(snap.exists() ? String(snap.data().daten) : null);
-            if (out !== null) tx.set(doc(uid), { v: 1, daten: out, stand: D.serverTimestamp() });
+            if (out !== null) tx.set(doc(uid, name), { v: 1, daten: out, stand: D.serverTimestamp() });
           });
         });
       },
-      remove: function (uid) { return D.deleteDoc(doc(uid)); }
+      /* Das Tagebuch zuerst: Bricht es danach ab, bleibt das Konto sichtbar und lässt sich noch einmal löschen.
+         Ohne die Regeln für Trades lehnt Firestore ab. Dann kann dort auch nichts gespeichert sein. */
+      remove: function (uid) {
+        return D.deleteDoc(doc(uid, 'trades')).catch(function (e) { if (e.code !== 'permission-denied') throw e; })
+          .then(function () { return D.deleteDoc(doc(uid)); });
+      }
     };
   } };
 })();

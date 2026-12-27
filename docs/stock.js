@@ -119,7 +119,7 @@
     h += fig('pxw', '10 Jahre, Wochenschluss', '', '<div data-chart="rsiw"></div><div data-chart="volw"></div>' +
       '<p class="note">Marken am unteren Rand: violett VH-System, grau Stop, türkis RSI-Divergenz, rot Kapitulations-Volumen. Der Streifen darunter zeigt die Farbe des Bands. Die Fläche rechts ist die aktuelle Hole-Zone.</p>', 'price');
     h += fig('pxd', '12 Monate, Tagesschluss', '', '', 'price');
-    h += '</div><h4>Kursentwicklung im Vergleich</h4>' + (C.tracks([
+    h += '</div><div id="dTrades">' + (f.trades || '') + '</div><h4>Kursentwicklung im Vergleich</h4>' + (C.tracks([
       trow('1 Monat', 'chg_1m', r.chg_1m, null, cmp, p1s, ''),
       trow('1 Jahr', 'chg_1y', r.chg_1y, null, cmp, p1s, ''),
       trow('Abstand zum 52-Wochen-Hoch', 'hi52_dist', r.hi52_dist, null, cmp, function (v) { return pct(v, 0, true); }, '')
@@ -323,6 +323,8 @@
         (byBar[i - from] = byBar[i - from] || []).push(e[1]);
       });
     });
+    var pins = ctx.pins ? ctx.pins(t) : [];
+    pins.forEach(function (p) { byBar[p.i] = (byBar[p.i] || []).concat(p.text); });
     var series = [{ name: 'Kurs', type: 'area', y: c, color: SELF, end: true }];
     if (weekly) {
       series.push({ name: 'Durchschnitt 50 Wochen', type: 'line', y: cut(smaA), color: SMA, ctx: 2, dash: true });
@@ -338,7 +340,7 @@
     var rsiW = weekly ? C.rsi(s.c, 14) : null, volW = weekly ? s.v.map(function (v) { return isNum(v) ? v * 1000 : null; }) : null;
     var u = weekly ? C.unit(C.maxAbs([volW])) : null, ML = 42, MR = 64;
     C.xy(slot(rootEl, id), {
-      title: 'Kurs, ' + (weekly ? '10 Jahre' : '12 Monate'), h: weekly ? 250 : 230, x: t, series: series, refs: refs, zone: zone, marks: marks, group: id, ml: ML, mr: MR,
+      title: 'Kurs, ' + (weekly ? '10 Jahre' : '12 Monate'), h: weekly ? 250 : 230, x: t, series: series, refs: refs, zone: zone, marks: marks, pins: pins, group: id, ml: ML, mr: MR,
       tableExtra: weekly ? [{ name: 'RSI 14', y: rsiW, fmt: function (v) { return L.fmt(v, 0); } }, { name: 'Volumen', y: volW, fmt: function (v) { return C.de(v / u.div, 1) + ' ' + u.name; } }] : null,
       strip: { values: s.rib.slice(from), colors: { '0': 'var(--band-blue)', '1': 'var(--c-red)' } },
       vfmt: function (v) { return L.fmtPrice(v); }, minPoints: 2,
@@ -678,5 +680,12 @@
     }
   }
 
-  root.ScreenerStock = { page: page, mount: mount, nav: nav, bins: bins, SECTIONS: SECTIONS, CRITERIA: CRITERIA, MED_KEYS: MED_KEYS };
+  /* Nur die Kursdiagramme neu zeichnen, wenn sich die eigenen Trades geändert haben. */
+  function repin(rootEl, r, det, ctx) {
+    ctx.PS = ctx.L.curOf(r); ctx.BG = ctx.L.curOf(r, true); ctx.PW = ctx.L.curWord(r);
+    if (det.w && det.w.t.length > 2) priceCharts(rootEl, det.w, r, ctx, 'pxw', true);
+    if (det.d && det.d.t.length > 2) priceCharts(rootEl, det.d, r, ctx, 'pxd', false);
+  }
+
+  root.ScreenerStock = { page: page, mount: mount, repin: repin, nav: nav, bins: bins, SECTIONS: SECTIONS, CRITERIA: CRITERIA, MED_KEYS: MED_KEYS };
 })(typeof self !== 'undefined' ? self : this);

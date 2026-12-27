@@ -1,4 +1,5 @@
-/* Konto: gleicht Watchlists, gespeicherte Filter und die zuletzt benutzten Filter zwischen diesem Browser und dem Konto ab.
+/* Konto: gleicht Watchlists, gespeicherte Filter und die zuletzt benutzten Filter zwischen diesem Browser und dem Konto ab,
+   auf Wunsch weitere Teile wie das Trading-Tagebuch, jeden in einem eigenen Dokument.
    Ohne DOM und ohne Firebase: Der Zugang zum Server (cloud.js) wird übergeben, damit sich der Abgleich allein testen lässt.
    Der Browser bleibt der Arbeitsspeicher der Seite. Neben ihm liegt der Stand des letzten Abgleichs („base“). Erst der Vergleich
    mit ihm zeigt, ob etwas hier gelöscht oder auf einem anderen Gerät neu angelegt wurde. */
@@ -83,24 +84,30 @@
     'konto/laden': 'Die Anmeldung ließ sich nicht laden. Prüfe die Verbindung und ob ein Werbeblocker gstatic.com sperrt.',
     'konto/zu-gross': 'Deine Watchlists sind zu groß für das Konto. Lösche einige Aktien oder Listen.',
     'konto/zu-viele': 'Browser und Konto haben zusammen zu viele Einträge (höchstens ' + W.MAX_LISTS + ' Watchlists mit je ' + W.MAX_TICKERS + ' Aktien und ' + F.MAX_FILTERS + ' Filter). Lösche hier einige und gleiche noch einmal ab.',
+    'konto/trades-zu-gross': 'Das Tagebuch ist zu groß für das Konto. Kürze Texte oder lösche alte Trades.',
     'konto/weg': 'Dieses Konto wurde gelöscht. Deine Listen und Filter bleiben in diesem Browser.'
   };
   function errorText(e) { var c = e && e.code; return TEXTS[c] || 'Das hat nicht geklappt' + (c ? ' (' + c + ')' : '') + '. Versuche es später noch einmal.'; }
 
-  /* Sitzung: o = { cloud, storage, read, write, changed, setTimer, clearTimer }.
-     read liefert den Stand der Seite, write übernimmt einen neuen, changed meldet, dass sich status() geändert hat. */
+  /* Sitzung: o = { cloud, storage, read, write, changed, setTimer, clearTimer, parts }.
+     read liefert den Stand der Seite, write übernimmt einen neuen, changed meldet, dass sich status() geändert hat.
+     parts sind weitere Teile { key, doc, label, tooBig, sanitize, merge, empty, read, write }. Sie liegen getrennt von den Watchlists,
+     damit eine ältere Fassung der Seite, die sie nicht kennt, sie beim Speichern nicht wegwirft, und haben jeder den vollen Platz. */
   function createSession(o) {
     var later = o.setTimer || function (f, ms) { return setTimeout(f, ms); }, cancel = o.clearTimer || function (t) { clearTimeout(t); };
-    /* Wem der Inhalt dieses Browsers gehört und was zuletzt abgeglichen war. */
-    var own = W.createStore(o.storage, { key: KEY, sanitize: function (x) {
-      return x && typeof x.uid === 'string' && x.uid ? { uid: x.uid, base: sanitize(x.base) } : { uid: '', base: null };
-    } });
+    var main = { key: KEY, sanitize: sanitize, merge: merge, empty: empty, read: o.read, write: o.write }, parts = [main].concat(o.parts || []);
+    /* Je Teil: Wem der Inhalt dieses Browsers gehört und was zuletzt abgeglichen war. */
+    parts.forEach(function (p) {
+      p.own = W.createStore(o.storage, { key: p.key, sanitize: function (x) {
+        return x && typeof x.uid === 'string' && x.uid ? { uid: x.uid, base: x.base || p === main ? p.sanitize(x.base) : null } : { uid: '', base: null };
+      } });
+    });
     var user = null, ready = null, loaded = false, timer = null, running = null, again = false, closing = false, sync = '', message = '';
 
     function tell() { if (o.changed) o.changed(); }
-    function setOwn(uid, base) { own.update(function () { return { data: { uid: uid, base: base } }; }); }
+    function setOwn(p, uid, base) { p.own.update(function () { return { data: { uid: uid, base: base } }; }); }
+    function disown() { parts.forEach(function (p) { setOwn(p, '', null); }); }
     function stopTimer() { if (timer !== null) { cancel(timer); timer = null; } }
-    function snapshot() { return sanitize(o.read()); }
 
     function load() {
       if (!ready) {
@@ -117,34 +124,49 @@
       }
       return ready;
     }
-    function once() {
-      var uid = user.uid, mine = own.get(), known = mine.uid === uid, before = snapshot(), merged;
+    function once(p) {
+      if (!user) return Promise.resolve();
+      function snapshot() { return p.sanitize(p.read()); }
+      var uid = user.uid, mine = p.own.get(), known = mine.uid === uid, before = snapshot(), merged;
+      /* Weitere Teile gehören ab dem ersten Versuch zum Konto. Klappt er nicht, bekommt sie trotzdem nicht der nächste Nutzer dieses Geräts. */
+      if (p !== main && !mine.uid) setOwn(p, uid, null);
       /* Hier liegen noch Daten eines anderen Kontos: Sie dürfen nicht in dieses wandern. */
-      var local = mine.uid && !known ? empty() : before, base = known ? mine.base : null;
+      var local = mine.uid && !known ? p.empty() : before, base = known ? mine.base : null;
       return o.cloud.transact(uid, function (text) {
         if (text === null && base) throw { code: 'konto/weg' };
         var remote = null;
         try { remote = text === null ? null : JSON.parse(text); } catch (e) { /* unlesbar: wie leer behandeln, der Stand des Browsers ersetzt ihn */ }
-        merged = merge(base, local, sanitize(remote));
+        merged = p.merge(base, local, p.sanitize(remote));
         var out = JSON.stringify(merged);
-        if (out.length > MAX_TEXT) throw { code: 'konto/zu-gross' };
+        if (out.length > MAX_TEXT) throw { code: p.tooBig || 'konto/zu-gross' };
         return out === text ? null : out;
-      }).then(function () {
+      }, p.doc).then(function () {
         if (!user || user.uid !== uid) return;               /* inzwischen abgemeldet, z. B. in einem anderen Tab */
         var now = snapshot(), next = merged;
-        if (!same(now, before)) { next = merge(before, now, merged); again = true; }      /* während der Übertragung weitergearbeitet */
-        setOwn(uid, merged);
-        if (!same(now, next)) o.write(next);
+        if (!same(now, before)) { next = p.merge(before, now, merged); again = true; }      /* während der Übertragung weitergearbeitet */
+        setOwn(p, uid, merged);
+        if (!same(now, next)) p.write(next);
       });
+    }
+    /* Alle Teile nacheinander. Scheitert einer, laufen die anderen trotzdem; gemeldet wird der erste Fehler. */
+    function all() {
+      var first = null;
+      return parts.reduce(function (chain, p) {
+        return chain.then(function () { return once(p); }).catch(function (e) {
+          if (e && e.code === 'konto/weg') throw e;
+          if (!first) first = { e: e, label: p.label };
+        });
+      }, Promise.resolve()).then(function () { if (first) throw first; });
     }
     /* Ein Abgleich nach dem anderen. Kommt währenddessen eine Änderung, folgt gleich noch einer. */
     function run() {
       if (!user || closing) return Promise.resolve(false);
       if (running) { again = true; return running; }
       stopTimer(); again = false; sync = 'läuft'; tell();
-      running = once().then(function () { sync = 'ok'; message = ''; return true; }, function (e) {
-        again = false; sync = 'fehler'; message = errorText(e);
-        if (e && e.code === 'konto/weg') { setOwn('', null); return o.cloud.signOut().then(function () { return false; }, function () { return false; }); }
+      running = all().then(function () { sync = 'ok'; message = ''; return true; }, function (x) {
+        var e = x && 'label' in x ? x.e : x;
+        again = false; sync = 'fehler'; message = (x && x.label ? x.label + ': ' : '') + errorText(e);
+        if (e && e.code === 'konto/weg') { disown(); return o.cloud.signOut().then(function () { return false; }, function () { return false; }); }
         return false;
       }).then(function (ok) { running = null; tell(); return again ? run() : ok; });
       return running;
@@ -154,7 +176,7 @@
     return {
       load: load,
       /* War dieser Browser zuletzt angemeldet? Nur dann lädt die Seite Firebase von sich aus. */
-      remembered: function () { return !!own.get().uid; },
+      remembered: function () { return !!main.own.get().uid; },
       status: function () { return { loaded: loaded, user: user, sync: sync, message: message }; },
       signIn: function () { message = ''; return guard(o.cloud.signIn().then(function () { return true; })); },
       /* Nach jeder Änderung auf der Seite: kurz warten, damit schnelles Tippen nicht jedes Mal überträgt. */
@@ -165,10 +187,10 @@
         message = '';
         return guard(run().then(function (ok) {
           /* Nie abgeglichen oder Konto gelöscht: Der Inhalt gehört nur diesem Browser und bleibt hier. */
-          var mine = !!own.get().uid;
-          if (mine && !ok && !force) return 'offen';
+          var mine = parts.filter(function (p) { return !!p.own.get().uid; });
+          if (mine.length && !ok && !force) return 'offen';
           closing = true;
-          return o.cloud.signOut().then(function () { if (mine) { setOwn('', null); o.write(empty()); } return true; });
+          return o.cloud.signOut().then(function () { mine.forEach(function (p) { setOwn(p, '', null); p.write(p.empty()); }); return true; });
         }).then(function (r) { closing = false; tell(); return r; }, function (e) { closing = false; throw e; }));
       },
       /* Löscht Daten und Anmeldung. Google fragt vorher noch einmal nach dem Konto. Der Stand im Browser bleibt. */
@@ -177,7 +199,7 @@
         if (!uid) return Promise.resolve(false);
         message = '';
         return guard(o.cloud.reauth().then(function () { closing = true; stopTimer(); return running; }).then(function () { return o.cloud.remove(uid); })
-          .then(function () { return o.cloud.deleteUser(); }).then(function () { closing = false; setOwn('', null); tell(); return true; },
+          .then(function () { return o.cloud.deleteUser(); }).then(function () { closing = false; disown(); tell(); return true; },
             function (e) { closing = false; throw e; }));
       }
     };
