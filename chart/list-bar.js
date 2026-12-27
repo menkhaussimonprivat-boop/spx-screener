@@ -15,6 +15,17 @@ function fromScreener(lists, toChart) {
 }
 
 /**
+ * Welche Liste die Leiste zeigt. Bei einer neuen Aktie (switched) bleibt die gewählte, solange die Aktie darin steht, sonst gilt die erste, in
+ * der sie steht. Eine von Hand gewählte Liste bleibt dagegen auch ohne die gezeigte Aktie stehen, sonst käme man nie in eine andere Liste.
+ */
+export function listFor(lists, chosen, ticker, switched) {
+    const has = (l) => l.items.some((w) => w.symbol === ticker);
+    const own = lists.find((l) => l.id === chosen) ?? null;
+    if (own && (!switched || has(own))) return own;
+    return lists.find(has) ?? own ?? lists.find((l) => l.items.length) ?? null;
+}
+
+/**
  * all: () => Listen aus lists.js. goTo: zur Aktie wechseln. toChart: Ticker des Screeners in den des Charts.
  * change: Tagesveränderung einer Aktie oder null, darf fehlen. Rückgabe: { show(ticker), step(n), use(id) }.
  */
@@ -35,17 +46,15 @@ export function mountListBar({ all, goTo, toChart, change }) {
     const node = el('nav', { className: 'cs-lists', 'aria-label': 'Browse lists', hidden: true }, pick, before, after, strip);
     document.getElementById('app').before(node);
 
-    const has = (l) => l.items.some((w) => w.symbol === ticker);
     function groups() {
         const own = all();
         const extra = fromScreener(own, toChart);
         return extra ? [extra, ...own] : own;
     }
-    /** Bei einer neuen Aktie bleibt die Liste, solange sie darin steht. Sonst gilt die erste, in der sie steht. */
-    function paint(follow) {
+    /** follow: die gezeigte Aktie in die Mitte rücken. switched: Es ist eine andere Aktie als zuvor. */
+    function paint(follow, switched) {
         const every = groups();
-        list = every.find((l) => l.id === chosen) ?? null;
-        if (!list || (follow && !has(list))) list = every.find(has) ?? list ?? every.find((l) => l.items.length) ?? null;
+        list = listFor(every, chosen, ticker, switched);
         node.hidden = !every.some((l) => l.items.length);
         if (node.hidden || !list) return;
         const at = strip.dataset.id === list.id ? strip.scrollLeft : 0;
@@ -91,7 +100,7 @@ export function mountListBar({ all, goTo, toChart, change }) {
     });
     return {
         step, use,
-        show(next) { if (next === ticker) return; ticker = next; paint(true); },
+        show(next) { if (next === ticker) return; ticker = next; paint(true, true); },
         repaint: () => paint(true),
     };
 }
