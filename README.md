@@ -102,6 +102,10 @@ E-Mail-Adresse, Watchlists) und brauchst dafür in der Regel eine Datenschutzerk
   Browser auf diesem Gerät** (nicht im Repository und nicht auf dem Server), bleiben dort aber über alle Besuche erhalten. Wer
   den Browserspeicher löscht, verliert sie. Unter *Sichern und auf ein anderes Gerät übertragen* gibt es eine Datei
   zum Sichern und zum Laden auf einem anderen Gerät (Listen gleichen Namens werden zusammengeführt).
+  „Owned“ ist eine feste Liste für Aktien im Besitz.
+- **Charting-Tool:** Mit demselben Google-Konto sind Watchlists und „Owned“ dort und hier gleich. Der Knopf *Insights*
+  im Charting-Tool öffnet die Aktienseite. Danach zeigt sie in diesem Browser den Knopf *Chart* für den Weg zurück. Das
+  Charting-Tool läuft nur auf dem eigenen Rechner und muss dafür gestartet sein.
 - **Konto** (Knopf *Anmelden* oben rechts, nur wenn [eingerichtet](#anmeldung-mit-google-einrichten)): Mit einem
   Google-Konto sind Watchlists, gespeicherte Filter und die zuletzt benutzten Filter auf jedem Gerät da. Beim ersten
   Anmelden kommt mit, was schon im Browser liegt. Ohne Verbindung arbeitet die Seite weiter und gleicht später ab.

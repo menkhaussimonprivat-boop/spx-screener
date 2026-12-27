@@ -578,6 +578,7 @@ body.is-page #wlbar { display: none; }
 .wl-star { flex: none; padding: 3px 9px; background: none; border: 1px solid var(--on-band-soft); border-radius: 2px; color: var(--on-band); font: 600 15px/1.2 var(--cond); white-space: nowrap; }
 .wl-star:hover, .wl-star[aria-expanded=true] { background: rgba(255, 255, 255, .14); }
 .wl-star .g { margin-right: 4px; }
+a.wl-star { text-decoration: none; }
 .wl-star.on .g { color: var(--c-yellow); }
 .wlpop { position: absolute; z-index: 6; left: 18px; top: 100%; width: min(340px, calc(100% - 28px)); max-height: 70vh; overflow-y: auto; background: var(--surface); color: var(--ink);
   border: 1px solid var(--field); border-top: 3px solid var(--rule); border-radius: 2px; padding: 10px 12px; box-shadow: 0 6px 22px rgba(10, 14, 40, .26); font-size: 15px; }
@@ -897,7 +898,7 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
     var s = currentSort();
     return L.sortRows(poolRows().filter(function (r) { return L.matches(r, STATE.filter); }), s[0], s[1], STATE.filter);
   }
-  function wlData() { return WD || (WD = WS.get()); }
+  function wlData() { return WD || (WD = W.withOwned(WS.get())); }
   function wlActive() { return STATE.watch ? W.find(wlData(), STATE.watch) : null; }
   /* Die Aktien, aus denen die Filter wählen: alle oder die der gewählten Watchlist. Aktien, die es in den Daten nicht (mehr) gibt, fehlen hier, bleiben aber in der Liste. */
   function poolRows() {
@@ -1045,13 +1046,41 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
       .then(function (res) { return res.ok ? res.json() : null; }).catch(function () { return null; });
   }
 
+  /* Das Charting-Tool läuft auf dem eigenen Rechner. Dieser Browser erfährt davon, wenn jemand von dort herüberspringt (…#aktie=SAP.DE&charts=8787);
+     erst dann gibt es den Knopf „Chart“. Übernommen wird nur die Portnummer: So kann kein fremder Link den Knopf auf eine andere Seite umbiegen. */
+  function chartPort() {
+    var p = null;
+    try { p = STORAGE && STORAGE.getItem('screener-charts'); } catch (e) { /* Speicher nicht verfügbar */ }
+    return /^\d{4,5}$/.test(p || '') ? p : '';
+  }
+  function chartUrl(ticker) { return 'http://localhost:' + chartPort() + '/#aktie=' + encodeURIComponent(L.yahooSymbol(ticker)); }
+  /* Sprung zu einer Aktie über die Adresse, aus der E-Mail oder aus dem Charting-Tool. */
+  function openFromHash() {
+    var port = /(?:^|[#&])charts=(\d{4,5})(?:&|$)/.exec(location.hash), hit = /(?:^|[#&])aktie=([^&]+)/.exec(location.hash), t = '';
+    if (port) try { STORAGE.setItem('screener-charts', port[1]); } catch (e) { /* ohne Speicher kein Knopf */ }
+    if (!hit) return;
+    try { t = decodeURIComponent(hit[1]).toUpperCase(); } catch (e) { return; }
+    var known = wlResolve(t);
+    if (known) { openDetail(BY_TICKER[known].ticker); return; }
+    if ($('detail').open) $('detail').close();
+    /* Vor die übrigen Hinweise (Beispieldaten, alte Kurse), ohne sie zu ersetzen. */
+    var old = $('fehlt'), note = document.createElement('div');
+    if (old) old.remove();
+    note.id = 'fehlt';
+    note.innerHTML = '<b>' + esc(t.slice(0, 32)) + ' ist nicht im Screener.</b> Er enthält Aktien aus dem S&amp;P 500 und zwei Vanguard-Fonds, aber keine Indizes, Währungen und ETFs. Bei Aktien mit mehreren Börsen steht nur die Hauptbörse drin.';
+    $('banner').prepend(note);
+    $('banner').hidden = false;
+  }
+  window.addEventListener('hashchange', function () { if (META) openFromHash(); });
+
   function openDetail(ticker) {
     var r = null;
     ROWS.forEach(function (x) { if (x.ticker === ticker) r = x; });
     if (!r) return;
     var d = $('detail'), f = {}, h = '';
     h += '<div class="d-head"><div class="bar"><button class="close" type="button" data-act="closeDetail">Zurück<span class="only-wide"> zur Liste</span></button>';
-    h += '<div class="ttl"><h2 id="dTitle">' + esc(r.ticker) + '</h2>' + wlStar(r.ticker) + '</div>';
+    h += '<div class="ttl"><h2 id="dTitle">' + esc(r.ticker) + '</h2>' + wlStar(r.ticker) +
+      (chartPort() ? '<a class="wl-star" href="' + esc(chartUrl(r.ticker)) + '" target="charting" title="Im Charting-Tool öffnen. Es muss auf diesem Rechner laufen.">Chart</a>' : '') + '</div>';
     h += '<div class="px num">' + L.fmtPrice(r.price) + (L.curOf(r) ? '\u00a0' + esc(L.curOf(r)) : '') + '<small class="' + tone(r.chg_1d, 0.0001).trim() + '">' + L.fmtPct(r.chg_1d, 1, true) + '</small></div>';
     h += '<p>' + esc(r.name) + (r.sector ? ', ' + esc(r.sector) : '') + (L.ctryOf(r) !== 'US' ? ', Börse: ' + esc(L.countryName(L.ctryOf(r))) : '') + '</p></div>' + S.nav() + '</div>';
 
@@ -1098,15 +1127,17 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
     if (star && openTicker) { star.className = 'wl-star' + (W.listsOf(wlData(), openTicker).length ? ' on' : ''); star.innerHTML = starInner(openTicker); }
   }
   /* Änderung am Speicher: liest vorher neu (zwei Tabs überschreiben sich nicht) und merkt sich den Stand für die Anzeige. */
-  function wlUpdate(fn) { var res = WS.update(fn); WD = res.data; if (!res.error && KONTO) KONTO.touch(); return res; }
+  function wlUpdate(fn) { var res = WS.update(function (d) { return fn(W.withOwned(d)); }); WD = W.withOwned(res.data); if (!res.error && KONTO) KONTO.touch(); return res; }
   /* Ticker, wie ihn der Nutzer tippt, zum Ticker der Daten: BRK-B findet BRK.B. */
   function wlResolve(t) {
     var k = W.normTicker(t);
     if (!k) return '';
     if (BY_TICKER[k]) return k;
-    k = k.replace(/-/g, '.');
-    return BY_TICKER[k] ? k : '';
+    k = [k.replace(/-/g, '.'), L.yahooSymbol(k)].filter(function (x) { return BY_TICKER[x]; })[0];
+    return k || '';
   }
+  /* Das Charting-Tool schreibt Aktienklassen wie Yahoo (BRK-B). Hier gilt die Schreibweise der Daten, sonst stünde dieselbe Aktie zweimal in der Liste. */
+  function wlAlign() { if (W.mapTickers(wlData(), wlResolve).changed) wlUpdate(function (d) { return W.mapTickers(d, wlResolve); }); }
   function renderWl() {
     var d = wlData(), cur = wlActive(), h = '';
     h += '<div class="wl-chips" role="group" aria-label="Watchlist wählen"><span class="wl-title">Watchlist</span>' +
@@ -1115,7 +1146,7 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
       h += '<button type="button" class="wl-chip" data-wl="' + esc(l.id) + '" aria-pressed="' + (cur && cur.id === l.id ? 'true' : 'false') + '">' + esc(l.name) + '<span class="n num">' + l.tickers.length + '</span></button>';
     });
     h += '<button type="button" class="wl-chip new" data-act="wlNew">+ Neue Liste</button></div>';
-    if (!d.lists.length && !WL_EDIT) h += '<p class="wl-msg">Beobachte ausgewählte Aktien: Lege eine Liste an, trage Ticker ein oder merke Aktien über „Watchlist“ auf ihrer Seite vor. ' + (signedIn() ? 'Die Listen sind in deinem Konto gespeichert.' : 'Die Listen bleiben in diesem Browser gespeichert.') + '</p>';
+    if (!W.countOwn(d) && !d.lists[0].tickers.length && !WL_EDIT) h += '<p class="wl-msg">Beobachte ausgewählte Aktien: Lege eine Liste an, trage Ticker ein oder merke Aktien über „Watchlist“ auf ihrer Seite vor. In „Owned“ stehen die Aktien, die du besitzt. ' + (signedIn() ? 'Die Listen sind in deinem Konto gespeichert.' : 'Die Listen bleiben in diesem Browser gespeichert.') + '</p>';
     if (WL_EDIT === 'new' || WL_EDIT === 'rename') {
       h += '<form class="wl-form" data-wlform="' + WL_EDIT + '"><label class="sr" for="wlName">Name der Watchlist</label><input id="wlName" name="name" type="text" maxlength="' + W.MAX_NAME + '" autocomplete="off" placeholder="Name, z. B. Dividendenwerte" value="' + (WL_EDIT === 'rename' && cur ? esc(cur.name) : '') + '">' +
         '<button class="btn primary" type="submit">' + (WL_EDIT === 'new' ? 'Anlegen' : 'Speichern') + '</button><button class="btn" type="button" data-act="wlCancel">Abbrechen</button></form>';
@@ -1123,7 +1154,7 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
     if (cur) {
       h += '<div class="wl-row"><form class="wl-form" data-wlform="add"><label class="sr" for="wlAdd">Ticker hinzufügen</label>' +
         '<input id="wlAdd" name="t" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ticker, z. B. NVDA, AMD"><button class="btn primary" type="submit">Hinzufügen</button></form>' +
-        '<button class="btn" type="button" data-act="wlRename">Umbenennen</button><button class="btn" type="button" data-act="wlDelete">Löschen</button></div>';
+        (cur.id === W.OWNED ? '' : '<button class="btn" type="button" data-act="wlRename">Umbenennen</button><button class="btn" type="button" data-act="wlDelete">Löschen</button>') + '</div>';
       var miss = [];
       if (cur.tickers.length) {
         h += '<div class="wl-tickers" role="list" aria-label="Aktien in „' + esc(cur.name) + '“">';
@@ -1160,11 +1191,9 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
   }
   function fillPop(pop, focusId) {
     var t = pop.dataset.wt, k = W.normTicker(t), d = wlData(), h = '<div class="wp-h">' + esc(t) + ' in Watchlist</div>';
-    if (d.lists.length) {
-      d.lists.forEach(function (l) {
-        h += '<label class="check"><input type="checkbox" data-wlt="' + esc(l.id) + '" data-wt="' + esc(t) + '"' + (l.tickers.indexOf(k) >= 0 ? ' checked' : '') + '><span>' + esc(l.name) + '</span><span class="cnt num">' + l.tickers.length + '</span></label>';
-      });
-    } else h += '<div class="wp-note">Noch keine Watchlist. Lege die erste an, die Aktie kommt gleich hinein.</div>';
+    d.lists.forEach(function (l) {
+      h += '<label class="check"><input type="checkbox" data-wlt="' + esc(l.id) + '" data-wt="' + esc(t) + '"' + (l.tickers.indexOf(k) >= 0 ? ' checked' : '') + '><span>' + esc(l.name) + '</span><span class="cnt num">' + l.tickers.length + '</span></label>';
+    });
     h += '<form class="wl-form" data-wlform="popnew" data-wt="' + esc(t) + '"><label class="sr" for="wlPopName">Neue Watchlist</label><input id="wlPopName" name="name" type="text" maxlength="' + W.MAX_NAME + '" autocomplete="off" placeholder="Neue Watchlist"><button class="btn" type="submit">Anlegen</button></form>';
     h += '<div class="wp-note" id="wlPopMsg" role="status"></div>';
     pop.innerHTML = h;
@@ -1185,7 +1214,7 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
   /* Sichern und Laden */
   function wlExport() {
     var d = wlData();
-    if (!d.lists.length) { wlSay('Es gibt noch keine Watchlist zum Sichern.', true); return; }
+    if (!d.lists.some(function (l) { return l.id !== W.OWNED || l.tickers.length; })) { wlSay('Es gibt noch keine Watchlist zum Sichern.', true); return; }
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([W.exportJson(d)], { type: 'application/json' }));
     a.download = 'watchlists.json';
@@ -1305,11 +1334,12 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
   }
   function kontoWrite(d) {
     var active = wlActive();
-    WD = WS.update(function () { return { data: { v: 1, lists: d.lists } }; }).data;
+    WD = W.withOwned(WS.update(function () { return { data: { v: 1, lists: d.lists } }; }).data);
     FS.update(function () { return { data: { v: 1, filters: d.filters } }; });
     try { if (d.state === null) STORAGE.removeItem('screener-state'); else STORAGE.setItem('screener-state', d.state); } catch (e) { /* Speicher nicht verfügbar */ }
     if (!META) return;                                          /* Kurse noch nicht geladen: start() liest den neuen Stand */
     if (!TOUCHED && d.state) { STATE = L.decodeState(d.state); stateToForm(); SHOWN = PAGE_SIZE; render(); }
+    wlAlign();
     /* Eine hier und auf einem anderen Gerät angelegte Liste gleichen Namens bekommt die Kennung des Kontos: Sie bleibt trotzdem gewählt. */
     var twin = active && !W.find(WD, active.id) && WD.lists.filter(function (l) { return l.name.toLowerCase() === active.name.toLowerCase(); })[0];
     if (twin && STATE.watch === active.id) STATE.watch = twin.id;
@@ -1342,7 +1372,7 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
     } else {
       h = '<h2 id="kontoTitle">Anmelden</h2>' + (note ? '<p role="status">' + esc(note) + '</p>' : '') + bad +
         '<p>Mit einem Google-Konto sind deine Watchlists und Filter auf jedem Gerät da. Was du in diesem Browser schon angelegt hast, kommt mit ins Konto.</p>' +
-        '<p class="note">Gespeichert werden Name, E-Mail-Adresse und Profilbild deines Google-Kontos sowie deine Watchlists, gespeicherten Filter und die zuletzt benutzten Filter. Das liegt bei Firebase, einem Dienst von Google. Andere Besucher sehen nichts davon, der Betreiber dieser Seite kann es einsehen. Du kannst das Konto jederzeit hier löschen.' +
+        '<p class="note">Gespeichert werden Name, E-Mail-Adresse und Profilbild deines Google-Kontos sowie deine Watchlists, die Liste deiner Aktien im Besitz (Owned), gespeicherten Filter und die zuletzt benutzten Filter. Das liegt bei Firebase, einem Dienst von Google. Andere Besucher sehen nichts davon, der Betreiber dieser Seite kann es einsehen. Du kannst das Konto jederzeit hier löschen.' +
         (/^https?:\/\//.test(link) ? ' <a href="' + esc(link) + '" target="_blank" rel="noopener">Datenschutzerklärung</a>' : '') + '</p>' +
         '<div class="acts"><button class="btn primary" type="button" data-act="kontoLogin"' + (s.loaded ? '' : ' disabled') + '>' + (s.loaded || s.message ? 'Mit Google anmelden' : 'Wird geladen …') + '</button><button class="btn" type="button" data-act="kontoClose">Schließen</button></div>';
     }
@@ -1540,6 +1570,7 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
     if (!location.hash) {
       try { var saved = localStorage.getItem('screener-state'); if (saved) STATE = L.decodeState(saved); } catch (e) { /* ohne gespeicherten Zustand starten */ }
     }
+    wlAlign();
     wlCheckActive();
     var uni = META.universe || {}, scope = uni.allcap ? 'S&amp;P 500, Vanguard FTSE All-World und Vanguard FTSE Global All Cap'
       : uni.etf ? 'S&amp;P 500 und Vanguard FTSE All-World' : 'S&amp;P 500';
@@ -1559,8 +1590,7 @@ dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-h
     renderWl();
     renderSf();
     render();
-    var open =/(?:^|[#&])aktie=([^&]+)/.exec(location.hash);
-    if (open) openDetail(decodeURIComponent(open[1]).toUpperCase());
+    openFromHash();
   }
   if (I) I.init(document, window);
   if (window.__DATA__) start(window.__DATA__);

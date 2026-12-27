@@ -216,3 +216,39 @@ test('Seite: Knöpfe, Markup und Skriptreihenfolge', () => {
   /* data-t öffnet im Klick-Handler eine Aktie: Das Stern-Fenster darf es nicht tragen, sonst baut jeder Klick darin die Seite neu auf. */
   assert.ok(!/pop\.dataset\.t\b/.test(html) && !/wlpop[^'"]*data-t=/.test(html));
 });
+
+/* ── Owned: gemeinsame Liste mit dem Charting-Tool ── */
+test('Owned steht immer vorn, heißt immer gleich und lässt sich weder löschen noch umbenennen', () => {
+  const d = W.withOwned(W.createList(W.empty(), 'Tech').data);
+  assert.deepEqual(names(d), ['Owned', 'Tech']);
+  assert.equal(d.lists[0].id, W.OWNED);
+  assert.ok(W.deleteList(d, W.OWNED).error);
+  assert.ok(W.renameList(d, W.OWNED, 'X').error);
+  const s = W.sanitize({ lists: [{ id: 'a', name: 'Owned', tickers: ['AMD'] }, { id: 'owned', name: 'Depot', tickers: ['NVDA'] }] });
+  assert.deepEqual(s.lists.map((l) => [l.id, l.name, l.tickers[0]]), [['owned', 'Owned', 'NVDA'], ['a', 'Owned (2)', 'AMD']]);
+  assert.equal(W.withOwned(d), d);
+});
+
+test('eine selbst angelegte Liste „owned“ wird zur festen Liste, ohne Aktien zu verlieren', () => {
+  const a = W.createList(W.empty(), 'owned'), b = W.addTickers(a.data, a.id, ['NVDA']).data;
+  const d = W.withOwned(b);
+  assert.deepEqual(d.lists, [{ id: 'owned', name: 'Owned', tickers: ['NVDA'] }]);
+  assert.deepEqual(names(b), ['owned']);                                      // die Eingabe bleibt unberührt
+});
+
+test('Owned zählt nicht zur Obergrenze der eigenen Listen', () => {
+  let d = W.withOwned(W.empty());
+  for (let i = 0; i < W.MAX_LISTS; i++) d = W.createList(d, 'L' + i).data;
+  assert.equal(d.lists.length, W.MAX_LISTS + 1);
+  assert.equal(W.sanitize(d).lists.length, W.MAX_LISTS + 1);
+  assert.ok(W.createList(d, 'Noch eine').error);
+});
+
+test('Kürzel aus dem Charting-Tool: Indizes und Währungen gelten, Aktienklassen werden angeglichen', () => {
+  ['^GDAXI', 'EURUSD=X', 'GC=F', 'BTC-USD'].forEach((t) => assert.equal(W.normTicker(t), t));
+  const d = { v: 1, lists: [{ id: 'owned', name: 'Owned', tickers: ['BRK-B', 'SAP.DE', 'BRK.B'] }] };
+  const r = W.mapTickers(d, (t) => (t === 'BRK-B' ? 'BRK.B' : ''));
+  assert.equal(r.changed, true);
+  assert.deepEqual(r.data.lists[0].tickers, ['BRK.B', 'SAP.DE']);
+  assert.equal(W.mapTickers(r.data, () => '').changed, false);
+});
