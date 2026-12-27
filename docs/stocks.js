@@ -286,7 +286,9 @@
 
   /* ── Sortieren ── */
   function sortKeys() { var seen = {}; return ['ticker'].concat(view().cols.filter(function (k) { return !COL[k].nosort; }).map(function (k) { return COL[k].sort || k; })).filter(function (k) { if (seen[k]) return false; seen[k] = 1; return true; }); }
-  function sortName(k) { return k === 'ticker' ? 'Kürzel' : COL[k] ? COL[k].label.replace(/^zu(m)? /, 'Abstand $&') : k; }
+  /* In der Tabelle genügt eine kurze Überschrift. Auf dem Sortierknopf und im Menü fehlt der Zusammenhang, dort steht der volle Name. */
+  var FULL = { ticker: 'Kürzel', candle_w: 'Kerzenfarbe Woche', candle_d: 'Kerzenfarbe Tag', candle_m: 'Kerzenfarbe Monat', band_w: 'Band Woche', hole_w: 'Hole Woche', ladder_w: 'Kauf-Leiter Woche', ladder_d: 'Kauf-Leiter Tag', poc_dist_w: 'Abstand zum POC' };
+  function sortName(k) { return FULL[k] || (/^fpe\d$/.test(k) ? 'Erwartetes KGV, Jahr +' + k.charAt(3) : I.has(k) ? I.title(k) : COL[k] ? COL[k].label : k); }
   function setSort(key, way) { A.STATE.sortKey = key; A.STATE.sortDir = way; changed(); }
   A.acts.sort = function (b) {
     var s = currentSort();
@@ -342,7 +344,7 @@
       if (!phone) return;
       $('count').innerHTML = countText();
       $('count').parentNode.hidden = !A.poolRows().length;                                    /* leere Liste: nichts zu zählen und zu sortieren */
-      $('sortBtn').innerHTML = '<span>' + esc(COL[s[0]] ? COL[s[0]].label : 'Kürzel') + '</span>' + icon('sortieren');
+      $('sortBtn').innerHTML = '<span>' + esc(sortName(s[0])) + '</span>' + icon('sortieren');
       $('sortBtn').setAttribute('aria-label', 'Sortiert nach ' + sortName(s[0]) + ', ' + (s[1] === 'asc' ? 'niedrigste' : 'höchste') + ' zuerst. Ändern');
     },
     head: function () {

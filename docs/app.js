@@ -57,7 +57,8 @@
   function encoded() {
     var s = A.STATE, area = areaOf(s.view).key;
     if (area === 'netz') return L.encodeState({ filter: A.NET || Q.filter(), view: 'netz' });
-    if (area === 'aktien') return L.encodeState({ filter: s.filter, view: s.view, watch: s.watch, sortKey: s.sortKey, sortDir: s.sortDir });
+    /* Ohne Filter bliebe die Adresse hier leer, und eine leere Adresse führt beim ersten Besuch zu den Kandidaten. */
+    if (area === 'aktien') return L.encodeState({ filter: s.filter, view: s.view, watch: s.watch, sortKey: s.sortKey, sortDir: s.sortDir }) || 'ansicht=signale';
     return L.encodeState({ filter: Q.filter(), view: s.view, search: area === 'kandidaten' ? s.search : '' });
   }
   function address(h) {
@@ -74,7 +75,7 @@
     var net = read('screener-netz'), saved = read('screener-state'), h = stateHash();
     A.NET = net ? L.decodeState(net).filter : Q.filter({ net: N.PRESETS[0].net.slice() });
     if (h) { A.STATE = saved ? L.decodeState(saved) : null; address(h); }
-    else if (saved) setState(L.decodeState(saved));
+    else if (typeof saved === 'string') setState(L.decodeState(saved));         /* auch leer: Dann war zuletzt die Aktienliste ohne Filter offen */
     else { var s = L.decodeState(''); s.view = 'kandidaten'; setState(s); }
   })();
   /* Die Adresse zeigt immer, was gerade zu sehen ist: die offene Aktie oder den Stand der Liste. */
@@ -387,14 +388,16 @@
     $('load').remove();
     doc.body.classList.add('ready');
     notes();
-    var stack = UI.stored().filter(function (x) { return x.k === 'aktie' || x.k === 'suche'; }), h = root.location.hash;
+    var rest = UI.stored().length, stack = UI.stored().filter(function (x) { return x.k === 'aktie' || x.k === 'suche'; }), h = root.location.hash;
     if (A.STATE.view !== 'kandidaten') stack = stack.filter(function (x) { return x.k === 'aktie'; });
     A.render();
     /* Nach dem Neuladen steht der Verlauf noch dort, wo er war: Die Ebenen werden wieder geöffnet, ohne neue Einträge anzulegen. */
-    if (stack.length) stack.forEach(function (x) { var l = UI.reopen(x); if (l) UI.adopt(l); });
-    else if (/aktie=|trade=|charts=/.test(h)) jump();
-    else if (A.STATE.view === 'kandidaten' && A.STATE.search && UI.phone.matches) { var id = A.STATE.search; delete A.STATE.search; syncUrl(); A.openSearch(id); }
+    if (stack.length) { stack.forEach(function (x) { var l = UI.reopen(x); if (l) UI.adopt(l); }); rest -= UI.depth(); }
+    else if (/aktie=|trade=|charts=/.test(h)) { rest = 0; jump(); }
+    else if (A.STATE.view === 'kandidaten' && A.STATE.search && UI.phone.matches) { var id = A.STATE.search; rest = 0; delete A.STATE.search; syncUrl(); A.openSearch(id); }
     syncUrl();
+    /* Ein Formular oder Bogen geht nach dem Neuladen nicht wieder auf, hat aber noch seinen Eintrag im Verlauf. Er wird übersprungen, sonst täte die erste Zurück-Geste nichts. */
+    if (rest > 0) root.history.go(-rest);
     A.loadHits();
   }
 

@@ -239,14 +239,15 @@ button.item:active, a.item:active { background: var(--press); transition: none; 
 .tabbar button:active .ic { transform: scale(.9); }
 
 /* Werkzeuge über einer Liste */
-.tools { display: grid; gap: 12px; margin-bottom: 14px; }
+.tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 14px; }
 .chips { display: flex; gap: 8px; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; min-height: 36px; padding: 7px 15px; border-radius: 18px; background: var(--card); font-size: 15px; font-weight: 500; line-height: 1.3; white-space: nowrap; transition: background .2s, color .2s; }
 .chip:active { opacity: .6; }
 .chip[aria-pressed=true] { background: var(--ink); color: #FFFFFF; }
-.tally { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; padding: 0 4px; font-size: 15px; color: var(--ink2); }
+.tally { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; min-height: 32px; padding: 0 4px; font-size: 15px; color: var(--ink2); }
 .tally b { color: var(--ink); font-weight: 600; }
+.tally > span { flex: none; white-space: nowrap; }                                   /* die Zahl bleibt ganz, gekürzt wird notfalls der Knopf */
 .tally .textbtn { min-height: 32px; font-size: 15px; min-width: 0; overflow: hidden; }
 .tally .textbtn > span { overflow: hidden; text-overflow: ellipsis; }
 .tally .textbtn .ic { width: 17px; height: 17px; stroke-width: 2; }
@@ -830,7 +831,7 @@ button.pcard:hover { background: #EAEAF0; } button.pcard:active { background: va
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; } .kpis dt { font-size: 13.5px; }
   .trbody dl { grid-template-columns: minmax(0, 1fr); gap: 0; } .trbody dd { margin-bottom: 8px; }
 }
-@media (max-width: 374px) { .srow { grid-template-columns: 38px minmax(0, 1fr) auto; } .srow > .spark, .srow > span:empty { display: none; } .tabbar button { font-size: 10px; } }
+@media (max-width: 374px) { .out-aktien .seg > button { padding: 0 5px; font-size: 13px; } .srow { grid-template-columns: 38px minmax(0, 1fr) auto; } .srow > .spark, .srow > span:empty { display: none; } .tabbar button { font-size: 10px; } }
 
 /* ── Aufbau am Rechner: Seitenleiste, daneben der Inhalt mit eigenem Scrollen ── */
 @media (min-width: 900px) {
