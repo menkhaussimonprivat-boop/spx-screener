@@ -168,6 +168,57 @@ def test_without_report_there_are_no_candidates(world):
     assert "bestanden" in find(world, report=none_pass)["note"]
 
 
+# ── Treffer aller Regeln für eigene Suchen ──
+
+@pytest.fixture(scope="module")
+def hits(world_div):
+    uni, px, sec_cache, yh, rows = world_div
+    cfg = config.load_config(None)
+    sv = candidates.survey(cfg, uni, px, sec_cache, yh)
+    bare = [{"ticker": r["ticker"], "price": r["price"]} for r in rows if r["ticker"] != "DEMO03"]     # ohne Qualität, Börsenwert und Schätzung
+    return sv, candidates.triggers(sv, cfg, bare, DIV_REPORT)
+
+
+def test_hits_name_every_rule_with_its_verdict(hits):
+    from screener import strategies
+
+    _sv, found = hits
+    rules = {r["key"]: r for r in found["rules"]}
+    assert len(rules) == len(found["rules"]) >= 30 and "ctl_random" not in rules          # die Kontrolle ist keine Regel zum Suchen
+    assert rules["lt_any50"]["chosen"] and rules["lt_any50"]["verdict"] == "gestuetzt" and rules["lt_any50"]["excess"] == 17.9
+    assert not rules["lt_div_w"]["chosen"] and rules["lt_div_w"]["verdict"] == "kein_vorteil"
+    unknown = rules["lt_crash100"]                                                         # steht nicht im Backtest-Bericht: ohne Urteil, aber wählbar
+    assert unknown["verdict"] is None and unknown["name"] == "30 % unter dem 100-Tage-Schnitt" and unknown["hold"] == "6 Monate"
+    assert all(r["name"] and r["rule"] and r["group"] and r["kind_label"] for r in found["rules"])
+    assert strategies.VERDICTS[rules["lt_any50"]["verdict"]]
+
+
+def test_hits_ignore_the_conditions_of_the_standard_list(hits, world_div):
+    sv, found = hits
+    key = [r["key"] for r in found["rules"]]
+    mine = {key[h[0]]: h for h in found["hits"]["DEMO02"]}
+    assert "lt_any50" in mine and "lt_crash100" in mine                                    # abgestürzt: mehrere Regeln zugleich, auch durchgefallene
+    assert "lt_div_w" in {key[h[0]] for h in found["hits"]["DEMO05"]}
+    assert "DEMO03" not in found["hits"]                                                   # nicht in der Ergebnisliste, also auch hier nicht
+    for ticker, rows in found["hits"].items():
+        assert [h[1] for h in rows] == sorted(h[1] for h in rows) and all(0 <= h[1] < candidates.HIT_WINDOW for h in rows)
+        close = world_div[1][ticker]["Close"].dropna()
+        for _i, ago, day, since in rows:
+            assert str(close.index[-1 - ago].date()) == day
+            assert since == pytest.approx((close.iloc[-1] / close.iloc[-1 - ago] - 1) * 100, abs=0.06)
+    # Dieselben Auslöser wie in der Standardliste, sofern sie in deren kürzeres Fenster fallen
+    it = next(i for i in find(world_div)["items"] if i["ticker"] == "DEMO02")
+    first = it["setups"][0]
+    assert mine[first["key"]][1:3] == [first["days_ago"], first["date"]]
+
+
+def test_one_calculation_serves_both_lists(hits, world_div):
+    sv, _found = hits
+    uni, px, sec_cache, yh, rows = world_div
+    cfg = config.load_config(None)
+    assert run.clean(candidates.find(cfg, uni, px, sec_cache, yh, rows, DIV_REPORT, base_of=sv)) == run.clean(find(world_div, cfg, DIV_REPORT))
+
+
 # ── E-Mail ──
 
 def test_mail_text_and_links(world, monkeypatch):
@@ -302,6 +353,8 @@ def test_demo_run_writes_candidates_and_summary(tmp_path, monkeypatch, smtp):
     cand = json.loads((out / "candidates.json").read_text(encoding="utf-8"))
     assert cand["v"] == 1 and cand["generated_at"] and len(cand["setups"]) == 2 and cand["near"]
     assert cand["mail"].startswith("nicht gesendet") and "@" not in cand["mail"]      # der Stand der Mail steht auch im Dashboard
+    found = json.loads((out / "hits.json").read_text(encoding="utf-8"))
+    assert found["v"] == 1 and found["date"] == cand["date"] and found["generated_at"] == cand["generated_at"] and found["rules"]
     text = summary.read_text(encoding="utf-8")
     assert "### Kandidaten" in text and "E-Mail: nicht gesendet" in text and "@" not in text
     assert smtp.sent == []                                             # Beispieldaten lösen nie eine Mail aus
@@ -314,6 +367,15 @@ def test_candidate_failure_does_not_break_the_run(tmp_path, monkeypatch):
     out = tmp_path / "out"
     assert run.main(["--demo", "--config", str(tmp_path / "fehlt.yaml"), "--out", str(out)]) == 0
     assert os.path.exists(out / "latest.json") and "Fehler bei den Kandidaten" in summary.read_text(encoding="utf-8")
+
+
+def test_failing_hits_do_not_touch_the_standard_list(tmp_path, monkeypatch):
+    monkeypatch.setattr(candidates, "triggers", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("kaputt")))
+    report, cfg_file, out = tmp_path / "backtest.json", tmp_path / "config.yaml", tmp_path / "out"
+    report.write_text(json.dumps(REPORT), encoding="utf-8")
+    cfg_file.write_text(f"candidates:\n  backtest: {report}\n", encoding="utf-8")
+    assert run.main(["--demo", "--config", str(cfg_file), "--out", str(out)]) == 0
+    assert json.loads((out / "candidates.json").read_text(encoding="utf-8"))["setups"] and not (out / "hits.json").exists()
 
 
 # ── Qualitätsschwelle und mehrere Auslöser zugleich ──

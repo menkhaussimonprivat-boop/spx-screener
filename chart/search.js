@@ -1,6 +1,7 @@
-import { api, el } from './util.js';
+import { api, el, icon } from './util.js';
 
-const TYPES = { EQUITY: 'Aktie', ETF: 'ETF', INDEX: 'Index', CURRENCY: 'Währung', CRYPTOCURRENCY: 'Krypto', FUTURE: 'Future', MUTUALFUND: 'Fonds' };
+const TYPES = { ETF: 'ETF', INDEX: 'Index', CURRENCY: 'Währung', CRYPTOCURRENCY: 'Krypto', FUTURE: 'Future', MUTUALFUND: 'Fonds' }; // Aktien brauchen keinen Zusatz
+const START = 'Tippe einen Namen, ein Kürzel oder eine ISIN.';
 
 export function createSearch({ onPick }) {
     let hits = [];
@@ -9,23 +10,24 @@ export function createSearch({ onPick }) {
     let run = 0;
     let target; // Liste, in die der Treffer soll
 
-    const input = el('input', { type: 'text', placeholder: 'Name, Ticker oder ISIN, z. B. Rational, SAP.DE, AAPL', autocomplete: 'off', spellcheck: false, 'aria-label': 'Aktie suchen' });
-    const list = el('div', { className: 'cs-hits', role: 'listbox' });
-    const dialog = el('dialog', { className: 'cs-search' }, input, list);
+    const input = el('input', { type: 'text', placeholder: 'Aktie suchen', autocomplete: 'off', spellcheck: false, enterKeyHint: 'search', 'aria-label': 'Aktie suchen: Name, Kürzel oder ISIN' });
+    const list = el('div', { className: 'cs-hits', role: 'listbox', 'aria-label': 'Treffer' });
+    const dialog = el('dialog', { className: 'cs-search', 'aria-label': 'Aktie suchen' },
+        el('div', { className: 'cs-find' }, icon('suche'), input, el('button', { type: 'button', className: 'cs-link', onclick: () => dialog.close() }, 'Abbrechen')), list);
     document.body.append(dialog);
 
     const note = (text) => list.replaceChildren(el('p', { className: 'cs-note' }, text));
     const pick = (hit) => { dialog.close(); onPick(hit, target); };
     const paint = () => {
-        if (!hits.length) return note(ONLINE ? 'Nichts gefunden. Online gibt es die Aktien des Screeners, je Unternehmen an der Hauptbörse.' : 'Nichts gefunden. Tipp: Xetra-Ticker enden auf .DE, Wien auf .VI, Amsterdam auf .AS, Paris auf .PA.');
+        if (!hits.length) return note(ONLINE ? 'Nichts gefunden. Online gibt es die Aktien des Screeners, je Unternehmen an der Hauptbörse.' : 'Nichts gefunden. Kürzel an Xetra enden auf .DE, in Wien auf .VI, in Amsterdam auf .AS, in Paris auf .PA.');
         list.replaceChildren(...hits.map((h, i) => el('button', { type: 'button', role: 'option', className: i === active ? 'on' : '', 'aria-selected': String(i === active), onclick: () => pick(h) },
-            el('b', {}, h.symbol), el('span', {}, h.name), el('small', {}, `${h.exchange} · ${TYPES[h.type] ?? h.type}`))));
+            el('span', { className: 'cs-two' }, el('b', {}, h.symbol), el('span', {}, h.name)), el('small', {}, [TYPES[h.type], h.exchange].filter(Boolean).join(', ')))));
         list.children[active]?.scrollIntoView({ block: 'nearest' });
     };
     const load = async () => {
         const q = input.value.trim();
         const mine = ++run;
-        if (!q) { hits = []; return note('Tippe einen Namen, Ticker oder eine ISIN.'); }
+        if (!q) { hits = []; return note(START); }
         try {
             const res = await api(`search?q=${encodeURIComponent(q)}`);
             if (mine !== run) return;
@@ -38,12 +40,12 @@ export function createSearch({ onPick }) {
     };
 
     input.addEventListener('input', () => { clearTimeout(timer); hits = []; timer = setTimeout(load, 220); });
-    input.addEventListener('keydown', (e) => {
+    dialog.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
             if (hits.length) { active = (active + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; paint(); }
-        } else if (e.key === 'Enter' && hits[active]) { e.preventDefault(); pick(hits[active]); }
-        e.stopPropagation();
+        } else if (e.key === 'Enter' && e.target === input && hits[active]) { e.preventDefault(); pick(hits[active]); }
+        e.stopPropagation(); // sonst reagieren die Tasten des Charts
     });
     dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
 
@@ -52,7 +54,7 @@ export function createSearch({ onPick }) {
             target = list;
             input.value = seed;
             hits = [];
-            note('Tippe einen Namen, Ticker oder eine ISIN.');
+            note(START);
             dialog.showModal();
             input.focus();
             if (seed) { clearTimeout(timer); timer = setTimeout(load, 220); }

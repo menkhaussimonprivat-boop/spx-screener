@@ -13,20 +13,25 @@ Ausführliche Beschreibung für Nutzer: `README.md`. Einstellungen: `config.yaml
 - `prices.py`, `universe.py`, `holdings.py`, `symbols.py`: Kurse, Aktienliste, Bestände beider Vanguard-Fonds und Zuordnung zu Yahoo-Kürzeln
 - `strategies.py`, `backtest.py`, `pit.py`, `export_prices.py`: geprüfte Regeln, Backtest, Bilanzdaten zum damaligen Wissensstand
 - `combos.py`: Kombinationsstudie (Einzelsignale, Paare, Dreier, Haltehorizonte 1 Woche bis 24 Monate); `python -m screener.combos --data … --out … [--web docs/data/combos.json]`; `--web` schreibt die gekürzte Fassung für das Dashboard
-- `candidates.py`, `notify.py`: Kandidaten des Tages und die E-Mail
+- `candidates.py`, `notify.py`: Kandidaten des Tages und die E-Mail; dazu `docs/data/hits.json`, die Auslöser aller Regeln für alle Aktien, aus denen das Dashboard die eigenen Suchen der Nutzer rechnet
 - `macro.py`: Makro-Indikatoren (`docs/data/macro.json`), letzter Rohstand je Quelle in `data/state/macro/`
 - `bars.py`: Tageskerzen je Aktie für den Online-Chart (`docs/data/bars/*.bin`, gepacktes JSON; gelesen in `chart/bars.js`)
 - `store.py`: Zwischenspeicher mit einer Datei je Aktie; `demo.py`: erfundene Beispieldaten (DEMO01 …)
 
 **`docs/`** – das Dashboard, statisches HTML/JS ohne Build-Schritt und ohne Fremdbibliothek (Ausnahmen: Firebase, erst bei der Anmeldung geladen, und `docs/chart/`)
-- `index.html`, `logic.js` (Filter/Sortierung ohne DOM), `stock.js` und `charts.js` (Aktienseite), `info.js` (Erklärtexte), `strategies.js` (Kandidaten, Backtest), `combos.js` (Reiter Kombinationen, Textbausteine aus `docs/data/combos.json`), `macro.js` (Reiter Makro), `trades.js` (Trading-Tagebuch: Regeln und Auswertung, ohne DOM) und `diary.js` (Reiter Tagebuch, Formular), `watchlists.js` (Watchlists im Browser, `localStorage`, ohne DOM), `savedfilters.js` (gespeicherte Filter, ohne DOM)
+- `index.html` ist nur das Gerüst mit den Skripten in fester Reihenfolge, die Gestaltung steht in `app.css` (nur hell, Farben als Variablen in `:root`, Umbruch Handy/Rechner bei 900 px)
+- `app.js` (`ScreenerApp`: Bereiche, Adresse, gemeinsame Zeilen; die Bereiche melden sich in `pages` und `acts` an, Knöpfe tragen `data-act`), `ui.js` (Bögen, Menüs, Rückfragen, Meldungen, Symbole; jede offene Ebene ist ein Eintrag im Verlauf)
+- Bereiche: `stocks.js` (Aktien), `finder.js` (Kandidaten), `netpage.js` (Spinnennetz), `pages.js` (Tagebuch und Analyse), `detail.js` (Fenster der Aktienseite), `lists.js` (Watchlists), `konto.js` (Konto), `filterform.js` (Filter-Editor für alle drei Stellen)
+- ohne DOM: `logic.js` (Kennzahlen `METRICS`, Filter, Sortierung, Kurzschrift der Adresse), `searches.js` (Vorlagen und Auswertung der eigenen Suchen), `net.js` (Spinnennetz: Werte und Reihenfolge, dazu die Zeichnung), `trades.js` (Trading-Tagebuch: Regeln und Auswertung), `watchlists.js` (Watchlists im Browser, `localStorage`), `savedfilters.js` (gespeicherte Suchen)
+- Inhalte: `stock.js` und `charts.js` (Aktienseite), `info.js` (Erklärtexte), `strategies.js` (geprüfte Regeln, Backtest), `combos.js` (Kombinationen, Textbausteine aus `docs/data/combos.json`), `macro.js` (Marktlage), `diary.js` (Tagebuch, Formular)
 - `account.js` (Abgleich mit dem Konto, ohne DOM und Firebase), `cloud.js` (Firebase: Google-Anmeldung, Firestore), `firebase-config.js` (`null` = keine Anmeldung); Zugriffsregeln in `firestore.rules`, müssen in der Firebase-Konsole eingefügt werden
 - `chartdata.js`: Zeichnungen, Pine-Skripte und Layout des Online-Charts (Regeln und Abgleich, ohne DOM)
 - `logic.js`, `watchlists.js`, `savedfilters.js`, `trades.js`, `chartdata.js`, `account.js`, `cloud.js` und `firebase-config.js` liegen als Kopie auch im Repository `charting` (`web-src/screener/`); nach Änderungen dort nachziehen, beide Programme teilen sich ein Konto
-- `docs/data/`: Ergebnisse der Läufe, vom Bot geschrieben (`latest.*`, `macro.json`, `detail/` und `bars/` sind in `.gitignore`)
+- `docs/data/`: Ergebnisse der Läufe, vom Bot geschrieben (`latest.*`, `macro.json`, `hits.json`, `detail/` und `bars/` sind in `.gitignore`)
 
 **`chart/`** – Quellen des Online-Charts (Vela, PineTS; AGPL-3.0), gebaut nach `docs/chart/`. Dieselben Dateien liegen in `charting` unter
 `web-src/` (dort gegen `server/server.py`, `ONLINE` = false); Änderungen immer in beiden Repositorys nachziehen. `online.js` ersetzt online den Server.
+`theme.js` (Farben und Maße für Vela) und `app.css` folgen den Farben in `docs/app.css`, `tests/charttheme.test.js` prüft das. `head.js` ist die Kopfzeile am Handy.
 - Nach jeder Änderung in `chart/` oder an einer der gemeinsamen `docs/*.js` neu bauen, sonst schlägt `tests/chartbuild.test.js` fehl:
   `npm ci --prefix chart --ignore-scripts && cp chart/app.css docs/chart/ && node chart/build.mjs chart chart docs/chart/app.js docs`
 - Die Pine-Skripte des Nutzers gehören nie in dieses öffentliche Repository.
@@ -35,7 +40,7 @@ Ausführliche Beschreibung für Nutzer: `README.md`. Einstellungen: `config.yaml
 `conftest.py` entfernt die SMTP-Variablen, damit kein Test eine echte Mail schickt, und sperrt die Makro-Abrufe.
 
 **Workflows** (`.github/workflows/`), jeweils auch über *Run workflow* und über eine Änderung an der passenden `.github/*.request` startbar:
-- `screener.yml` – täglicher Lauf Mo–Fr 22:37 UTC, committet „Daten vom …“ auf `main` und veröffentlicht das Dashboard
+- `screener.yml` – täglicher Lauf Mo–Fr 22:37 UTC, committet „Daten vom …“ auf `main` und veröffentlicht das Dashboard; hängt dabei an alle Skripte und Stile ein Kennzeichen (`?v=…`), damit Browser nach einer Änderung nichts Altes mischen
 - `backtest.yml` – rechnet den Backtest neu und committet `docs/data/backtest.json`; danach die Kombinationsstudie (darf scheitern) und `docs/data/combos.json`
 - `universe.yml` – holt samstags die Bestände beider Fonds, ordnet neue Titel zu (höchstens 75 Minuten Suche, der Rest im nächsten Lauf) und committet `data/universe/`
 

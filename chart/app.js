@@ -13,6 +13,8 @@ import { setupLists, toYahoo as yahooTicker } from './lists.js';
 import { createAccount } from './account-panel.js';
 import { createDiary } from './diary-sync.js';
 import { takeOver } from './tabs.js';
+import { mountHead } from './head.js';
+import { brighten, theme } from './theme.js';
 import { directory, layoutOf, scriptsOf, watchStorage } from './online.js';
 
 // Eine Adresse für alles: Google lässt die Anmeldung nur von localhost zu, nicht von 127.0.0.1.
@@ -57,6 +59,8 @@ lists = await setupLists({ onError: (text) => ws?.toast(text, 'error', 8000), on
     throw e;
 });
 let [stored, drawingStore, scripts] = await Promise.all([api('state'), api('drawings'), api('scripts')]);
+// Der Chart malt seine Schrift selbst und wartet nicht auf nachgeladene. Fehlt die Systemschrift von Apple, muss Inter vorher da sein.
+if (ONLINE && !/Mac|iP(hone|ad)/.test(navigator.platform)) await Promise.race([document.fonts.load('13px Inter').catch(() => {}), new Promise((r) => { setTimeout(r, 1500); })]);
 
 // ---------- Datenquelle ----------
 
@@ -149,23 +153,45 @@ const search = createSearch({
 });
 const account = lists.session ? createAccount(lists.session, diary, { onLogin: () => { freshLogin = true; }, onLogout: restart }) : null;
 
-registerWidgetAction({ id: 'cs.search', target: 'topbar', align: 'left', label: 'Aktie suchen', icon: 'cs-search', run: () => search.open() });
+registerWidgetAction({ id: 'cs.search', target: 'topbar', align: 'left', mobile: 'menu', label: 'Aktie suchen', icon: 'cs-search', run: () => search.open() });
 // Sprung zum Screener und zurück. Mit charts= erfährt er vom Programm auf dem Mac und zeigt auf der Aktienseite auch dafür einen Knopf.
 const SCREENER = ONLINE ? new URL('../', location.href).href : 'https://menkhaussimonprivat-boop.github.io/spx-screener/';
 const PORT = ONLINE ? '' : `&charts=${location.port}`;
-const openInsights = (ticker) => window.open(`${SCREENER}#aktie=${encodeURIComponent(HOME[ticker] ?? ticker)}${PORT}`, 'aktien-screener');
-const openTrade = (ticker) => window.open(`${SCREENER}#trade=${encodeURIComponent(ticker)}${PORT}`, 'aktien-screener');
+/** Auf dem Handy im selben Tab, dort führt die Zurück-Geste wieder hierher. Am PC bleiben Chart und Screener nebeneinander offen. */
+const onPhone = () => ONLINE && !!document.querySelector('.vela-workspace[data-layout=mobile]');
+const visit = (hash) => {
+    const url = `${SCREENER}#${hash}${PORT}`;
+    if (onPhone()) location.href = url; else window.open(url, 'aktien-screener');
+};
+/** Kam der Chart auf dem Handy von genau dieser Aktienseite, geht es dorthin zurück, sonst läge sie doppelt im Verlauf. */
+const openInsights = (ticker) => {
+    const home = HOME[ticker] ?? ticker;
+    if (onPhone() && history.state?.aktie === home && document.referrer.startsWith(SCREENER)) history.back(); else visit(`aktie=${encodeURIComponent(home)}`);
+};
+const openTrade = (ticker) => visit(`trade=${encodeURIComponent(ticker)}`);
 window.name = ONLINE ? 'charting-online' : 'charting'; // unter diesem Namen findet der Screener diesen Tab wieder
-function openFromHash() {
+/** Die Aktie aus der Adresse (#aktie=AAPL) oder ''. */
+function fromHash() {
     const hit = /^#aktie=([^&]+)/.exec(location.hash);
-    if (!hit) return;
-    history.replaceState(null, '', location.pathname); // sonst käme die Aktie bei jedem Neuladen zurück
+    if (!hit) return '';
     let ticker = '';
-    try { ticker = yahooTicker(decodeURIComponent(hit[1]).toUpperCase()); } catch { return; }
-    if (/^[A-Z0-9^][A-Z0-9.\-=^&_]{0,23}$/.test(ticker)) goTo(ticker);
+    try { ticker = yahooTicker(decodeURIComponent(hit[1]).toUpperCase()); } catch { /* unlesbare Adresse */ }
+    if (!/^[A-Z0-9^][A-Z0-9.\-=^&_]{0,23}$/.test(ticker)) ticker = '';
+    else if (ONLINE) ticker = HOME[ticker] ?? ticker;
+    history.replaceState(ticker ? { aktie: ticker } : null, '', location.pathname); // ohne #aktie, sonst käme die Aktie bei jedem Neuladen zurück
+    return ticker;
 }
+const wanted = fromHash();
 
-registerWidgetAction({ id: 'cs.insights', target: 'topbar', align: 'left', label: 'Insights', icon: 'cs-insights', run: () => openInsights(tickerOf(ws.active.chart.market.symbol)) });
+const shownTicker = () => tickerOf(ws.active.chart.market.symbol);
+registerWidgetAction({ id: 'cs.insights', target: 'topbar', align: 'left', mobile: 'menu', label: 'Insights', icon: 'cs-insights', run: () => openInsights(shownTicker()) });
+const paintHead = mountHead({
+    back: () => openInsights(shownTicker()), openSearch: () => search.open(), getInfo,
+    async change(ticker) {
+        const last = await api(`bars?symbol=${encodeURIComponent(ticker)}&tf=D&limit=2`);
+        return last.length > 1 ? last[1][4] / last[0][4] - 1 : null;
+    },
+});
 registerSidePanel({
     id: 'cs.stock', title: 'Watchlist & Float', icon: 'cs-stock', order: 5, width: 300, resizable: true,
     mount: (ctx, body) => mountStockPanel(ctx, body, { getInfo, infoCache, goTo, openSearch: (list) => search.open('', list), openInsights, openTrade, lists, account, tickerOf }),
@@ -185,13 +211,13 @@ const put = (path, text) => {
     writes.add(p);
 };
 const storage = {
-    get: () => (stored ? JSON.stringify(stored) : null),
+    get: () => (stored ? JSON.stringify(brighten(stored)) : null),
     set: (_key, value) => { put('state', withoutTrades(value)); },
 };
 
 ws = new VelaWorkspace('#app', {
     layout: '1',
-    symbol: 'yahoo:SAP.DE',
+    symbol: `yahoo:${wanted || 'SAP.DE'}`,
     timeframe: 'D',
     timeframes: TIMEFRAMES,
     bars: 5000, // so viele Balken sehen Pine-Skripte sofort, ältere lädt der Chart beim Zurückscrollen
@@ -203,8 +229,16 @@ ws = new VelaWorkspace('#app', {
     symbolMenuFromKey: false, // die eingebaute Suche kennt auf dem Mac nur die Watchlist, unsere sucht bei Yahoo
     topbar: { left: ['cs.search', 'cs.insights', 'timeframes', 'style', 'layout', 'indicators', 'undo-redo'] },
     timezone: 'exchange',
-    theme: 'dark',
+    theme,
+    watermark: false,
+    settings: { hidden: ['canvas.theme', 'status-line.logo'] }, // es gibt nur das helle Schema
     locale: 'de',
+    messages: { // Texte der Bibliothek ohne Mittelpunkte und Großbuchstaben
+        'widget.indicatorPicker.onChart': 'Im Chart: {count}', 'chart.marks.cluster': '{label}, {count}', 'widget.watermark.mark': '{symbol}, {timeframe}',
+        'drawing.measure.headline': '{move} ({percent} %)', 'drawing.position.header': '{direction, select, long {Long} other {Short}}, Chance zu Risiko {ratio}', 'drawing.position.lossSize': 'Verlust {loss}, Größe {size}',
+        'drawing.toolbar.section.elliottWaves': 'Elliott', 'drawing.toolbar.section.harmonics': 'Harmonisch', // ein Wort, siehe .vela-dtb-flyout in app.css
+        'workspace.alerts.drawerTitle': '{source}: {title}', 'workspace.alerts.row': '{source}, {time}: {title}, {message}',
+    },
     live: !ONLINE,
     persist: true,
     storage,
@@ -235,6 +269,11 @@ function wire(cell) {
         const doc = drawingStore[fileKey(shown)];
         if (doc) chart.drawings.fromJSON(doc);
     };
+    const label = async () => { // Name der Aktie für die Zeile oben links im Chart, siehe .vela-sl-meta in app.css
+        const ticker = shown;
+        const name = (await getInfo(ticker).catch(() => null))?.name ?? '';
+        if (ticker === shown) cell.host.style.setProperty('--cs-name', JSON.stringify(name));
+    };
     const save = () => {
         // während eines Symbolwechsels ist der Chart leer: dann nichts überschreiben
         if (tickerOf(chart.market.symbol) !== shown) return;
@@ -250,12 +289,15 @@ function wire(cell) {
     };
     for (const ev of ['drawing:created', 'drawing:edited', 'drawing:removed', 'drawing:history']) chart.on(ev, save);
     chart.on('market:changed', ({ symbol }) => {
+        if (chart === ws.active.chart) paintHead(tickerOf(symbol));
         const next = tickerOf(symbol);
         if (next === shown) return; // nur die Zeiteinheit hat gewechselt
         shown = next;
         restore();
+        label();
     });
     restore();
+    label();
 }
 /** Zeichnungen aus dem Speicher holen, nachdem ein anderes Gerät oder ein anderer Tab sie geändert hat. */
 async function reloadDrawings() {
@@ -270,10 +312,17 @@ if (ONLINE) watchStorage({ lists: lists.repaint, drawings: reloadDrawings, trade
 
 ws.cells().forEach(wire);
 ws.on('cell:created', () => ws.cells().forEach(wire));
+const showHead = () => paintHead(shownTicker());
+showHead();
+ws.on('cell:active', showHead);
 addEventListener('pagehide', flush);
 
-openFromHash();
-addEventListener('hashchange', openFromHash);
+if (wanted && wanted !== shownTicker()) goTo(wanted); // ein gespeichertes Layout öffnet erst seine eigene Aktie
+addEventListener('hashchange', () => { const ticker = fromHash(); if (ticker) goTo(ticker); });
+
+// Der Chart hat von Anfang an den Tastaturfokus. Der Rahmen dazu erscheint erst, wenn jemand wirklich mit der Tabulatortaste unterwegs ist.
+addEventListener('keydown', (e) => { if (e.key === 'Tab') document.body.classList.add('cs-tab'); }, true);
+addEventListener('pointerdown', () => document.body.classList.remove('cs-tab'), true);
 
 // Buchstabe tippen öffnet die Suche, wie von TradingView gewohnt
 addEventListener('keydown', (e) => {

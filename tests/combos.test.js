@@ -178,10 +178,9 @@ test('jede Erklärung, die die Seite braucht, steht im Glossar', () => {
   keys.forEach((k) => assert.ok(I.has(k), `Erklärung ${k} fehlt in info.js`));
 });
 
-test('der Reiter ist im Dashboard eingebunden', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'docs', 'index.html'), 'utf8');
-  assert.ok(html.includes('<script src="combos.js"></script>'));
-  assert.ok(html.indexOf('strategies.js') < html.indexOf('combos.js'));                                   // combos.js braucht strategies.js
-  assert.ok(html.includes("kombinationen: { label: 'Kombinationen', file: 'data/combos.json' }"));
-  assert.ok(html.includes("tabBtn('kombinationen', PAGES.kombinationen.label)") && html.includes("name === 'kombinationen'"));
+test('der Bereich ist im Dashboard eingebunden', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'docs', f), 'utf8');
+  assert.match(read('app.js'), /kombinationen: \{ label: 'Kombinationen'/);
+  assert.match(read('app.js'), /kombinationen: 'combos'/);
+  assert.match(read('pages.js'), /view === 'kombinationen'\) box\.innerHTML = root\.ScreenerCombos\.html/);
 });

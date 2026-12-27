@@ -1,4 +1,4 @@
-/* Gespeicherte Filter: benannte Einstellungen der Filterleiste, die ein Klick wieder herstellt.
+/* Gespeicherte Filter: benannte Suchen jedes Nutzers. Unter „Kandidaten“ stehen sie als „Meine Suchen“, in der Aktienliste lassen sie sich als Filter anwenden.
    Ohne DOM. Den Speicher stellt watchlists.js (createStore), die Kurzschrift der Filter logic.js (encodeState).
    Gespeichert werden nur die Filter, nicht Ansicht, Sortierung und Watchlist: Ein Filter soll in jeder Ansicht passen. */
 (function (root, factory) {
@@ -45,9 +45,28 @@
     c.filters.push({ id: id, name: n, state: state });
     return { data: c, id: id };
   }
+  /* Ändert Name und Filter einer vorhandenen Suche. Anders als bei save darf der Name dabei nicht schon einer anderen gehören. */
+  function change(d, id, name, filter) {
+    var n = W.cleanName(name), state = encode(filter), twin = findByName(d, n);
+    if (!n) return { data: d, error: 'Bitte einen Namen eingeben.' };
+    if (!state) return { data: d, error: 'Es ist kein Filter gesetzt.' };
+    if (state.length > MAX_STATE) return { data: d, error: 'Dieser Filter ist zu lang zum Speichern.' };
+    if (twin && twin.id !== id) return { data: d, error: 'Den Namen „' + twin.name + '“ gibt es schon.' };
+    var c = JSON.parse(JSON.stringify(d)), f = find(c, id);
+    if (!f) return save(d, n, filter);                      /* inzwischen auf einem anderen Gerät gelöscht: lieber neu anlegen als verlieren */
+    f.name = n; f.state = state;
+    return { data: c, id: id };
+  }
+  /* Schreibt eine ältere Fassung dieses Programms (etwa das Charting-Tool auf dem Mac vor seinem Update) ins Konto, fehlen danach die Bedingungen,
+     die sie nicht kennt: Regeln, Prognose, Kennzahlen und Spinnennetz. extended sagt, ob ein Filter solche hat, restore ergänzt sie aus dem bekannten Stand. */
+  function extended(state) { return !!L.splitState(state).ext; }
+  function restore(state, known) {
+    var ext = L.splitState(known).ext;
+    return ext && !extended(state) ? encode(decode((state ? state + '&' : '') + ext)) : state;
+  }
   function remove(d, id) { return { data: { v: 1, filters: d.filters.filter(function (f) { return f.id !== id; }) } }; }
   function find(d, id) { return d.filters.filter(function (f) { return f.id === id; })[0] || null; }
   function createStore(storage) { return W.createStore(storage, { key: KEY, sanitize: sanitize }); }
 
-  return { KEY: KEY, MAX_FILTERS: MAX_FILTERS, encode: encode, decode: decode, sanitize: sanitize, findByName: findByName, find: find, save: save, remove: remove, createStore: createStore };
+  return { KEY: KEY, MAX_FILTERS: MAX_FILTERS, encode: encode, decode: decode, sanitize: sanitize, findByName: findByName, find: find, save: save, change: change, remove: remove, extended: extended, restore: restore, createStore: createStore };
 });

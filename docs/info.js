@@ -27,6 +27,8 @@
     sma50w_dist: ['Abstand zum 50-Wochen-Schnitt', 'Kurs im Verhältnis zum Durchschnitt der letzten 50 Wochenschlusskurse, minus 1.'],
     sma200w_dist: ['Abstand zum 200-Wochen-Schnitt', 'Kurs im Verhältnis zum Durchschnitt der letzten 200 Wochenschlusskurse (knapp vier Jahre), minus 1.'],
     hi52_dist: ['Abstand zum 52-Wochen-Hoch', 'Schlusskurs im Verhältnis zum höchsten Tageshoch der letzten 252 Handelstage, minus 1.'],
+    lo52_dist: ['Abstand zum 52-Wochen-Tief', 'Schlusskurs im Verhältnis zum niedrigsten Tagestief der letzten 252 Handelstage, minus 1.'],
+    spark: ['Kursverlauf', 'Schlusskurse der letzten 252 Handelstage, verkleinert auf 30 Punkte. Unten liegt der tiefste, oben der höchste davon. Die Höhe lässt sich deshalb nicht zwischen zwei Aktien vergleichen.'],
     candle: ['Kerzenfarbe im VH-System', 'Stand der J-Linie des KDJ-Indikators (9, 3, 3): rot, wenn sie 50 gerade nach oben kreuzt, gelb beim Kreuzen nach unten, dunkelblau über 50, hellblau darunter. W, T und M stehen für Woche, Tag und Monat.'],
     band: ['Band im VH-System', 'Zwei geglättete Durchschnitte von (Schluss + Tief) / 2. Rot, wenn die schnelle Linie über der langsamen liegt, sonst blau.'],
     hole: ['Volatility Hole', 'Eine Zone ungewöhnlich enger Kursspanne, begrenzt durch Hoch und Tief der Kerzen, die sie auslösen. „Offen“ heißt: Der Kurs hat die Zone noch nicht verlassen. Dahinter stehen ihre Unter- und Obergrenze.'],
@@ -126,10 +128,8 @@
 
     /* Kandidaten */
     cand_new: ['Neu', 'Aktien, deren Auslöser seit dem letzten Lauf dazugekommen ist.'],
-    cand_active: ['Weiter aktiv', 'Aktien, die schon beim letzten Lauf auf der Liste standen und deren Auslöser höchstens 10 Handelstage zurückliegt.'],
+    cand_active: ['Weiter dabei', 'Aktien, die schon beim letzten Lauf auf der Liste standen und deren Auslöser höchstens 10 Handelstage zurückliegt.'],
     cand_near: ['Nah am Auslöser', 'Aktien, denen höchstens 5 Prozentpunkte bis zur Schwelle einer Regel fehlen.'],
-    market: ['Marktlage', 'Wie weit die Durchschnittsaktie im S&P 500 unter ihrem höchsten Schlusskurs der letzten 252 Handelstage steht. Bis 12 % ruhig, ab 20 % Panik, dazwischen angespannt.'],
-    multi: ['Mehrfach-Treffer', 'Aktien, bei denen mehrere Gründe zugleich zutreffen. Gezählt wird jede Regel, die in den letzten 10 Handelstagen ausgelöst hat; bei der Regel über mehrere Durchschnitte jeder Durchschnitt, unter dessen Schwelle der Kurs heute liegt. Dazu kommt jede weitere Regel, deren Bedingung heute erfüllt ist, obwohl ihr Auslöser länger zurückliegt („weiter erfüllt“).'],
     cand_quality: ['Qualitätsschwelle', 'Gelistet werden nur Aktien mit mindestens so vielen Punkten im Qualitätsscore. Aktien ohne Score fallen heraus. Die Schwelle steht in config.yaml unter candidates.min_quality. Der Backtest hat die Regeln ohne sie geprüft.'],
     cand_mcap: ['Mindest-Börsenwert', 'Gelistet werden nur Aktien ab diesem Börsenwert, zum aktuellen Wechselkurs in US-Dollar umgerechnet. Ein unbekannter Börsenwert gilt als zu klein. Die Grenze steht in config.yaml unter candidates.min_mcap_musd. Der Backtest hat die Regeln ohne sie geprüft.'],
     cand_growth: ['Wachstum laut Prognose', 'Umsatz und Gewinn je Aktie müssen beide in jedem der nächsten drei Geschäftsjahre über dem Jahr davor liegen, beginnend mit dem laufenden. Analysten schätzen bei Yahoo nur zwei Jahre. Das dritte schreibt der Screener mit dem Wachstum vom ersten auf das zweite fort, es ist also keine eigene Schätzung. Fehlt ein Wert, bleibt die Aktie draußen. Abschalten lässt sich die Bedingung in config.yaml unter candidates.forecast_growth. Der Backtest hat die Regeln ohne sie geprüft.'],
@@ -172,7 +172,7 @@
   var ALIAS = {
     fpe1: 'fpe', fpe2: 'fpe', fpe3: 'fpe', fpe4: 'fpe', fpe5: 'fpe', fv_sel: 'fv', candle_w: 'candle', candle_d: 'candle', candle_m: 'candle',
     band_w: 'band', band_d: 'band', hole_w: 'hole', hole_d: 'hole', ladder_w: 'ladder', ladder_d: 'ladder', whales_w: 'whales', whales_d: 'whales',
-    poc_dist_w: 'poc', poc_w: 'poc', poc_d: 'poc', tgt_mean: 'tgt', tgt_upside: 'tgt',
+    poc_dist_w: 'poc', poc_w: 'poc', poc_d: 'poc', tgt_mean: 'tgt', tgt_upside: 'tgt', rec_mean: 'rec', mcap_usd: 'mcap', fpe_sel: 'fpe',
     rk_val: 'ax_val', rk_grf: 'ax_grf', rk_gr: 'ax_gr', rk_roce: 'ax_prof', rk_roe: 'ax_prof', rk_bal: 'ax_bal', rk_pay: 'ax_pay', rk_q: 'ax_q', rk_mom: 'ax_mom',
     m_pe: 'pe_hist', m_ev_ebit: 'ev_ebit', m_p_ocf: 'p_ocf', m_p_fcf: 'p_fcf', peg_ttm: 'peg'
   };
@@ -190,9 +190,11 @@
   }
 
   /* Bezeichnung mit Info-Knopf. Das letzte Wort und der Knopf bleiben beim Umbruch zusammen, damit der Knopf nie
-     allein in der nächsten Zeile steht. `html` ist fertiges HTML ohne Tags hinter dem letzten Leerzeichen. */
+     allein in der nächsten Zeile steht. Ein weiches Trennzeichen zählt wie ein Leerzeichen, „15 %“ wird nie getrennt.
+     `html` ist fertiges HTML ohne Tags hinter dem letzten Leerzeichen. */
   function label(html, k) {
-    var b = btn(k), i = html.lastIndexOf(' ');
+    html = html.replace(/(\d) %/g, '$1\u00A0%');
+    var b = btn(k), soft = html.lastIndexOf('&shy;'), i = Math.max(html.lastIndexOf(' '), soft < 0 ? -1 : soft + 4);
     if (!b) return html;
     if (html.indexOf('<', i < 0 ? 0 : i) >= 0 || html.indexOf('>', i < 0 ? 0 : i) >= 0) return html + b;
     return html.slice(0, i + 1) + '<nw-x>' + html.slice(i + 1) + b + '</nw-x>';       /* eigenes Element: Regeln für span greifen hier nicht */
@@ -200,7 +202,7 @@
 
   /* Im Browser: Erklärung beim Antippen zeigen. Ein Fenster für die ganze Seite, es hängt sich in den offenen Dialog. */
   function init(doc, win) {
-    var pop = null, cur = null;
+    var pop = null, cur = null, at = 0;
     function close() {
       if (pop && pop.parentNode) pop.parentNode.removeChild(pop);
       if (cur) { cur.setAttribute('aria-expanded', 'false'); cur.removeAttribute('aria-describedby'); }
@@ -227,6 +229,7 @@
       b.setAttribute('aria-expanded', 'true');
       b.setAttribute('aria-describedby', 'infopop');
       cur = b;
+      at = r.top;
     }
     /* Einfangen statt Aufsteigen: Der Knopf sitzt oft in einer anklickbaren Zeile oder Kopfzelle, deren Klick nicht mit auslösen soll. */
     doc.addEventListener('click', function (ev) {
@@ -242,10 +245,11 @@
       if (ev.key === 'Escape' && pop) { ev.preventDefault(); ev.stopPropagation(); var b = cur; close(); if (b && b.focus) b.focus(); }
     }, true);
     doc.addEventListener('cancel', function (ev) { if (pop) { ev.preventDefault(); close(); } }, true);    /* Escape im Dialog schließt erst die Erklärung */
-    doc.addEventListener('scroll', function () { if (pop) close(); }, true);
+    /* Nur wenn sich der Knopf dabei bewegt: Scrollt etwas anderes, etwa die Abschnittsleiste, bleibt die Erklärung stehen. */
+    doc.addEventListener('scroll', function () { if (pop && Math.abs(cur.getBoundingClientRect().top - at) > 6) close(); }, true);
     win.addEventListener('resize', function () { if (pop) close(); });
     return { close: close };
   }
 
-  return { TEXT: TEXT, ALIAS: ALIAS, has: has, title: title, text: text, btn: btn, label: label, init: init };
+  return { TEXT: TEXT, ALIAS: ALIAS, key: key, has: has, title: title, text: text, btn: btn, label: label, init: init };
 });

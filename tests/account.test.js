@@ -4,11 +4,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const A = require('../docs/account.js');
 const T = require('../docs/trades.js');
+const L = require('../docs/logic.js');
 
 const list = (id, name, ...tickers) => ({ id, name, tickers });
 const fil = (id, name, state) => ({ id, name, state });
 const data = (lists, filters, state) => A.sanitize({ lists: lists || [], filters: filters || [], state: state === undefined ? null : state });
 const clone = (x) => JSON.parse(JSON.stringify(x));
+const bareOf = (x) => { const c = clone(x); delete c.ext; return c; };                               // Stand der Seite: ohne den Vermerk des Kontos
 
 /* ── Zusammenführen ── */
 test('erster Abgleich: alles wird vereinigt, gleiche Namen werden eine Liste', () => {
@@ -42,6 +44,39 @@ test('Filter: Umbenennen und Ändern gehen zusammen, der letzte Filterstand folg
   assert.equal(A.merge(base, data([], [], ''), base).state, '');              // bewusst zurückgesetzt
   assert.equal(A.merge(null, data([], [], 'q=hier'), data()).state, 'q=hier');
   assert.equal(A.merge(null, data([], [], 'q=hier'), data([], [], 'q=konto')).state, 'q=konto');
+});
+
+/* So schreibt eine Fassung, die Regeln, Prognose, Kennzahlen und Spinnennetz noch nicht kennt: Beides, die Bedingungen und der Vermerk, fällt weg. */
+const oldClient = (d) => ({ v: 1, lists: d.lists, filters: d.filters.map((f) => fil(f.id, f.name, L.splitState(f.state).old)), state: d.state });
+
+test('eine ältere Fassung im selben Konto löscht die neuen Bedingungen einer Suche nicht', () => {
+  const state = 'minQuality=6&regeln=lt_any50&werte=div_yield%3A3%3A';
+  const first = A.merge(null, data([], [fil('f', 'F', state)]), data());
+  assert.equal(first.ext, 1);
+  const after = A.sanitize(oldClient(first));
+  assert.equal(after.filters[0].state, 'minQuality=6');
+  assert.deepEqual(A.merge(first, bareOf(first), after), first);                                     // alles zurück, samt Vermerk
+  // Die ältere Fassung hat zugleich etwas geändert, das sie kennt: Auch das gilt.
+  after.filters[0].state = 'minQuality=8'; after.filters[0].name = 'G';
+  assert.deepEqual(A.merge(first, bareOf(first), after).filters, [fil('f', 'G', 'minQuality=8&regeln=lt_any50&werte=div_yield%3A3%3A')]);
+  // Hier inzwischen geändert: Der Stand dieses Geräts gilt.
+  const here = bareOf(first);
+  here.filters[0].state = 'minQuality=6&regeln=lt_div_w';
+  assert.equal(A.merge(first, here, A.sanitize(oldClient(first))).filters[0].state, 'minQuality=6&regeln=lt_div_w');
+});
+
+test('wer die Bedingungen mit einer aktuellen Fassung entfernt, bekommt sie nicht zurück', () => {
+  const first = A.merge(null, data([], [fil('f', 'F', 'minQuality=6&regeln=lt_any50')]), data());
+  const there = A.merge(first, data([], [fil('f', 'F', 'minQuality=6')]), first);                    // anderes Gerät, aktuelle Fassung
+  assert.equal(there.ext, 1);
+  assert.equal(A.merge(first, bareOf(first), there).filters[0].state, 'minQuality=6');
+});
+
+test('ein neues Gerät ohne Vorgeschichte schreibt keinen Vermerk auf einen verkürzten Stand', () => {
+  const first = A.merge(null, data([], [fil('f', 'F', 'regeln=lt_any50')]), data()), cut = A.sanitize(oldClient(first));
+  const fresh = A.merge(null, data(), cut);
+  assert.equal(fresh.ext, undefined);
+  assert.equal(A.merge(first, bareOf(first), fresh).filters[0].state, 'regeln=lt_any50');            // so stellt das alte Gerät ihn noch her
 });
 
 test('Zusammenführen ist stabil: ein zweites Mal ändert nichts', () => {

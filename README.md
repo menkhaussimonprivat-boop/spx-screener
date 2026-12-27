@@ -8,11 +8,14 @@ FTSE Global All Cap Index Fund hält.
   überverkaufter Wochen-RSI, Kurs weit unter den Durchschnitten, Kapitulations-Volumen
 - **Fundamentaldaten**: Qualitätsscore (0 bis 10), erwartetes KGV für Jahr +1 bis +5,
   Fair Value nach fünf Methoden
-- **Filter und Sortierung** nach Signalen, Unterbewertung, Qualität, KGV, RSI, Abstand zu den Durchschnitten,
-  Sektor, Region und Land der Börse, dazu CSV-Export
+- **Filter und Sortierung** nach Signalen und 46 Kennzahlen von der Unterbewertung bis zum RSI, dazu Sektor, Region
+  und Land der Börse und CSV-Export
+- **Eigene Kandidaten-Suchen**: jeder Nutzer legt fest, wonach täglich gesucht wird, mit Vorlagen zum Anpassen
+- **Suche über das Spinnennetz**: das gewünschte Profil aufziehen, passende Aktien erscheinen sofort
 - **Aktienseite** je Titel mit Kurschart, Bewertung im Zeitverlauf, Wachstum, Rentabilität, Bilanz,
   Ausschüttung und Kurszielen
 - **Kandidaten per E-Mail**: jeden Abend die Aktien, die eine im Backtest geprüfte Regel erfüllen
+- **Für Handy und Rechner**: helle Oberfläche im Stil von Apple, am Handy mit Leiste unten, am Rechner mit Seitenleiste
 - **Backtest**: 31 Regeln aus diesen Signalen und aus Elliott-Wellen und Fibonacci, geprüft an 20 Jahren
   Kursdaten des S&P 500, mit Urteil je Regel
 
@@ -72,62 +75,80 @@ Die Daten der Nutzer liegen bei Firebase, einem Dienst von Google. Der Gratis-Ta
    veröffentlichen. Die Regeln sorgen dafür, dass jeder nur seine eigenen Daten lesen und ändern kann.
 6. *Projekteinstellungen* → *Meine Apps* → **Web-App** (`</>`) hinzufügen, ohne Hosting. Die angezeigten Werte
    `apiKey`, `authDomain`, `projectId` und `appId` in `docs/firebase-config.js` eintragen. Sie sind kein Geheimnis.
-7. Nach dem nächsten Lauf steht der Knopf *Anmelden* im Dashboard.
+7. Nach dem nächsten Lauf führt der runde Knopf oben rechts (am Rechner *Anmelden* unten in der Seitenleiste) zur Anmeldung.
 
 Anmelden kann sich jeder mit einem Google-Konto. Damit verarbeitest du personenbezogene Daten anderer (Name,
-E-Mail-Adresse, Watchlists, Trades, Zeichnungen) und brauchst dafür in der Regel eine Datenschutzerklärung. Ihre Adresse kommt in
+E-Mail-Adresse, Suchen, Listen, Trades, Zeichnungen) und brauchst dafür in der Regel eine Datenschutzerklärung. Ein Entwurf
+liegt in `docs/datenschutz.html`, die markierten Stellen musst du selbst ausfüllen. Die Adresse der fertigen Seite kommt in
 `docs/firebase-config.js` unter `datenschutz`; dann steht der Link im Anmeldefenster.
 
 ## Benutzen
 
-- **Ansichten** (Reiter oben): Signale, Bewertung, Qualität, VH-System, Technik. Jede Ansicht hat eigene
-  Spalten und eine eigene Sortierung. Ein Klick auf eine Spaltenüberschrift sortiert um.
-- **Kandidaten** und **Backtest** (erster und vorletzter Reiter): siehe die beiden Abschnitte weiter unten.
-- **Makro**: die Marktlage in 14 Kennzahlen, siehe den Abschnitt „Der Reiter Makro“.
-- **Kombinationen** (nach dem Backtest): was jedes Signal allein und in Kombination bringt, siehe den Abschnitt „Backtest“.
-- **Signal-Streifen**: ein Feld je Signal. Hohe Felder stehen für Wochensignale, niedrige für Tagessignale.
-  Violett: VH-System. Türkis: RSI. Bernstein: Durchschnitte. Rot: Volumen.
-- **Farben**: Dieselben vier Farben stehen im Filter und unter den passenden Spaltenüberschriften. Eine farbig
-  hinterlegte Zahl in der Tabelle löst gerade ein Signal aus. Auf der Aktienseite ist Blau die Aktie selbst,
-  Magenta die Branche (ersatzweise der Sektor) und Grau alle Aktien. Grün und Rot heißen besser und schlechter.
-- **Filter** (links, am Handy über den Knopf *Filter*): Aktienliste (alle, nur S&P 500, nur ETF-Titel), Region und
-  Land der Börse, Signale ankreuzen (eines davon oder alle), nur neue Signale, Mindestabstand zum Fair Value,
-  höchstes erwartetes KGV für ein Jahr deiner Wahl, PEG von/bis, Mindest-Qualität, Rule of 40, Magic Number 12, Wochen-RSI, Abstand zu den Durchschnitten, Sektor.
-  Unter *Gespeicherte Filter* legst du die aktuellen Filter unter einem Namen ab; ein Klick auf den Namen stellt sie wieder her.
-- **Watchlists** (Leiste über der Liste): beliebig viele benannte Listen, um ausgewählte Aktien genauer zu beobachten.
-  *+ Neue Liste* legt eine an, ein Klick auf ihren Namen zeigt nur ihre Aktien, in jeder Ansicht und mit allen Filtern
-  und Sortierungen. Ticker trägst du im Feld darüber ein (mehrere auf einmal, getrennt durch Leerzeichen oder
-  Komma). Auf der Aktienseite gibt der Stern *Watchlist* oben die Aktie in beliebig viele Listen. Ein Ticker, der in den
-  Daten gerade fehlt, bleibt in der Liste und ist bernsteinfarben markiert. **Ohne Anmeldung liegen die Listen nur im
-  Browser auf diesem Gerät** (nicht im Repository und nicht auf dem Server), bleiben dort aber über alle Besuche erhalten. Wer
-  den Browserspeicher löscht, verliert sie. Unter *Sichern und auf ein anderes Gerät übertragen* gibt es eine Datei
-  zum Sichern und zum Laden auf einem anderen Gerät (Listen gleichen Namens werden zusammengeführt).
-  „Owned“ ist eine feste Liste für Aktien im Besitz.
-- **Tagebuch:** Käufe und Verkäufe mit Hypothese, Invalidation und weiteren Gründen. Der Reiter zeigt offene Positionen
+Das Dashboard hat fünf Bereiche. Am Handy wechselst du unten in der Leiste, am Rechner links in der Seitenleiste. Auf dem
+iPhone legt *Teilen* → *Zum Home-Bildschirm* den Screener wie eine App ab, auf Android *Zum Startbildschirm hinzufügen*.
+
+- **Kandidaten**: was heute neu ist, deine eigenen Suchen und die im Backtest geprüften Regeln. Siehe den Abschnitt
+  „Kandidaten und tägliche E-Mail“.
+- **Aktien**: alle Aktien oder eine deiner Listen in fünf Ansichten (Signale, Bewertung, Qualität, VH-System, Technik).
+  Jede Ansicht hat eigene Werte und eine eigene Sortierung.
+- **Spinnennetz**: Aktien nach ihrem Profil finden, siehe unten.
+- **Tagebuch**: Käufe und Verkäufe mit Hypothese, Invalidation und weiteren Gründen. Der Bereich zeigt offene Positionen
   mit aktuellem Kurs, Ergebnisse je Währung (Durchschnittskosten, ohne Steuern und Dividenden) und alle Trades. Eintragen
   geht dort oder mit *Trade* auf der Aktienseite, wo die eigenen Käufe (K) und Verkäufe (V) auch im Kursdiagramm stehen.
   Ein Kauf setzt die Aktie auf „Owned“, ein vollständiger Verkauf nimmt sie herunter. Jeder Nutzer sieht nur seine Trades.
+- **Analyse**: die *Marktlage* in 14 Kennzahlen (Abschnitt „Die Marktlage“), der *Backtest* und die *Kombinationen*
+  (Abschnitt „Backtest“).
+
+### Suchen, filtern, merken
+
+- **Aktie suchen**: das Feld über der Liste, am Rechner oben links (Taste `/`). Name oder Kürzel genügt.
+- **Kürzel**: US-Aktien stehen unter ihrem Börsenkürzel (`AAPL`), alle anderen unter dem Kürzel von Yahoo mit
+  Börsen-Endung (`7203.T` Tokio, `SAP.DE` Xetra, `0700.HK` Hongkong). Daneben steht das Land der Börse.
+- **Filter**: Der Knopf *Filter* öffnet eine Übersicht mit Auslösern (Regeln aus dem Backtest, technische Signale),
+  Kennzahlen, Spinnennetz, Prognose, Liste, Region, Land und Sektor. Jede der 46 Kennzahlen lässt sich nach unten und
+  oben begrenzen. Ein kleines Diagramm zeigt dabei, wie sich alle Aktien verteilen und welche übrig bleiben. Was gerade
+  gilt, steht als Marke über der Liste: Antippen ändert die Bedingung, das Kreuz entfernt sie.
+- **Suche über das Spinnennetz**: Zieh die sechs Griffe (Bewertung, erwartetes und bisheriges Wachstum, Rentabilität,
+  Bilanz, Ausschüttung) auf das gesuchte Profil, die Treffer ändern sich mit jeder Bewegung. *Mindestens* findet Aktien, die
+  auf jeder gesetzten Achse wenigstens diesen Rang haben. *Ähnlich* findet Aktien mit derselben Form und nennt die
+  Übereinstimmung in Prozent. Ein Griff ganz innen heißt: Die Achse ist egal. *Wie eine Aktie* übernimmt das Profil einer
+  Aktie als Vorgabe; dasselbe macht *Aktien mit ähnlichem Profil* auf der Aktienseite. *Als Suche sichern* legt das Profil
+  bei den Kandidaten ab.
+- **Listen**: beliebig viele benannte Watchlists, dazu „Owned“ für Aktien im Besitz. Am Handy wählst du die Liste über den
+  Titel im Bereich *Aktien*, am Rechner in der Seitenleiste. Auf der Aktienseite legt *Merken* die Aktie in beliebig viele
+  Listen. Ein Kürzel, das in den Daten gerade fehlt, bleibt in der Liste.
+- **Konto** (nur wenn [eingerichtet](#anmeldung-mit-google-einrichten)): Mit einem Google-Konto sind Suchen, Listen, Trades und
+  die zuletzt benutzten Filter auf jedem Gerät da. Beim ersten Anmelden kommt mit, was schon im Browser liegt. Ohne
+  Verbindung arbeitet die Seite weiter und gleicht später ab. Beim Abmelden verschwinden die Daten aus dem Browser und
+  bleiben im Konto. *Konto löschen* entfernt sie auch dort.
+- **Ohne Konto** liegen Suchen, Listen und Trades nur in diesem Browser, nicht im Repository und nicht auf einem Server. Wer
+  den Browserspeicher löscht, verliert sie. Hinter dem runden Knopf oben rechts (am Rechner unten in der Seitenleiste) lassen
+  sich die Listen als Datei sichern und auf einem anderen Gerät laden; gleichnamige Listen werden zusammengeführt.
+- **Teilen und merken**: Filter, Spinnennetz und Ansicht stehen in der Adresse. Ein Lesezeichen merkt sich also eine Auswahl.
+- **CSV**: Das Menü *Mehr* (drei Punkte) im Bereich *Aktien* sichert die gefilterte Auswahl oder alle Daten
+  (`data/latest.csv` neben dem Dashboard).
+
+### Farben und Zeichen
+
+- **Sechseck neben dem Kürzel**: das Spinnennetz der Aktie im Kleinen. Je größer und gleichmäßiger die Fläche, desto besser
+  steht sie auf allen Achsen da.
+- **Farben der Signale**: Violett steht für das VH-System, Türkis für den RSI, Bernstein für die Durchschnitte, Rot für das
+  Volumen. In der Tabelle am Rechner hat der Signal-Streifen ein Feld je Signal. Beim Darüberfahren steht der Name da, ein
+  Punkt über dem Feld heißt neu. Dieselben Farben stehen im Filter.
+- **Grün und Rot** heißen besser und schlechter. Auf der Aktienseite ist Blau die Aktie selbst, Magenta die Branche
+  (ersatzweise der Sektor) und Grau alle Aktien.
+- **Neu**: Signale, die beim vorigen Lauf noch nicht aktiv waren. Sie werden außerdem fortlaufend in
+  `docs/data/signals_history.csv` protokolliert.
+
+### Der Chart
+
 - **Chart:** Der Knopf *Chart* auf der Aktienseite öffnet den Kerzenchart (`chart/`), auf jedem Gerät. Er zeigt Tages-,
   Wochen- und Monatskerzen der letzten zehn Jahre für alle Aktien des Screeners, Stand des täglichen Laufs. Dazu gehören
   Zeichenwerkzeuge, eigene Pine-Skripte (im Pine-Editor eintippen oder als Datei laden), Watchlists und die eigenen Käufe
   und Verkäufe. Angemeldet sind Zeichnungen, Skripte und Layout auf jedem Gerät da. *Insights* führt zurück zur Aktienseite.
 - **Charting-Tool auf dem Mac:** Dieselbe Oberfläche mit Minutenkerzen und allen Werten von Yahoo. Mit demselben
   Google-Konto sind Watchlists, „Owned“ und Trades gleich; Zeichnungen und Skripte bleiben dort auf dem Rechner. Wer von
-  dort über *Insights* kommt, sieht auf der Aktienseite zusätzlich den Knopf *Chart (Mac)*.
-- **Konto** (Knopf *Anmelden* oben rechts, nur wenn [eingerichtet](#anmeldung-mit-google-einrichten)): Mit einem
-  Google-Konto sind Watchlists, Trades, gespeicherte Filter und die zuletzt benutzten Filter auf jedem Gerät da. Beim ersten
-  Anmelden kommt mit, was schon im Browser liegt. Ohne Verbindung arbeitet die Seite weiter und gleicht später ab.
-  Beim Abmelden verschwinden die Daten aus dem Browser und bleiben im Konto. *Konto löschen* entfernt sie auch dort.
-- **Kürzel**: US-Aktien stehen unter ihrem Börsenkürzel (`AAPL`), alle anderen unter dem Kürzel von Yahoo mit
-  Börsen-Endung (`7203.T` Tokio, `SAP.DE` Xetra, `0700.HK` Hongkong). Daneben steht das Land der Börse.
-  Die Liste zeigt zuerst 150 Zeilen, der Knopf darunter lädt weitere.
-- **Aktienseite**: Klick auf eine Zeile öffnet die Seite zur Aktie. Was dort steht, beschreibt der
-  Abschnitt „Die Aktienseite“.
-- **Teilen und merken**: Die Filter stehen in der Adresse. Ein Lesezeichen merkt sich also eine Auswahl.
-- **CSV**: *Auswahl als CSV speichern* exportiert die gefilterte Liste. Alle Daten gibt es über den Link
-  *Alle Daten als CSV* am Fuß der Seite (`data/latest.csv` neben dem Dashboard).
-- **Neu**: Signale, die beim vorigen Lauf noch nicht aktiv waren. Sie werden außerdem fortlaufend in
-  `docs/data/signals_history.csv` protokolliert.
+  dort über *Insights* kommt, findet auf der Aktienseite im Menü *Mehr* zusätzlich *Chart auf dem Mac*.
 
 ## Die Aktienliste
 
@@ -135,7 +156,7 @@ Der Screener rechnet drei Listen zusammen: den **S&P 500**, alle Titel des **Van
 (große und mittelgroße Firmen aus Industrie- und Schwellenländern) und alle Titel des **Vanguard FTSE Global All Cap
 Index Fund** (derselbe Index samt Nebenwerten). Aktien, die in mehreren stehen, erscheinen einmal. Der All-Cap-Fonds
 bildet seinen Index mit einer Auswahl nach und hält rund 200 Titel des All-World nicht (vor allem chinesische
-A-Aktien); deshalb zählen beide Fonds. Im Dashboard wählt der Filter *Aktienliste* eine der drei Listen. Die Spalte
+A-Aktien); deshalb zählen beide Fonds. Im Dashboard wählt *Liste* im Filter eine der drei Listen. Die Spalte
 `idx` der Ergebnisdatei nennt alle Listen einer Aktie, ein Buchstabe je Liste: `S` S&P 500, `W` All-World,
 `A` Global All Cap (`SWA` steht in allen dreien).
 
@@ -159,9 +180,10 @@ Sind auf einmal sehr viele Titel neu, endet die Suche nach 75 Minuten, und der n
 Weniger Listen rechnen: in `config.yaml` unter `universe.sources` die übrigen streichen. `sp500` ist der S&P 500,
 `etf` der All-World-ETF, `allcap` der All-Cap-Fonds.
 
-## Der Reiter Makro
+## Die Marktlage
 
-Oben eine Übersicht aller Kennzahlen mit Wert, Stand, Perzentil und Einordnung, darunter je Kennzahl der Verlauf.
+Zu finden im Bereich *Analyse*. Oben eine Übersicht aller Kennzahlen mit Wert, Stand, Perzentil und Einordnung,
+darunter je Kennzahl der Verlauf.
 Das Perzentil vergleicht nur mit der eigenen Geschichte (Anteil der früheren Werte, die höchstens so hoch waren);
 unter fünf Jahren Historie gibt es keines. Wie jede Zahl gerechnet ist, wie man sie liest und wo ihre Grenzen
 liegen, steht hinter dem **i**. Keine Kennzahl sagt Zeitpunkt oder Richtung der nächsten Bewegung voraus.
@@ -193,10 +215,12 @@ python -m screener.macro --out /tmp/makro
 
 ## Die Aktienseite
 
-Oben eine Leiste mit Sprungmarken, darunter die Abschnitte. Über jedem Diagramm fährt ein Fadenkreuz mit
+Oben Kurs, *Chart*, *Trade* und *Merken*, darunter eine Leiste mit Sprungmarken und die Abschnitte.
+Über jedem Diagramm fährt ein Fadenkreuz mit
 (Maus oder Finger) und zeigt die Werte. Unter jedem Diagramm klappt „Werte als Tabelle“ dieselben Zahlen auf.
 Neben jeder Kennzahl steht ein kleines **i**: Antippen zeigt in zwei, drei Sätzen, wie der Wert gerechnet ist.
-Dasselbe gilt für die Spalten der Tabelle, die Kandidaten und den Backtest. Die Texte stehen in `docs/info.js`.
+Dasselbe gilt für die Spalten der Tabelle, die Kennzahlen im Filter, die Kandidaten und den Backtest. Die Texte stehen
+in `docs/info.js`.
 
 | Abschnitt | Inhalt |
 |---|---|
@@ -378,11 +402,38 @@ des Kurses, deshalb bleiben alle fünf Methoden leer.
 
 ## Kandidaten und tägliche E-Mail
 
+Der Bereich **Kandidaten** sammelt drei Dinge: *Neu heute* (alles, was am letzten Handelstag dazukam), die eigenen Suchen und
+die geprüften Regeln.
+
+### Eigene Suchen
+
+Jeder Nutzer legt selbst fest, wonach gesucht wird. *Neue Suche* öffnet dieselbe Übersicht wie der Filter der Aktienliste;
+unten steht mit jeder Änderung, wie viele Aktien heute passen. Einsetzen lässt sich alles in beliebiger Mischung:
+
+- **Regeln aus dem Backtest**, jede mit ihrem Urteil, dazu der Zeitraum (letzter Handelstag bis letzte 30 Handelstage) und ob
+  eine Regel genügt oder alle zugleich ausgelöst haben müssen
+- **technische Signale**, auf Wunsch nur neue
+- **46 Kennzahlen** von bis, vom Qualitätsscore bis zum Börsenwert
+- ein **Profil im Spinnennetz**, als Mindestrang je Achse oder als Ähnlichkeit
+- **Wachstum laut Prognose**, Liste, Region, Land und Sektor
+
+Fünf **Vorlagen** (Günstige Qualität, Solide Dividende, Wachstum zum fairen Preis, Im Ausverkauf, Rundum stark) sind mit
+einem Tippen übernommen und danach frei änderbar. *Als eigene Suche anpassen* bei den geprüften Regeln legt eine Kopie mit
+denselben Bedingungen an, die du lockern oder verschärfen kannst. Hat eine Suche Regeln, stehen Aktien mit einem Auslöser vom
+letzten Handelstag unter *Neu*, die übrigen unter *Weiter dabei*.
+
+Eigene Suchen sieht nur, wer sie angelegt hat; angemeldet sind sie auf jedem Gerät da. Höchstens 50 lassen sich speichern.
+Gerechnet wird im Browser, aus den Ergebnissen des täglichen Laufs. Die Auslöser der Regeln für alle Aktien stehen dafür in
+`docs/data/hits.json`, auch für Aktien, die an der Qualitätsschwelle der geprüften Regeln scheitern. Die E-Mail enthält nur
+die geprüften Regeln.
+
+### Geprüfte Regeln
+
 Nach jedem vollen Lauf prüft der Screener, welche Aktien eine Regel erfüllen, die im Backtest standgehalten hat.
-Das Ergebnis steht im Reiter **Kandidaten** und geht auf Wunsch per E-Mail raus.
+Das Ergebnis ist für alle Nutzer gleich und geht auf Wunsch per E-Mail raus.
 
 - **Neu**: Der Auslöser ist seit dem letzten Lauf dazugekommen.
-- **Weiter aktiv**: Der Auslöser liegt höchstens 10 Handelstage zurück. Im Backtest hat ein um 5 oder 10 Tage
+- **Weiter dabei**: Der Auslöser liegt höchstens 10 Handelstage zurück. Im Backtest hat ein um 5 oder 10 Tage
   späterer Kauf das Ergebnis nicht verschlechtert. Du musst also nicht am selben Abend handeln.
 - **Nah am Auslöser**: Der Aktie fehlen höchstens 5 Prozentpunkte bis zur Schwelle.
 - **Marktlage**: wie weit die Durchschnittsaktie im S&P 500 unter ihrem 1-Jahres-Hoch steht. Ab 20 % gilt das als
@@ -404,7 +455,7 @@ Das Ergebnis steht im Reiter **Kandidaten** und geht auf Wunsch per E-Mail raus.
   noch vorkommt). Es bestätigt also meist nur die ersten beiden. Fehlt ein Wert, bleibt die Aktie draußen. Das trifft auch
   Firmen, die im laufenden oder nächsten Jahr Verlust erwarten, weil sich daraus kein drittes Jahr fortschreiben lässt.
   Die Bedingung gilt auch für „Nah am Auslöser“ und die E-Mail. Der Backtest hat die Regeln ohne sie geprüft.
-- **Mehrfach-Treffer**: Treffen mehrere Gründe zugleich zu, ist die Zeile markiert und nennt sie alle. Gezählt wird
+- **Mehrfach-Treffer**: Treffen mehrere Gründe zugleich zu, stehen sie alle bei der Aktie. Gezählt wird
   jede Regel, die im Fenster ausgelöst hat; bei der Regel über mehrere Durchschnitte jeder Durchschnitt, unter dessen
   Schwelle der Kurs heute liegt. Dazu kommt jede weitere Regel, deren Bedingung heute erfüllt ist, obwohl ihr Auslöser
   länger zurückliegt („weiter erfüllt“): etwa eine neue RSI-Divergenz bei einer Aktie, die seit Wochen 30 % unter
@@ -416,14 +467,14 @@ Wochen-Regeln lösen am letzten Handelstag einer Woche aus, weil sie mit Wochens
 ab dem Lauf am Freitagabend als abgeschlossen, auch für Börsen, die freitags nicht handeln.
 Gesucht wird in allen Aktien der Liste. Geprüft wurden die Regeln nur am S&P 500 (siehe Grenzen).
 
-**Eigene Regeln**: In `config.yaml` unter `candidates.extra` stehen Regeln, die zusätzlich Kandidaten liefern,
-unabhängig vom Urteil des Backtests. Eingestellt ist `lt_div_w`, die bullische RSI-Divergenz auf Wochenbasis:
+**Zusätzlich aufgenommene Regeln**: In `config.yaml` unter `candidates.extra` stehen Regeln, die für alle Nutzer zusätzlich
+Kandidaten liefern, unabhängig vom Urteil des Backtests. Eingestellt ist `lt_div_w`, die bullische RSI-Divergenz auf Wochenbasis:
 Der Kurs fällt auf ein tieferes Tief als beim vorigen Tief, der Wochen-RSI bleibt darüber. Das Signal steht drei
-Wochen nach dem zweiten Tief fest, weil ein Tief erst dann als Tief gilt. Mail und Dashboard kennzeichnen solche
-Kandidaten als „eigene Regel“ und nennen das Urteil des Backtests dazu. Jede Regel aus dem Bericht lässt sich so
+Wochen nach dem zweiten Tief fest, weil ein Tief erst dann als Tief gilt. Das Dashboard kennzeichnet solche Regeln als
+„zusätzlich aufgenommen“, die Mail als „Eigene Regel“; beide nennen das Urteil des Backtests dazu. Jede Regel aus dem Bericht lässt sich so
 dazunehmen, die Kürzel stehen in `screener/strategies.py`. Eine leere Liste (`extra: []`) schaltet das ab.
 
-Zwei weitere eigene Regeln gehören zum 200-Wochen-Schnitt. „Nahe“ heißt: Der Kurs liegt höchstens 5 % darüber, darunter
+Zwei weitere dieser Regeln gehören zum 200-Wochen-Schnitt. „Nahe“ heißt: Der Kurs liegt höchstens 5 % darüber, darunter
 beliebig weit (`signals.near_sma_pct` in `config.yaml`). Der Abstand zum Wochen-Schnitt ändert sich nur zum Wochenschluss.
 - `lt_200w_value`: nahe am oder unter dem 200-Wochen-Schnitt **und** mindestens 30 % unter dem Fair Value (der Kurs liegt
   höchstens bei 70 % davon, mindestens zwei Methoden). Gehalten bis zum Fair Value, spätestens 24 Monate.
@@ -433,11 +484,6 @@ beliebig weit (`signals.near_sma_pct` in `config.yaml`). Der Abstand zum Wochen-
 
 Beide liefern erst Kandidaten, wenn der Workflow *Backtest* sie gerechnet hat: Der Bericht enthält Urteil und Zahlen, die
 Mail und Dashboard zeigen. Bis dahin steht im Log des Laufs eine Warnung.
-
-**Mehrere Regeln zugleich**: Erfüllt eine Aktie mehrere Regeln, trägt sie im Dashboard das Kennzeichen „n Treffer“ und
-die Zeile „Zugleich: …“, in der Mail steht „Mehrfach-Treffer: n Gründe zugleich“. Gezählt wird jede Regel, die im Fenster
-ausgelöst hat, bei Regeln über mehrere Durchschnitte jeder, der unter der Schwelle liegt, dazu jede weitere Regel, deren
-Bedingung heute noch gilt („weiter erfüllt“). Mehrfach-Treffer stehen in ihrer Gruppe oben.
 
 ### E-Mail einrichten (Gmail)
 
@@ -468,7 +514,7 @@ In `config.yaml` unter `notify` steht, wann eine Mail kommt: `send: always` (nac
 
 ## Backtest
 
-Der Reiter **Backtest** zeigt, was die Regeln in der Vergangenheit gebracht hätten: 31 Regeln aus den Signalen
+Der Backtest (Bereich *Analyse*) zeigt, was die Regeln in der Vergangenheit gebracht hätten: 31 Regeln aus den Signalen
 dieses Screeners und aus dem Elliott- und Fibonacci-Teil des TradingView-Indikators, gerechnet auf den Aktien des
 heutigen S&P 500 mit Kursen seit 2005 und Bilanzen seit 2013.
 
@@ -513,7 +559,7 @@ vorläufige Ende, so wie es der Indikator an dem Tag gezeigt hätte. Daraus ents
 | `fib_50`, `fib_618` | der letzte große Aufwärtsschenkel zu 50 % bzw. 61,8 % zurückgelaufen ist | nach 6 Monaten |
 
 Die fünf `ew_`-Regeln gibt es zusätzlich mit der kleinen Zählung (Endung `_s`, etwa `ew_w4_s`) und halber Haltedauer.
-Das Urteil steht im Reiter **Backtest**. Eine Regel, die durchfällt, liefert keine Kandidaten. Wer sie trotzdem sehen
+Das Urteil steht im Dashboard unter *Analyse* → *Backtest*. Eine Regel, die durchfällt, liefert keine Kandidaten. Wer sie trotzdem sehen
 will, trägt ihr Kürzel in `config.yaml` unter `candidates.extra` ein. Die Zählung ist mechanisch und folgt den
 Standardwerten des Indikators (`elliott` in `screener/config.py`); eine Zählung von Hand kann anders ausfallen.
 
@@ -522,7 +568,7 @@ speichert den Bericht. Er dauert 20 bis 30 Minuten. Sinnvoll etwa einmal im Jahr
 in `config.yaml`. Der tägliche Lauf übernimmt danach die Regeln mit bestandenem Urteil von selbst.
 Die Regeln selbst stehen in `screener/strategies.py`.
 
-**Kombinationsstudie** (`screener/combos.py`, Reiter **Kombinationen**): Der Backtest prüft feste Regeln. Die Studie prüft zusätzlich
+**Kombinationsstudie** (`screener/combos.py`, im Dashboard unter *Analyse* → *Kombinationen*): Der Backtest prüft feste Regeln. Die Studie prüft zusätzlich
 jedes Signal einzeln, jedes Paar und jeden Dreier aus 24 Bausteinen: RSI-Divergenz, Abstand zu SMA 50, 100 und 200 (Tag und Woche),
 Volume Hole, Fair Value, Qualitätsscore, Liquidity Sweep (auch im Auf- oder Abwärtstrend und im blauen oder roten Band) und die roten
 Balken unter der Hälfte. Zu jeder Zeile steht der Vorsprung zur Durchschnittsaktie nach 1 Woche bis 24 Monaten. Drei Schutzmaßnahmen
@@ -531,7 +577,7 @@ in eine frühe und eine späte Hälfte und der Mehrwert je Baustein (mit ihm bes
 
 Der Workflow *Backtest* rechnet die Studie nach dem Backtest mit denselben Reihen (eine Minute mehr) und speichert die Kurzfassung
 `docs/data/combos.json` (rund 140 KB: alle Einzelsignale, je Haltedauer die besten Kombinationen und jede mit Mehrwert). Der volle Bericht mit allen
-Zeilen ist mehrere Megabyte groß und bleibt im Lauf: Die Zusammenfassung des Laufs nennt die besten Zeilen, alle gibt der lokale Befehl unten aus. Scheitert die Studie, wird der Backtest trotzdem gespeichert. Der Reiter
+Zeilen ist mehrere Megabyte groß und bleibt im Lauf: Die Zusammenfassung des Laufs nennt die besten Zeilen, alle gibt der lokale Befehl unten aus. Scheitert die Studie, wird der Backtest trotzdem gespeichert. Die Seite
 stellt Sechs- und Zwölfmonats-Haltedauer voran, kurze Zeiträume stehen als Zusatz. Seine Aussagen zählt er aus der Datei, er behauptet nichts Festes.
 
 ## Einstellungen ändern
@@ -611,7 +657,7 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 - **Das Repository wächst** mit jedem Lauf um die geänderten Daten. Damit das bei tausenden Aktien klein bleibt,
   liegt der Zwischenspeicher als eine Datei je Aktie vor (sie ändert sich nur, wenn sich ihr Inhalt ändert), und die
   große Ergebnisdatei (`latest.json`, `latest.csv`) sowie die Zeitreihen der Aktienseiten (`docs/data/detail`)
-  werden nur veröffentlicht, nicht gespeichert. Im Repository steht der Stand des letzten Laufs in Kurzform:
+  und die Auslöser der Regeln (`hits.json`) werden nur veröffentlicht, nicht gespeichert. Im Repository steht der Stand des letzten Laufs in Kurzform:
   `docs/data/status.json`.
 - **Dividenden** sind die von Yahoo gemeldeten Zahlungen je Geschäftsjahr. Sonderdividenden stecken darin und
   können Wachstum und Serie der Erhöhungen verzerren. Die Dividendenhistorie reicht so weit wie die Kurshistorie.
@@ -640,7 +686,9 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | Banner „Die Kurse sind … Tage alt“ | Der geplante Lauf ist ausgefallen. Unter *Actions* nachsehen. Dort lässt sich ein deaktivierter Workflow wieder einschalten. GitHub schaltet Zeitpläne in öffentlichen Repositories nach 60 Tagen ohne Aktivität ab. |
 | Zusammenfassung meldet „E-Mail: nicht eingerichtet“ | Die Secrets `SMTP_USER` und `SMTP_PASSWORD` fehlen (Abschnitt „E-Mail einrichten“). |
 | „E-Mail: Anmeldung am Mailserver abgelehnt“ | App-Passwort falsch oder widerrufen, oder die Bestätigung in zwei Schritten ist aus. Neues App-Passwort anlegen und das Secret ersetzen. |
-| Reiter *Kandidaten* ist leer oder meldet einen fehlenden Bericht | `docs/data/backtest.json` fehlt. Den Workflow *Backtest* einmal laufen lassen. |
+| *Geprüfte Regeln* sind leer oder melden einen fehlenden Bericht | `docs/data/backtest.json` fehlt. Den Workflow *Backtest* einmal laufen lassen. |
+| Eine eigene Suche meldet „Die Auslöser der Regeln kommen mit dem nächsten täglichen Lauf“ | `docs/data/hits.json` ist noch nicht veröffentlicht. Nach dem nächsten vollen Lauf ist sie da. |
+| Nach einer Änderung an der Oberfläche sieht die Seite aus wie vorher | Der tägliche Lauf veröffentlicht sie mit. Er hängt an jede Datei ein Kennzeichen (`?v=…`), damit der Browser die neue lädt. Bleibt sie alt, die Seite einmal neu laden. |
 | Lauf scheitert bei *Pakete installieren* oder mit einer Fehlermeldung aus `yfinance` | Meist eine Änderung bei Yahoo. Oft hilft ein neuer Lauf einige Tage später, weil dann eine neue Version von `yfinance` installiert wird. |
 
 ## Dateien
@@ -663,25 +711,33 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `screener/elliott.py` | Elliott-Wellen und Fibonacci-Level wie im TradingView-Indikator, Woche für Woche nachgespielt |
 | `screener/export_prices.py` | Kurshistorie für den Backtest laden |
 | `screener/candidates.py`, `notify.py` | Kandidaten des Tages und die E-Mail |
-| `docs/index.html`, `docs/logic.js` | das Dashboard |
-| `chart/`, `docs/chart/` | Online-Chart: Quellen (AGPL-3.0, siehe `chart/LICENSE`) und die daraus gebaute Seite |
+| `docs/index.html`, `docs/app.css` | das Gerüst des Dashboards und seine Gestaltung |
+| `docs/app.js`, `docs/ui.js` | Bereiche, Adresse und gemeinsame Zeilen; Bausteine der Oberfläche (Bögen, Menüs, Meldungen, Symbole, Zurück-Geste) |
+| `docs/logic.js` | Kennzahlen, Filter und Sortierung (ohne DOM, getestet) |
+| `docs/stocks.js`, `docs/filterform.js`, `docs/lists.js` | Bereich Aktien, der Filter-Editor, Watchlists in der Oberfläche |
+| `docs/finder.js`, `docs/searches.js` | Bereich Kandidaten; Vorlagen und Auswertung der eigenen Suchen (ohne DOM, getestet) |
+| `docs/netpage.js`, `docs/net.js` | Bereich Spinnennetz; das Netz zum Ziehen und die Reihenfolge der Treffer |
+| `docs/detail.js`, `docs/pages.js`, `docs/konto.js` | Fenster der Aktienseite, Tagebuch und Analyse, Konto |
+| `docs/icons/`, `docs/manifest.webmanifest` | App-Symbol und Angaben für den Home-Bildschirm |
+| `docs/datenschutz.html` | Entwurf der Datenschutzerklärung, noch nicht verlinkt |
+| `chart/`, `docs/chart/` | Online-Chart: Quellen (AGPL-3.0, siehe `chart/LICENSE`; Farben in `chart/theme.js`) und die daraus gebaute Seite |
 | `docs/chartdata.js` | Zeichnungen, Pine-Skripte und Layout des Charts: Prüfen und Abgleichen (ohne DOM, getestet) |
 | `screener/bars.py` | Tageskerzen je Aktie für den Online-Chart (`docs/data/bars`, nur veröffentlicht) |
 | `docs/account.js`, `docs/cloud.js` | Konto: Abgleich zwischen Browser und Konto (ohne DOM, getestet), Verbindung zu Firebase |
 | `docs/firebase-config.js`, `firestore.rules` | Zugang zum Firebase-Projekt (leer = keine Anmeldung) und die Zugriffsregeln der Datenbank |
-| `docs/savedfilters.js` | gespeicherte Filter (ohne DOM, getestet) |
+| `docs/savedfilters.js` | gespeicherte Suchen (ohne DOM, getestet) |
 | `docs/trades.js`, `docs/diary.js` | Trading-Tagebuch: Prüfen, Auswerten und Abgleichen (ohne DOM, getestet), Anzeige und Formular |
 | `docs/watchlists.js` | Watchlists: Listen, Speicher im Browser, Sichern und Laden (ohne DOM, getestet) |
-| `docs/fonts/` | die Schrift Sofia Sans (SIL Open Font License), damit die Seite nichts bei fremden Servern nachlädt (einzige Ausnahme ist Firebase bei der Anmeldung) |
+| `docs/fonts/` | die Schrift Inter (SIL Open Font License) für Geräte ohne die Systemschrift von Apple. Sie liegt hier, damit die Seite nichts bei fremden Servern nachlädt (einzige Ausnahme ist Firebase bei der Anmeldung) |
 | `docs/stock.js`, `docs/charts.js` | die Aktienseite und ihre Diagramme (eigener Code, keine Fremdbibliothek) |
-| `screener/macro.py`, `docs/macro.js` | Reiter Makro: Quellen und Rechnung, Darstellung |
+| `screener/macro.py`, `docs/macro.js` | Marktlage: Quellen und Rechnung, Darstellung |
 | `docs/info.js` | die Erklärungen hinter den Info-Symbolen: je Kennzahl die Rechenweise |
-| `docs/strategies.js` | die Seiten Kandidaten und Backtest |
-| `screener/combos.py`, `docs/combos.js` | Kombinationsstudie: Rechnung und Kurzfassung, Darstellung im Reiter Kombinationen |
+| `docs/strategies.js` | die Seiten „Geprüfte Regeln“ und „Backtest“ |
+| `screener/combos.py`, `docs/combos.js` | Kombinationsstudie: Rechnung und Kurzfassung, Darstellung |
 | `docs/data/backtest.json`, `combos.json`, `candidates.json` | Backtest-Bericht, Kurzfassung der Kombinationsstudie und Kandidaten des letzten Laufs |
 | `docs/data/status.json`, `signals_history.csv` | Kurzfassung des letzten Laufs (Abdeckung je Land, Abrufe, Hinweise) und Signal-Protokoll |
 | `data/state/macro/` | letzter Rohstand je Makro-Quelle |
-| `docs/data/latest.json`, `latest.csv`, `detail/`, `macro.json` | Ergebnis des letzten Laufs, Zeitreihen je Aktie und Makro-Kennzahlen: bei jedem Lauf neu erzeugt und veröffentlicht, nicht im Repository |
+| `docs/data/latest.json`, `latest.csv`, `detail/`, `macro.json`, `hits.json` | Ergebnis des letzten Laufs, Zeitreihen je Aktie, Makro-Kennzahlen und die Auslöser aller Regeln für die eigenen Suchen: bei jedem Lauf neu erzeugt und veröffentlicht, nicht im Repository |
 | `data/universe/` | ETF-Bestände, die daraus gebaute Aktienliste und der Bericht zur Zuordnung |
 | `data/cache/sec/`, `yahoo/`, `abschluss/` | zwischengespeicherte SEC-Bilanzen, Yahoo-Kennzahlen und Yahoo-Abschlüsse, eine Datei je Aktie |
 | `data/state/signals.json` | aktive Signale je Aktie beim letzten Lauf (Vergleichsbasis für „neu“) |

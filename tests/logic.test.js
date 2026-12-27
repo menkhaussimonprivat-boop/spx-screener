@@ -69,6 +69,94 @@ test('Zustand in der Adresszeile: hin und zurück', () => {
   assert.equal(L.activeCount(F()), 0);
 });
 
+test('Kennzahlen mit Grenzen: ältere Felder bleiben, wo sie sind, der Rest steht in ranges', () => {
+  const f = F();
+  L.setRange(f, 'quality', 7, null);
+  L.setRange(f, 'peg', 0.5, 1);
+  L.setRange(f, 'sma200w_dist', null, -30);
+  L.setRange(f, 'div_yield', 3, null);
+  L.setRange(f, 'mcap_usd', 0.5, 20);
+  assert.deepEqual([f.minQuality, f.minPeg, f.maxPeg, f.below200, f.ranges], [7, 0.5, 1, 30, { div_yield: [3, null], mcap_usd: [0.5, 20] }]);
+  assert.deepEqual(L.rangeOf(f, 'sma200w_dist'), [null, -30]);
+  assert.deepEqual(L.rangesOf(f).map((r) => r.key), ['quality', 'peg', 'div_yield', 'sma200w_dist', 'mcap_usd']);
+  assert.equal(L.activeCount(f), 6);
+  // Grenzen, die das alte Feld nicht kennt: höchstens 10 % über dem Schnitt, Qualität höchstens 9
+  L.setRange(f, 'sma200w_dist', -5, 10);
+  L.setRange(f, 'quality', 7, 9);
+  assert.deepEqual([f.below200, f.ranges.sma200w_dist, f.minQuality, f.ranges.quality], [null, [-5, 10], 7, [null, 9]]);
+  assert.deepEqual([L.rangeOf(f, 'sma200w_dist'), L.rangeOf(f, 'quality')], [[-5, 10], [7, 9]]);
+  L.setRange(f, 'sma200w_dist', null, 0);
+  assert.deepEqual(L.rangeOf(f, 'sma200w_dist'), [null, 0]);
+  L.METRICS.forEach((m) => L.setRange(f, m.key, null, null));
+  assert.deepEqual(f, F());                                                 // alles wieder offen: kein Rest
+});
+
+test('jede Kennzahl: Grenzen setzen, speichern und wiederherstellen', () => {
+  L.METRICS.forEach((m) => {
+    [[-3, null], [null, 4], [-2.5, 40]].forEach(([lo, hi]) => {
+      const f = L.setRange(F(), m.key, lo, hi);
+      const back = L.decodeState(L.encodeState({ filter: f })).filter;
+      assert.deepEqual(back, f, m.key);
+      assert.deepEqual(L.rangeOf(back, m.key), [lo, hi], m.key);
+    });
+    assert.ok(m.name && m.group && (m.start[0] !== null || m.start[1] !== null), m.key);
+  });
+  assert.deepEqual(Object.keys(L.decodeState('werte=boese:1:2,div_yield::,roe:x:5,__proto__:1:2').filter.ranges), ['roe']);
+});
+
+test('Grenzen filtern: fehlende Werte und Verluste erfüllen keine Grenze', () => {
+  const data = [{ ticker: 'A', pe_ttm: 12, div_yield: 4, mcap_usd: 3e9, fc_up: 1 }, { ticker: 'B', pe_ttm: -5, div_yield: 2, mcap_usd: 2e8, fc_up: 0 }, { ticker: 'C', fc_up: null }];
+  const got = (f) => data.filter((r) => L.matches(r, f)).map((r) => r.ticker);
+  assert.deepEqual(got(L.setRange(F(), 'pe_ttm', null, 15)), ['A']);        // ein negatives KGV ist kein günstiges
+  assert.deepEqual(got(L.setRange(F(), 'div_yield', 1, null)), ['A', 'B']);
+  assert.deepEqual(got(L.setRange(F(), 'mcap_usd', 1, null)), ['A']);       // Grenze in Mrd. $, Daten in $
+  assert.deepEqual(got(L.setRange(F(), 'mcap_usd', null, 1)), ['B']);
+  assert.deepEqual(got(F({ growth: true })), ['A']);
+});
+
+test('Spinnennetz als Filter: Mindestränge und ähnliche Profile', () => {
+  const net = (t, val, grf, gr, roce, bal, pay) => ({ ticker: t, rk_val: val, rk_grf: grf, rk_gr: gr, rk_roce: roce, rk_roe: 90, rk_bal: bal, rk_pay: pay });
+  const data = [net('A', 80, 70, 60, 90, 50, 40), net('B', 78, 72, 58, 88, 52, 41), net('C', 10, 20, 30, 40, 50, 60), net('D', 80, 70, 60, null, null, 40)];
+  const got = (f) => data.filter((r) => L.matches(r, f)).map((r) => r.ticker);
+  assert.deepEqual(got(F({ net: [70, null, null, null, null, null] })), ['A', 'B', 'D']);
+  assert.deepEqual(got(F({ net: [70, null, null, 85, 40, null] })), ['A', 'B']);     // D: Rentabilität zählt über die Eigenkapitalrendite, aber die Bilanz fehlt
+  assert.deepEqual(got(F({ net: [80, 70, 60, 90, 50, 40], netMode: 'like' })), ['A', 'B']);
+  assert.deepEqual(got(F({ net: [80, 70, 60, 90, 50, 40], netMode: 'like', netCut: 99 })), ['A']);
+  assert.equal(L.netScore(data[0], [80, 70, 60, 90, 50, 40]), 100);
+  assert.equal(L.netScore(data[2], [0, 20, 30, 40, 50, 60]), 100 - Math.sqrt(100 / 6));
+  assert.equal(L.netScore(data[3], [80, null, null, null, 50, null]), null);
+  assert.equal(L.activeCount(F({ net: [null, null, null, null, null, null] })), 0);
+  const s = { filter: F({ net: [70, null, 0, null, null, 100], netMode: 'like', netCut: 90 }), view: 'netz', sortKey: null, sortDir: 'desc' };
+  assert.deepEqual(L.decodeState(L.encodeState(s)), s);
+  assert.equal(L.decodeState('netz=,,,,,').filter.net, null);
+  assert.deepEqual(L.decodeState('netz=50,x,120,-3').filter.net, [50, null, null, null, null, null]);
+});
+
+test('Regeln als Filter: Auslöser im Zeitfenster, eine oder alle', () => {
+  const data = [
+    { ticker: 'A', hits: [{ key: 'r1', ago: 0 }, { key: 'r2', ago: 12 }] },
+    { ticker: 'B', hits: [{ key: 'r1', ago: 3 }, { key: 'r1', ago: 5 }] },
+    { ticker: 'C' },                                                       // ohne Treffer oder solange hits.json noch lädt
+  ];
+  const got = (f) => data.filter((r) => L.matches(r, f)).map((r) => r.ticker);
+  assert.deepEqual(got(F({ rules: ['r1'] })), ['A', 'B']);
+  assert.deepEqual(got(F({ rules: ['r1'], days: 1 })), ['A']);
+  assert.deepEqual(got(F({ rules: ['r1', 'r2'], ruleMode: 'all' })), []);   // r2 liegt 12 Handelstage zurück, das Fenster hat 10
+  assert.deepEqual(got(F({ rules: ['r1', 'r2'], ruleMode: 'all', days: 20 })), ['A']);
+  const s = { filter: F({ rules: ['r1', 'lt_any50'], ruleMode: 'all', days: 20, growth: true }), view: 'kandidaten', search: 'w1', sortKey: null, sortDir: 'desc' };
+  assert.deepEqual(L.decodeState(L.encodeState(s)), s);
+  assert.deepEqual(L.decodeState('regeln=a,b,a,BÖSE,&tage=99').filter.rules, ['a', 'b']);
+  assert.equal(L.decodeState('regeln=a&tage=99').filter.days, 10);
+});
+
+test('neue Bedingungen lassen sich vom Rest der Kurzschrift trennen', () => {
+  const state = L.encodeState({ filter: F({ minQuality: 6, rules: ['r1'], days: 5, net: [50, null, null, null, null, null], ranges: { roe: [10, null] }, growth: true, land: 'DE' }) });
+  const parts = L.splitState(state);
+  assert.equal(parts.old, 'land=DE&minQuality=6');
+  assert.deepEqual(parts.ext.split('&').map((p) => p.split('=')[0]), ['regeln', 'tage', 'prognose', 'werte', 'netz']);
+  assert.deepEqual(L.splitState(''), { old: '', ext: '' });
+});
+
 test('Zahlenformat und Altersangaben', () => {
   assert.equal(L.fmt(1234.56, 1), '1.234,6'.replace('.', L.fmt(1000, 0).charAt(1)));   // Tausendertrenner je nach Umgebung
   assert.equal(L.fmt(null), '–');
@@ -239,14 +327,19 @@ test('PEG: Sortierung mit fehlenden Werten am Ende, Adresszeile hin und zurück'
   assert.equal(L.activeCount(s.filter), 2);
 });
 
-test('jeder Zahlenfilter hat ein Eingabefeld und steht in beiden Listen des Formulars', () => {
-  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'docs', 'index.html'), 'utf8');
-  const numeric = Object.keys(L.DEFAULT_FILTER).filter((k) => L.DEFAULT_FILTER[k] === null);
-  const lists = html.match(/\['minSig'[^\]]*\]/g);
-  assert.equal(lists.length, 2);                                             // Formular lesen und Formular füllen
-  numeric.forEach((k) => {
-    assert.ok(html.includes('name="' + k + '"'), 'Eingabefeld fehlt: ' + k);
-    lists.forEach((l) => assert.ok(l.includes("'" + k + "'"), 'Liste ohne ' + k));
+test('jeder Zahlenfilter lässt sich im Filter-Editor einstellen und wieder entfernen', () => {
+  const form = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'docs', 'filterform.js'), 'utf8');
+  const keys = [].concat(...L.METRICS.map((m) => { const f = F({}); L.setRange(f, m.key, 1, m.under ? -2 : 2); return Object.keys(f).filter((k) => f[k] === 1 || f[k] === 2); }));
+  Object.keys(L.DEFAULT_FILTER).filter((k) => L.DEFAULT_FILTER[k] === null).forEach((k) => {
+    assert.ok(keys.includes(k) || form.includes('f.' + k), 'nicht einstellbar: ' + k);
+  });
+  L.METRICS.forEach((m) => {
+    const f = F({});
+    L.setRange(f, m.key, m.start[0], m.start[1]);
+    assert.deepEqual(L.rangeOf(f, m.key), m.start, m.key);
+    assert.equal(L.activeCount(f), 1, m.key);
+    L.setRange(f, m.key, null, null);
+    assert.deepEqual(f, F({}), m.key);
   });
 });
 

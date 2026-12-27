@@ -8,8 +8,8 @@ import T from './screener/trades.js';
 const TYPE = 'cs-trades';
 const REFRESH = 60_000;
 const SIDE = {
-    kauf: { one: 'Kauf', short: 'K', style: 'label_up', yloc: 'belowbar', color: '#2962ff' },
-    verkauf: { one: 'Verkauf', short: 'V', style: 'label_down', yloc: 'abovebar', color: '#d500f9' },
+    kauf: { one: 'Kauf', short: 'K', style: 'label_up', yloc: 'belowbar', color: '#0071E3' },
+    verkauf: { one: 'Verkauf', short: 'V', style: 'label_down', yloc: 'abovebar', color: '#AF52DE' },
 };
 const REASONS = [['technicals', 'Technicals'], ['fundamentals', 'Fundamentals'], ['hypothese', 'Hypothese'], ['invalidation', 'Invalidation']];
 const num = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 8 });
@@ -65,7 +65,7 @@ export function barOf(trade, bars, dayOf, intraday, live = true) {
 export function setupTrades({ getInfo, tickerOf, changed }) {
     onChange = changed;
     registerNativeIndicator({
-        type: TYPE, title: 'Trades aus dem Diary', paneHint: 'price', overlay: true, legend: false, catalog: false,
+        type: TYPE, title: 'Trades aus dem Tagebuch', paneHint: 'price', overlay: true, legend: false, catalog: false,
         inputsSchema: () => [],
         defaultInputs: () => ({}),
         create() {

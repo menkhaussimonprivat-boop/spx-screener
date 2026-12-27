@@ -99,7 +99,7 @@
     var groupWord = G.basis ? G.basis + ' ' + x1 : '';
 
     /* ── Überblick ── */
-    h += '<section id="s-top"><h3>Überblick</h3>' + kpis([
+    h += '<section id="s-top"><h3>Überblick</h3><div class="sc">' + kpis([
       ['Börsenwert', L.fmtBig(r.mcap) + ' ' + ctx.BG, '', 'mcap'],
       ['KGV aktuell', x1(r.pe_ttm), isNum(PM.pe_ttm) ? vsPeer(G.basis + ' ' + x1(PM.pe_ttm)) : '', 'pe_ttm'],
       ['Erwartetes KGV', x1(r.fpe1), 'Jahr +1' + (isNum(PM.fpe1) ? ', ' + vsPeer(G.basis + ' ' + x1(PM.fpe1)) : ''), 'fpe'],
@@ -107,15 +107,15 @@
       ['Qualität', isNum(r.quality) ? r.quality + ' von 10' : '–', isNum(r.q_n) && r.q_n < 10 ? r.q_n + ' Kriterien berechenbar' : '', 'quality'],
       ['Dividendenrendite', pct(r.div_yield, 1), isNum(r.bb_yield) && r.bb_yield > 0 ? 'dazu Rückkäufe ' + pct(r.bb_yield, 1) : '', 'div_yield']
     ]);
-    h += '<div class="ovgrid"><figure class="fig"><figcaption><b>' + lab('Profil', 'radar') + '</b><span>Rang unter den ' + n.toLocaleString('de-AT') + ' Aktien dieses Laufs, außen ist besser' +
-      (G.basis ? '. Vergleich: ' + esc(G.basis) + ' ' + esc(G.name) : '') + '</span></figcaption><div data-chart="radar"></div></figure>' +
+    h += '<div class="ovgrid"><figure class="fig"><figcaption><b>' + lab('Profil', 'radar') + '</b><span>Rang unter den ' + n.toLocaleString('de-DE') + ' Aktien dieses Laufs, außen ist besser' +
+      (G.basis ? '. Vergleich: ' + esc(G.basis) + ' ' + esc(G.name) : '') + '</span></figcaption><div data-chart="radar"></div>' + (f.similar || '') + '</figure>' +
       '<div>' + profile(r, ctx) + '<div class="legend tlegend"><span><i class="key rect" style="background:var(--self)"></i>' + esc(r.ticker) + '</span>' +
       (G.basis ? '<span><i class="mk peer"></i>' + esc(G.basis) + ' (Median)</span>' : '') + '<span><i class="key mid"></i>Mitte: mittlerer Wert aller Aktien</span></div></div></div>';
     h += takeawaysHtml(r, ctx);
-    h += '<h4>' + lab('Aktive Signale', 'signals') + '</h4>' + f.signals + '</section>';
+    h += '<h4>' + lab('Aktive Signale', 'signals') + '</h4>' + f.signals + (f.rules || '') + '</div></section>';
 
     /* ── Kurs ── */
-    h += '<section id="s-kurs"><h3>Kurs</h3><p class="note" data-nodata hidden>Die Zeitreihen zu dieser Aktie liegen noch nicht vor. Sie entstehen mit dem nächsten Lauf. Alle Kennzahlen weiter unten sind davon unabhängig.</p><div class="cgrid wide">';
+    h += '<section id="s-kurs"><h3>Kurs</h3><div class="sc"><p class="note" data-nodata hidden>Die Zeitreihen zu dieser Aktie liegen noch nicht vor. Sie entstehen mit dem nächsten Lauf. Alle Kennzahlen weiter unten sind davon unabhängig.</p><div class="cgrid wide">';
     h += fig('pxw', '10 Jahre, Wochenschluss', '', '<div data-chart="rsiw"></div><div data-chart="volw"></div>' +
       '<p class="note">Marken am unteren Rand: violett VH-System, grau Stop, türkis RSI-Divergenz, rot Kapitulations-Volumen. Der Streifen darunter zeigt die Farbe des Bands. Die Fläche rechts ist die aktuelle Hole-Zone.</p>', 'price');
     h += fig('pxd', '12 Monate, Tagesschluss', '', '', 'price');
@@ -123,10 +123,10 @@
       trow('1 Monat', 'chg_1m', r.chg_1m, null, cmp, p1s, ''),
       trow('1 Jahr', 'chg_1y', r.chg_1y, null, cmp, p1s, ''),
       trow('Abstand zum 52-Wochen-Hoch', 'hi52_dist', r.hi52_dist, null, cmp, function (v) { return pct(v, 0, true); }, '')
-    ], { labels: trackLabels(cmp, '') }) || '') + '<p class="note">Jede Aktie in der Währung ihrer Börse, ohne Dividenden.</p></section>';
+    ], { labels: trackLabels(cmp, '') }) || '') + '<p class="note">Jede Aktie in der Währung ihrer Börse, ohne Dividenden.</p></div></section>';
 
     /* ── Bewertung ── */
-    h += '<section id="s-bew"><h3>Bewertung</h3>';
+    h += '<section id="s-bew"><h3>Bewertung</h3><div class="sc">';
     if (r.fv_n) {
       var marks = [];
       L.FV_METHODS.slice(1).forEach(function (m) { if (isNum(r[m[0]])) marks.push({ v: r[m[0]], label: m[1] + ': ' + L.fmtPrice(r[m[0]]), small: 1 }); });
@@ -182,10 +182,10 @@
       ]);
       h += '<div class="figwide" data-tgtfig hidden>' + fig('tgtline', 'Kurs und Kursziele', 'Zwölf Monate zurück und zwölf Monate voraus, in ' + ctx.PW + '. Gepunktet: Weg vom heutigen Kurs zu den Zielen.', '', 'tgt') + '</div>';
     } else h += '<p class="note">Für diese Aktie liegen keine Kursziele vor.</p>';
-    h += '</section>';
+    h += '</div></section>';
 
     /* ── Wachstum ── */
-    h += '<section id="s-wachstum"><h3>Wachstum: bisher und erwartet</h3>' + C.tracks([
+    h += '<section id="s-wachstum"><h3>Wachstum: bisher und erwartet</h3><div class="sc">' + C.tracks([
       trow('Umsatz bisher, pro Jahr', 'rev_cagr', r.rev_cagr, null, cmp, p1s, ''),
       trow('EBIT bisher, pro Jahr', 'ebit_cagr', r.ebit_cagr, null, cmp, p1s, ''),
       trow('Umsatz erwartet, pro Jahr', 'rev_fc', r.rev_fc, null, cmp, p1s, ''),
@@ -194,29 +194,29 @@
     h += '<div class="cgrid">' + fig('g_rev', 'Umsatz', '') + fig('g_ebit', 'EBIT', '') + fig('g_ni', 'Gewinn', '') +
       fig('g_fcf', 'Free Cashflow', '') + fig('g_eps', 'Gewinn je Aktie', '') + '</div>' +
       '<p class="note" data-needs>Kräftige Balken sind gemeldete Jahreswerte. Blass: Schätzung der Analysten für Jahr +1 und +2. Noch blasser: Hochrechnung des Screeners, die Rechenweise steht beim Info-Symbol jeder Grafik.</p>' +
-      '<div data-est></div></section>';
+      '<div data-est></div></div></section>';
 
     /* ── Rentabilität ── */
-    h += '<section id="s-rent"><h3>Rentabilität</h3>' + kpis([
+    h += '<section id="s-rent"><h3>Rentabilität</h3><div class="sc">' + kpis([
       ['Eigenkapitalrendite', pct(r.roe, 0), '', 'roe'], ['ROCE', pct(r.roce, 0), '', 'roce'], ['ROIC', pct(r.roic, 0), '', 'roic'],
       ['EBIT-Marge', pct(r.m_ebit, 0), '', 'm_ebit'], ['Cashflow-Rendite', pct(r.fcf_yield), '', 'fcf_yield'], ['Renditeerwartung', pct(r.exp_ret), 'Cashflow-Rendite plus Wachstum', 'exp_ret']
     ]) + '<h4>Heute, vor drei Jahren und im Vergleich</h4><div data-tracks="rent"></div>' +
-      '<h4>' + lab('Kapitalrenditen im Zeitverlauf', 'ret_fc') + '</h4><div class="cgrid four">' + fig('r_roe', 'Eigenkapitalrendite', '', '', 'roe') + fig('r_roce', 'ROCE', '', '', 'roce') +
-      fig('r_roic', 'ROIC', '', '', 'roic') + fig('r_roa', 'Gesamtkapitalrendite', '', '', 'roa') + '</div>' +
+      '<h4>' + lab('Kapitalrenditen im Zeitverlauf', 'ret_fc') + '</h4><div class="cgrid four">' + fig('r_roe', 'Eigenkapital&shy;rendite', '', '', 'roe') + fig('r_roce', 'ROCE', '', '', 'roce') +
+      fig('r_roic', 'ROIC', '', '', 'roic') + fig('r_roa', 'Gesamtkapital&shy;rendite', '', '', 'roa') + '</div>' +
       '<p class="note" data-needs>Grau: jedes Geschäftsjahr. Kräftig: das letzte. <span data-retnote></span>Gestrichelt in Magenta: Median der Vergleichsgruppe heute' + (G.basis ? ' (' + esc(G.basis) + ' ' + esc(G.name) + ')' : '') +
       '. Balken mit Kerbe reichen über das Bild hinaus.</p>' +
-      '<div class="figwide">' + fig('margins', 'Margen im Zeitverlauf', 'in Prozent vom Umsatz', '', 'm_ebit') + '</div></section>';
+      '<div class="figwide">' + fig('margins', 'Margen im Zeitverlauf', 'in Prozent vom Umsatz', '', 'm_ebit') + '</div></div></section>';
 
     /* ── Bilanz ── */
-    h += '<section id="s-bilanz"><h3>Bilanz</h3>' + kpis([
+    h += '<section id="s-bilanz"><h3>Bilanz</h3><div class="sc">' + kpis([
       ['Nettoschulden', L.fmtBig(r.net_debt) + ' ' + ctx.BG, '', 'net_debt'],
       ['Nettoschulden / EBIT', isNum(r.nd_ebit) ? (r.nd_ebit <= 0 ? 'keine' : x1(r.nd_ebit) + '-fach') : '–', isNum(r.nd_ebit) && r.nd_ebit <= 0 ? 'mehr Liquidität als Schulden' : '', 'nd_ebit'],
       ['Eigenkapitalquote', pct(r.eq_ratio, 0), '', 'eq_ratio'], ['Verschuldungsgrad', pct(r.debt_eq, 0), 'Finanzschulden zum Eigenkapital', 'debt_eq']
     ]) + '<div data-tracks="bilanz"></div><div class="cgrid two">' + fig('balance', 'Eigenkapital, Schulden, liquide Mittel', '') +
-      fig('ndebit', 'Nettoschulden im Verhältnis zum EBIT', 'Vielfaches des Jahres-EBIT', '', 'nd_ebit') + '</div></section>';
+      fig('ndebit', 'Nettoschulden im Verhältnis zum EBIT', 'Vielfaches des Jahres-EBIT', '', 'nd_ebit') + '</div></div></section>';
 
     /* ── Ausschüttung ── */
-    h += '<section id="s-aus"><h3>Ausschüttung</h3>' + kpis([
+    h += '<section id="s-aus"><h3>Ausschüttung</h3><div class="sc">' + kpis([
       ['Dividendenrendite', pct(r.div_yield, 1), '', 'div_yield'], ['Ausschüttungsquote', pct(r.payout, 0), 'Dividende vom Gewinn', 'payout'],
       ['Dividendenwachstum', pct(r.div_cagr5, 1, true), 'pro Jahr über 5 Jahre', 'div_cagr5'],
       ['Erhöhungen in Folge', isNum(r.div_streak) ? r.div_streak + (r.div_streak === 1 ? ' Jahr' : ' Jahre') : '–', '', 'div_streak'],
@@ -227,13 +227,13 @@
       trow('Ausschüttungsrendite', 'pay_yield', r.pay_yield, null, cmp, p1, ''),
       trow('Ausschüttungsquote', 'payout', r.payout, null, cmp, function (v) { return pct(v, 0); }, '')
     ], { labels: trackLabels(cmp, '') }) +
-      '<div class="cgrid">' + fig('dps', 'Dividende je Aktie', 'in ' + L.curWord(r) + ' je Geschäftsjahr') + fig('payout', 'Ausschüttungen und Free Cashflow', '', '', 'payout_fcf') + fig('shares', 'Aktien im Umlauf', '') + '</div></section>';
+      '<div class="cgrid">' + fig('dps', 'Dividende je Aktie', 'in ' + L.curWord(r) + ' je Geschäftsjahr') + fig('payout', 'Ausschüttungen und Free Cashflow', '', '', 'payout_fcf') + fig('shares', 'Aktien im Umlauf', '') + '</div></div></section>';
 
     /* ── Vergleichsgruppe ── */
-    h += '<section id="s-peers"><h3>' + lab('Vergleichsgruppe', 'peer') + '</h3>' + peersHtml(r, ctx) + '</section>';
+    h += '<section id="s-peers"><h3>' + lab('Vergleichsgruppe', 'peer') + '</h3><div class="sc">' + peersHtml(r, ctx) + '</div></section>';
 
     /* ── Qualität ── */
-    h += '<section id="s-qual"><h3>Qualität: ' + lab(isNum(r.quality) ? r.quality + ' von 10 Punkten' : 'nicht berechenbar', 'quality') + '</h3><ul class="crit">';
+    h += '<section id="s-qual"><h3>Qualität: ' + lab(isNum(r.quality) ? r.quality + ' von 10 Punkten' : 'nicht berechenbar', 'quality') + '</h3><div class="sc"><ul class="crit">';
     CRITERIA.forEach(function (c, i) {
       var q = r['q' + (i + 1)], v = r[c[1]];
       var val = c[2] === 'pct' ? L.fmtPct(v) : c[2] === 'x' ? (isNum(v) ? L.fmt(v) + '-fach' : '–') : (v || '–');
@@ -241,11 +241,11 @@
       if (c[1] === 'ebit_cagr' && !isNum(v) && (q === 1 || q === 0)) val = q === 1 ? 'aus Verlust' : 'Verlust';
       h += '<li class="' + (q === 1 ? 'y' : q === 0 ? 'n' : 'na') + '"><span class="m">' + (q === 1 ? '✓' : q === 0 ? '✗' : '–') + '</span><span>' + lab(esc(c[0]), c[1]) + '</span><span class="num">' + esc(val) + '</span></li>';
     });
-    h += '</ul>' + (isNum(r.q_n) && r.q_n < 10 ? '<p class="note">' + (10 - r.q_n) + ' Kriterien ließen sich mangels Daten nicht berechnen. Sie zählen als nicht erfüllt.</p>' : '') + rulesOfThumb(r, L) + '</section>';
+    h += '</ul>' + (isNum(r.q_n) && r.q_n < 10 ? '<p class="note">' + (10 - r.q_n) + ' Kriterien ließen sich mangels Daten nicht berechnen. Sie zählen als nicht erfüllt.</p>' : '') + rulesOfThumb(r, L) + '</div></section>';
 
-    h += '<section id="s-daten"><h3>Unternehmen und Daten</h3>' + kpis([
+    h += '<section id="s-daten"><h3>Unternehmen und Daten</h3><div class="sc">' + kpis([
       ['Sektor', esc(r.sector || '–')], r.industry ? ['Branche', esc(r.industry)] : null, isNum(r.employees) ? ['Beschäftigte', L.fmt(r.employees, 0)] : null, r.country ? ['Land', esc(r.country)] : null
-    ]) + f.notes + '</section>';
+    ]) + f.notes + '</div></section>';
     return h;
   }
 
@@ -292,12 +292,12 @@
     var L = ctx.L, esc = ctx.esc, G = ctx.cmp.G;
     if (!G.basis) return '<p class="note">Für diese Aktie gibt es keine Vergleichsgruppe: Branche und Sektor sind unbekannt oder zu klein.</p>';
     var withData = G.rows.filter(function (x) { return x.hist_years > 0; });
-    var top = L.largest(withData, 8), h = '<p class="note">' + esc(G.basis) + ' „' + esc(G.name) + '“: ' + G.rows.length.toLocaleString('de-AT') + ' weitere Aktien der Liste, davon ' + withData.length.toLocaleString('de-AT') +
-      ' mit Bilanzdaten. Unten die größten nach Gewicht im ETF. Das Netz zeigt dieselben sechs Ränge wie oben.</p><div class="pcards">';
+    var top = L.largest(withData, 8), h = '<p class="note">' + esc(G.basis) + ' „' + esc(G.name) + '“: ' + G.rows.length.toLocaleString('de-DE') + ' weitere Aktien der Liste, davon ' + withData.length.toLocaleString('de-DE') +
+      ' mit Bilanzdaten. Unten die größten nach Gewicht im ETF. Das Netz zeigt dieselben sechs Ränge wie oben, Wachstum meint den erwarteten Gewinn je Aktie pro Jahr und Fair Value den Abstand vom Kurs dorthin.</p><div class="pcards">';
     function card(x, self) {
-      var capital = isNum(x.roce) || isNum(x.roic) ? [['ROCE', L.fmtPct(x.roce, 0)], ['ROIC', L.fmtPct(x.roic, 0)]] : [['Eigenkapitalrendite', L.fmtPct(x.roe, 0)]];
-      var kv = [['Erwartetes KGV', isNum(x.fpe1) && x.fpe1 > 0 ? L.fmt(x.fpe1) : '–']].concat(capital, [
-        ['Gewinn erwartet', L.fmtPct(x.eps_fc, 0, true)], ['Qualität', isNum(x.quality) ? x.quality + ' von 10' : '–'], ['Zum Fair Value', L.fmtPct(x.upside, 0, true)]]);
+      var capital = isNum(x.roce) || isNum(x.roic) ? [['ROCE', L.fmtPct(x.roce, 0)], ['ROIC', L.fmtPct(x.roic, 0)]] : [['EK-Rendite', L.fmtPct(x.roe, 0)]];
+      var kv = [['KGV erwartet', isNum(x.fpe1) && x.fpe1 > 0 ? L.fmt(x.fpe1) : '–']].concat(capital, [
+        ['Wachstum', L.fmtPct(x.eps_fc, 0, true)], ['Qualität', isNum(x.quality) ? x.quality + ' von 10' : '–'], ['Fair Value', L.fmtPct(x.upside, 0, true)]]);
       var body = '<span class="tk">' + esc(x.ticker) + (L.ctryOf(x) !== 'US' ? '<span class="cc">' + esc(L.ctryOf(x)) + '</span>' : '') + '</span><span class="co">' + esc(x.name) + '</span>' +
         C.radarMini(L.radarValues(x), 96, self ? SELF : PEER) + '<span class="pk">' + kv.map(function (p) { return '<span><span>' + p[0] + '</span><b class="num">' + p[1] + '</b></span>'; }).join('') + '</span>';
       return self ? '<div class="pcard self" aria-label="Diese Aktie">' + body + '</div>' : '<button type="button" class="pcard" data-t="' + esc(x.ticker) + '">' + body + '</button>';

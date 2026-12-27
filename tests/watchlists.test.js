@@ -206,17 +206,6 @@ test('Adresszeile: gewählte Watchlist hin und zurück, ohne die bisherigen Zust
   assert.equal(L.activeCount(base.filter), 0);                                 // die Watchlist ist kein Filter und zählt nicht
 });
 
-test('Seite: Knöpfe, Markup und Skriptreihenfolge', () => {
-  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'docs', 'index.html'), 'utf8');
-  assert.ok(html.indexOf('src="logic.js"') < html.indexOf('src="watchlists.js"') && html.indexOf('src="watchlists.js"') < html.indexOf('<script>\n(function'));
-  assert.ok(html.includes('id="wlbar"'));
-  const acts = new Set([...html.matchAll(/data-act="(wl[A-Za-z]+)"/g)].map((m) => m[1]));
-  assert.ok(acts.size >= 6, [...acts].join());
-  acts.forEach((a) => assert.ok(html.includes("a === '" + a + "'"), 'kein Handler für ' + a));
-  /* data-t öffnet im Klick-Handler eine Aktie: Das Stern-Fenster darf es nicht tragen, sonst baut jeder Klick darin die Seite neu auf. */
-  assert.ok(!/pop\.dataset\.t\b/.test(html) && !/wlpop[^'"]*data-t=/.test(html));
-});
-
 /* ── Owned: gemeinsame Liste mit dem Charting-Tool ── */
 test('Owned steht immer vorn, heißt immer gleich und lässt sich weder löschen noch umbenennen', () => {
   const d = W.withOwned(W.createList(W.empty(), 'Tech').data);

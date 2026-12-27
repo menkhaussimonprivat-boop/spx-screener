@@ -13,11 +13,15 @@
 
   function sanitize(raw) {
     raw = raw && typeof raw === 'object' ? raw : {};
-    return {
+    var out = {
       v: 1, lists: W.sanitize({ lists: raw.lists }).lists, filters: F.sanitize({ filters: raw.filters }).filters,
       state: typeof raw.state === 'string' && raw.state.length <= 4000 ? raw.state : null            /* null = nie gespeichert, '' = bewusst kein Filter */
     };
+    if (raw.ext === 1) out.ext = 1;                          /* zuletzt von einer Fassung geschrieben, die auch die neueren Bedingungen kennt (siehe merge) */
+    return out;
   }
+  /* Der Vermerk gehört zum Konto, nicht zum Inhalt der Seite. */
+  function bare(x) { var c = JSON.parse(JSON.stringify(x)); delete c.ext; return c; }
   function empty() { return sanitize(null); }
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   function byId(items, id) { return items.filter(function (x) { return x.id === id; })[0] || null; }
@@ -55,17 +59,24 @@
   /* base = Stand des letzten Abgleichs, null beim ersten Mal: Dann wird alles vereinigt und nichts gelöscht. */
   function merge(base, local, remote) {
     var b = base || empty();
+    /* Eine ältere Fassung wirft beim Speichern die Bedingungen weg, die sie nicht kennt, und mit ihnen den Vermerk ext. Fehlt er, obwohl er beim letzten
+       Abgleich da war, hat niemand diese Bedingungen gelöscht: Sie kommen aus dem Stand von damals zurück. */
+    var stripped = b.ext && !remote.ext, there = !stripped ? remote.filters : remote.filters.map(function (r) {
+      var x = byId(b.filters, r.id);
+      return x ? { id: r.id, name: r.name, state: F.restore(r.state, x.state) } : r;
+    });
     var all = {
       lists: mergeItems(b.lists, local.lists, remote.lists, function (x, l, r) {
         return { id: r.id, name: x ? pick(x.name, l.name, r.name) : r.name, tickers: mergeTickers(x ? x.tickers : [], l.tickers, r.tickers) };
       }),
-      filters: mergeItems(b.filters, local.filters, remote.filters, function (x, l, r) {
+      filters: mergeItems(b.filters, local.filters, there, function (x, l, r) {
         return x ? { id: r.id, name: pick(x.name, l.name, r.name), state: pick(x.state, l.state, r.state) } : r;
       }),
       state: base ? pick(b.state, local.state, remote.state) : remote.state === null ? local.state : remote.state
     };
     /* sanitize würde alles über der Obergrenze still weglassen. Vorher abbrechen, damit beim Vereinigen nichts verloren geht. */
     if (W.countOwn(all) > W.MAX_LISTS || all.filters.length > F.MAX_FILTERS || all.lists.some(function (l) { return l.tickers.length > W.MAX_TICKERS; })) throw { code: 'konto/zu-viele' };
+    if (b.ext || remote.ext || all.filters.some(function (f) { return F.extended(f.state); })) all.ext = 1;
     return sanitize(all);
   }
 
@@ -82,11 +93,11 @@
     'permission-denied': 'Das Konto hat den Zugriff abgelehnt. Vermutlich fehlen die Regeln aus firestore.rules.',
     'resource-exhausted': 'Der Speicherdienst ist für heute ausgelastet. Deine Änderungen sind in diesem Browser gespeichert und folgen später.',
     'konto/laden': 'Die Anmeldung ließ sich nicht laden. Prüfe die Verbindung und ob ein Werbeblocker gstatic.com sperrt.',
-    'konto/zu-gross': 'Deine Watchlists sind zu groß für das Konto. Lösche einige Aktien oder Listen.',
-    'konto/zu-viele': 'Browser und Konto haben zusammen zu viele Einträge (höchstens ' + W.MAX_LISTS + ' Watchlists mit je ' + W.MAX_TICKERS + ' Aktien und ' + F.MAX_FILTERS + ' Filter). Lösche hier einige und gleiche noch einmal ab.',
+    'konto/zu-gross': 'Deine Listen sind zu groß für das Konto. Lösche einige Aktien oder Listen.',
+    'konto/zu-viele': 'Browser und Konto haben zusammen zu viele Einträge (höchstens ' + W.MAX_LISTS + ' Listen mit je ' + W.MAX_TICKERS + ' Aktien und ' + F.MAX_FILTERS + ' Suchen). Lösche hier einige und gleiche noch einmal ab.',
     'konto/trades-zu-gross': 'Das Tagebuch ist zu groß für das Konto. Kürze Texte oder lösche alte Trades.',
     'konto/chart-zu-gross': 'Zeichnungen und Skripte sind zusammen zu groß für das Konto. Lösche im Chart einige davon.',
-    'konto/weg': 'Dieses Konto wurde gelöscht. Deine Listen und Filter bleiben in diesem Browser.'
+    'konto/weg': 'Dieses Konto wurde gelöscht. Deine Listen und Suchen bleiben in diesem Browser.'
   };
   function errorText(e) { var c = e && e.code; return TEXTS[c] || 'Das hat nicht geklappt' + (c ? ' (' + c + ')' : '') + '. Versuche es später noch einmal.'; }
 
@@ -146,7 +157,7 @@
         var now = snapshot(), next = merged;
         if (!same(now, before)) { next = p.merge(before, now, merged); again = true; }      /* während der Übertragung weitergearbeitet */
         setOwn(p, uid, merged);
-        if (!same(now, next)) p.write(next);
+        if (!same(bare(now), bare(next))) p.write(next);
       });
     }
     /* Alle Teile nacheinander. Scheitert einer, laufen die anderen trotzdem; gemeldet wird der erste Fehler. */

@@ -1,4 +1,4 @@
-/* Kandidaten und Backtest: zwei Seiten des Dashboards.
+/* Geprüfte Regeln und Backtest: zwei Seiten des Dashboards.
    Oben reine Textbausteine (in tests/strategies.test.js geprüft), unten das Zeichnen der Kurven im Browser. */
 (function (root, factory) {
   var node = typeof module === 'object' && module.exports;
@@ -9,7 +9,6 @@
   'use strict';
   function lab(html, key) { return I ? I.label(html, key) : html; }       /* Bezeichnung mit Info-Knopf */
 
-  var KIND = { swing: 'Swing', lang: 'Langfristig', kontrolle: 'Kontrolle' };
   var KIND_HEAD = { swing: 'Swing: Wochen bis drei Monate', lang: 'Langfristig: sechs Monate und länger', kontrolle: 'Kontrolle des Rechenkerns' };
   var VERDICT_TEXT = {
     gestuetzt: 'Besser als die Durchschnittsaktie in jedem Zeitabschnitt und statistisch auffällig, auch nach Abzug des Marktrisikos.',
@@ -68,18 +67,19 @@
   var CUR_SYM = { USD: '$', EUR: '€', GBP: '£', GBp: 'p', GBX: 'p', JPY: '¥' };
   function curSym(it) { var c = it.cur || (!it.ctry || it.ctry === 'US' ? 'USD' : ''); return CUR_SYM[c] || c; }
   function ccTag(it) { return it.ctry && it.ctry !== 'US' ? '<span class="cc">' + esc(it.ctry) + '</span>' : ''; }
-  /* Was bei einer Aktie zugleich zutrifft: je Regel ein Eintrag, bei Regeln über mehrere Durchschnitte jeder, der unter der Schwelle liegt. */
-  /* Was bei einem Mehrfach-Treffer zugleich zutrifft: jede ausgelöste Regel, und jede weitere, deren Bedingung heute gilt. */
-  function hitList(it, setups) {
-    var out = [];
-    function nameOf(key) { return setups[key] ? setups[key].name : key; }
-    (it.setups || []).forEach(function (s) {
-      var hits = (s.hits || []).filter(function (h) { return isNum(h[1]); });
-      /* Regel über mehrere Durchschnitte, und der Kurs liegt unter mehr als einem: jeden nennen. Sonst genügt der Name der Regel. */
-      if (hits.length >= 2) hits.forEach(function (h) { out.push(pct(h[1], 0) + ' unter dem ' + h[0]); });
-      else out.push(nameOf(s.key));
+  /* Wann eine Regel ausgelöst hat, und was der Kurs seither gemacht hat. */
+  function whenText(ago, date, since) {
+    return ago ? daysText(ago) + (isNum(since) ? ', seither ' + pct(since, 0, true) : '') : 'am ' + deDate(date, true);
+  }
+  /* Warum eine Aktie auf der Liste steht: jede ausgelöste Regel, und jede weitere, deren Bedingung heute gilt.
+     Bei einer Regel über mehrere Durchschnitte steht jeder dabei, unter dessen Schwelle der Kurs liegt. Bei einem genügt der Name der Regel. */
+  function reasons(it, setups) {
+    var out = (it.setups || []).map(function (s) {
+      var rule = setups[s.key] || {}, hits = (s.hits || []).filter(function (h) { return isNum(h[1]); });
+      return { name: hits.length >= 2 ? list(hits.map(function (h) { return pct(h[1], 0) + ' unter dem ' + h[0]; })) : rule.name || s.key, verdict: rule.verdict, label: rule.verdict_label,
+        when: whenText(isNum(s.days_ago) ? s.days_ago : it.days_ago, s.date || it.date, isNum(s.since) ? s.since : it.since) };
     });
-    (it.also || []).forEach(function (a) { out.push(nameOf(a.key) + ' (weiter erfüllt)'); });
+    (it.also || []).forEach(function (a) { var rule = setups[a.key] || {}; out.push({ name: rule.name || a.key, verdict: rule.verdict, label: rule.verdict_label, when: 'schon länger erfüllt' }); });
     return out;
   }
   function qualityNote(c) {
@@ -89,7 +89,7 @@
     if (rest) parts.push(rest + ' mit weniger Punkten');
     if (none) parts.push(none + ' ohne Score, weil Bilanzdaten fehlen');
     if (!n) return t;
-    var lead = ' ' + n.toLocaleString('de-AT') + (n === 1 ? ' weitere erfüllt eine Regel' : ' weitere erfüllen eine Regel');
+    var lead = ' ' + n.toLocaleString('de-DE') + (n === 1 ? ' weitere erfüllt eine Regel' : ' weitere erfüllen eine Regel');
     /* Nur ein Grund: gleich im Satz nennen. Die Klammer mit der Aufteilung braucht es erst bei zwei Gründen. */
     if (!none) return t + lead + (n === 1 ? ', hat aber weniger Punkte und bleibt' : ', haben aber weniger Punkte und bleiben') + ' deshalb draußen.';
     if (!rest) return t + lead + (n === 1 ? ', hat aber keinen Score, weil Bilanzdaten fehlen, und bleibt' : ', haben aber keinen Score, weil Bilanzdaten fehlen, und bleiben') + ' deshalb draußen.';
@@ -114,80 +114,60 @@
     if (unknown) t += unknown === n ? ', weil Schätzungen fehlen' : ', ' + unknown + ' davon, weil Schätzungen fehlen';
     return t + '.';
   }
-  function candRow(it, setups) {
-    var names = (it.setups || []).map(function (s) { return setups[s.key] ? setups[s.key].name : s.key; });
-    var multi = isNum(it.n_hits) && it.n_hits >= 2;
-    var best = (it.setups || []).map(function (s) { return setups[s.key]; }).filter(Boolean).sort(function (a, b) { return (a.verdict === 'gestuetzt' ? 0 : 1) - (b.verdict === 'gestuetzt' ? 0 : 1); })[0];
-    var first = (it.setups || [])[0] || {};
-    var when = it['new'] ? 'Auslöser am ' + deDate(it.date, true) : daysText(it.days_ago) + (isNum(it.since) ? ', seither ' + pct(it.since, 0, true) : '');
-    var h = '<button class="row' + (multi ? ' multi' : '') + '" type="button" data-t="' + esc(it.ticker) + '"><span class="l1"><span class="tk">' + esc(it.ticker) + ccTag(it) + '</span><span class="co">' + esc(it.name) + '</span>' +
-      (multi ? '<span class="tag v-multi">' + it.n_hits + ' Treffer</span>' : '') + (it['new'] ? '<span class="tag v-neu">neu</span>' : '') + '</span>';
-    h += '<span class="why">' + esc(list(names)) + ' · ' + esc(when) + '</span>';
-    if (multi) h += '<span class="hits"><b>Zugleich:</b> ' + esc(list(hitList(it, setups))) + '</span>';
-    h += '<span class="l2">';
-    function kvp(k, v) { if (v) h += '<span><span>' + k + '</span>' + v + '</span>'; }
-    kvp('Kurs', isNum(it.price) ? de(it.price, 2) + '\u00a0' + curSym(it) : '');
-    kvp(esc(first.what || '200-Wochen-Schnitt'), isNum(first.dist) ? pct(first.dist, 0, true) : isNum(it.dist200) ? pct(it.dist200, 0, true) : '');
+  function won(v) { return v === 'gestuetzt' || v === 'hinweis'; }                             /* Urteile, mit denen eine Regel von sich aus Kandidaten liefert */
+  /* Zusatz unter der Aktie: die Gründe, darunter die Zahlen, auf die es bei diesen Regeln ankommt. */
+  function candMore(it, setups) {
+    var first = (it.setups || [])[0] || {}, h = '<span class="why">' + (it['new'] ? '<span class="new">Neu</span>' : '') + reasons(it, setups).map(function (r) {
+      return esc(r.name) + (won(r.verdict) ? ' ' + tag(r.verdict, r.label) : '') + ' <em>' + esc(r.when) + '</em>';
+    }).join('<br>') + '</span><span class="facts">';
+    function fact(k, v) { if (v) h += '<span><em>' + esc(k) + '</em> ' + esc(v) + '</span>'; }
+    fact(first.what || '200-Wochen-Schnitt', isNum(first.dist) ? pct(first.dist, 0, true) : isNum(it.dist200) ? pct(it.dist200, 0, true) : '');
     /* Regeln ohne Abstand zu einem Durchschnitt (etwa die RSI-Divergenz): den Wochen-RSI dazuschreiben */
-    if ((it.setups || []).some(function (s) { return !isNum(s.dist); })) kvp('Wochen-RSI', isNum(it.rsi_w) ? de(it.rsi_w, 0) : '');
-    kvp('Qualität', it.quality !== null && it.quality !== undefined && it.q_n ? it.quality + '/' + it.q_n : '');
-    kvp('KGV +1', isNum(it.fpe1) && it.fpe1 > 0 ? de(it.fpe1, 1) : '');
-    kvp('zum Fair Value', isNum(it.upside) ? pct(it.upside, 0, true) : '');
-    h += '</span>';
-    if (best) h += '<span class="kind">' + esc(best.kind_label) + ' · im Test ' + esc(best.hold) + ' gehalten · ' + tag(best.verdict, best.verdict_label) + (best.chosen ? ' · eigene Regel' : '') + '</span>';
-    return h + '</button>';
+    if ((it.setups || []).some(function (s) { return !isNum(s.dist); })) fact('Wochen-RSI', isNum(it.rsi_w) ? de(it.rsi_w, 0) : '');
+    fact('Qualitätsscore', it.quality !== null && it.quality !== undefined && it.q_n ? it.quality + '/' + it.q_n : '');
+    fact('Erwartetes KGV', isNum(it.fpe1) && it.fpe1 > 0 ? de(it.fpe1, 1) : '');
+    fact('Abstand zum Fair Value', isNum(it.upside) ? pct(it.upside, 0, true) : '');
+    return h + '</span>';
+  }
+  function nearMore(it, setups) {
+    return '<span class="why">' + pct(it.dist, 1) + ' unter dem ' + esc(it.what) + ', Auslöser bei ' + pct(it.trigger) + '</span>' + (setups[it.key] ? '<span class="facts"><span><em>Regel</em> ' + esc(setups[it.key].name) + '</span></span>' : '');
+  }
+  /* Zeile ohne die Daten der Aktienliste: wenn eine Aktie der Kandidaten dort (noch) fehlt */
+  function bareRow(it, more) {
+    return '<button type="button" class="srow bare" data-t="' + esc(it.ticker) + '"><span class="who"><b>' + esc(it.ticker) + ccTag(it) + '</b><span>' + esc(it.name) + '</span></span><span class="val"><span class="num">' +
+      (isNum(it.price) ? de(it.price, 2) + '\u00a0' + esc(curSym(it)) : '') + '</span></span><span class="more">' + more + '</span></button>';
   }
 
-  function candidatesHtml(c, dataDate) {
-    if (!c) return '<div class="empty"><p>Für diesen Stand liegen noch keine Kandidaten vor.</p><p>Sie entstehen mit dem nächsten vollen Lauf.</p></div>';
-    var setups = {};
-    (c.setups || []).forEach(function (s) { setups[s.key] = s; });
-    var items = c.items || [], neu = items.filter(function (i) { return i['new']; }), act = items.filter(function (i) { return !i['new']; }), near = c.near || [];
-    var h = '<div class="page"><h2>Kandidaten vom ' + esc(deDate(c.date)) + '</h2>';
-    var own = (c.setups || []).some(function (s) { return s.chosen; });
-    h += '<p class="lead">Aktien, die eine Regel erfüllen, die im Backtest standgehalten hat' + (own ? ' oder die du selbst gewählt hast' : '') + '. Nach dem Auslöser bleibt eine Aktie ' + esc(c.window) +
-      ' Handelstage auf der Liste. Jeden Abend nach dem Lauf geht dieselbe Liste per E-Mail raus.</p>';
-    var nMulti = items.filter(function (i) { return isNum(i.n_hits) && i.n_hits >= 2; }).length;
-    h += '<dl class="kpis"><div><dt>' + lab('Neu', 'cand_new') + '</dt><dd>' + neu.length + '</dd></div><div><dt>' + lab('Weiter aktiv', 'cand_active') + '</dt><dd>' + act.length + '</dd></div>' +
-      '<div><dt>' + lab('Mehrfach-Treffer', 'multi') + '</dt><dd>' + nMulti + '</dd><small>mehrere Gründe zugleich</small></div>' +
-      '<div><dt>' + lab('Nah am Auslöser', 'cand_near') + '</dt><dd>' + near.length +
-      '</dd></div><div><dt>' + lab('Marktlage', 'market') + '</dt><dd>' + esc(marketWord(c.market)) + '</dd>' + (c.market && isNum(c.market.dd_avg) ? '<small>Durchschnittsaktie ' + (c.market.basis === 'sp500' ? 'im S&amp;P 500 ' : '') + pct(c.market.dd_avg) + ' unter 1-Jahres-Hoch</small>' : '') + '</div></dl>';
+  /* Seite »Geprüfte Regeln«. draw(eintrag, zusatz) zeichnet die Zeile einer Aktie wie überall sonst, oder gibt null zurück, wenn es sie nicht kennt. */
+  function candidatesHtml(c, dataDate, draw) {
+    if (!c) return '<div class="empty"><b>Noch keine Kandidaten</b><p>Sie entstehen mit dem nächsten täglichen Lauf.</p></div>';
+    var setups = {}, rules = c.setups || [], items = c.items || [], near = c.near || [], h = '<div class="page">';
+    rules.forEach(function (s) { setups[s.key] = s; });
+    function rows(arr, more) { return '<div class="group">' + arr.map(function (it) { var m = more(it, setups); return (draw && draw(it, m)) || bareRow(it, m); }).join('') + '</div>'; }
+    function group(title, key, arr, more) { return arr.length ? '<h2 class="gh"><span>' + lab(title, key) + '</span><span class="many">' + de(arr.length, 0) + '</span></h2>' + rows(arr, more) : ''; }
+    var own = rules.some(function (s) { return s.chosen; }), good = rules.filter(function (s) { return won(s.verdict); })[0];
+    h += '<p class="lead">Aktien, bei denen eine ' + (rules.length > 1 ? 'von ' + rules.length + ' Regeln' : 'Regel') + ' ausgelöst hat. Nach dem Auslöser bleiben sie ' + esc(c.window) + ' Handelstage auf der Liste.</p>';
+    if (own && good) h += '<p class="note">Regeln mit ' + tag(good.verdict, good.verdict_label) + ' lagen im Backtest vor der Durchschnittsaktie. Die übrigen sind zusätzlich aufgenommen, unabhängig vom Ergebnis im Test. Was jede Regel gebracht hat, steht unter der Liste.</p>';
+    if (dataDate && c.date && c.date !== dataDate) h += '<p class="callout">Die Kandidaten stammen vom ' + esc(deDate(c.date)) + ', die Kurse vom ' + esc(deDate(dataDate)) + '. Der nächste tägliche Lauf gleicht das aus.</p>';
     if (c.note) h += '<p class="callout">' + esc(c.note) + '</p>';
-    var qn = qualityNote(c);
-    if (qn) h += '<p class="callout">' + lab(esc(qn), 'cand_quality') + '</p>';
-    var mn = mcapNote(c);
-    if (mn) h += '<p class="callout">' + lab(esc(mn), 'cand_mcap') + '</p>';
-    var gn = growthNote(c);
-    if (gn) h += '<p class="callout">' + lab(esc(gn), 'cand_growth') + '</p>';
-    var bt = c.backtest || {};
-    if (isNum(c.n_stocks) && isNum(bt.n_tickers) && c.n_stocks > bt.n_tickers * 1.5) {
-      h += '<p class="callout">Gesucht wird in ' + c.n_stocks.toLocaleString('de-AT') + ' Aktien weltweit, geprüft wurden die Regeln an ' + bt.n_tickers.toLocaleString('de-AT') + ' Aktien des S&amp;P 500. ' +
-        'Ob sie an anderen Börsen genauso wirken, hat der Backtest nicht untersucht. Regeln mit Qualitätskriterien greifen nur bei Firmen mit zehn Jahren Bilanzhistorie, also bei US-Aktien.</p>';
+    h += group('Neu', 'cand_new', items.filter(function (i) { return i['new']; }), candMore) + group('Weiter dabei', 'cand_active', items.filter(function (i) { return !i['new']; }), candMore);
+    if (!items.length && !c.note) h += '<div class="group"><div class="empty"><b>Heute löst keine Regel aus</b><p>Das ist der Normalfall: Tiefe Abschläge sind selten.</p></div></div>';
+    h += group('Nah am Auslöser', 'cand_near', near, nearMore);
+
+    if (rules.length) {
+      h += '<h2 class="gh">Die Regeln</h2><div class="stlist">' + rules.map(function (s) {
+        var n = items.filter(function (i) { return (i.setups || []).concat(i.also || []).some(function (x) { return x.key === s.key; }); }).length;
+        return '<details class="st"><summary><span class="st-name">' + esc(s.name) + '</span>' + tag(s.verdict, s.verdict_label) + '<span class="st-num"><b class="num">' + n + '</b><small>Treffer</small></span></summary><div class="st-body"><p>' +
+          esc(s.rule) + '</p><p class="dim">' + esc(ruleSentence(s)) + ' ' + esc(survivorSentence(s.breakeven)) + (s.chosen ? ' Zusätzlich aufgenommen, unabhängig vom Urteil des Backtests.' : '') + '</p></div></details>';
+      }).join('') + '</div><p class="under"><button class="btn" type="button" data-view="backtest">Backtest aller Regeln ansehen</button></p>';
     }
-    if (dataDate && c.date && c.date !== dataDate) h += '<p class="callout">Die Kandidaten stammen vom ' + esc(deDate(c.date)) + ', die Kurse im Screener vom ' + esc(deDate(dataDate)) + '. Der nächste volle Lauf gleicht das aus.</p>';
-    function group(title, arr) {
-      if (!arr.length) return '';
-      return '<h3>' + title + '</h3><div class="rows cand">' + arr.map(function (it) { return candRow(it, setups); }).join('') + '</div>';
-    }
-    h += group('Neu', neu) + group('Weiter aktiv', act);
-    if (!items.length && !c.note) h += '<div class="empty"><p>Heute erfüllt keine Aktie eine der gestützten Regeln. Das ist der Normalfall: Tiefe Abschläge sind selten.</p></div>';
-    if (near.length) {
-      h += '<h3>Nah am Auslöser</h3><div class="rows cand">' + near.map(function (n) {
-        return '<button class="row" type="button" data-t="' + esc(n.ticker) + '"><span class="l1"><span class="tk">' + esc(n.ticker) + ccTag(n) + '</span><span class="co">' + esc(n.name) + '</span></span>' +
-          '<span class="why">' + pct(n.dist, 1) + ' unter dem ' + esc(n.what) + ', Auslöser bei ' + pct(n.trigger) + '</span><span class="kind">' +
-          (setups[n.key] ? 'Regel: ' + esc(setups[n.key].name) : '') + (n.quality !== null && n.quality !== undefined && n.q_n ? ' · Qualität ' + n.quality + '/' + n.q_n : '') + '</span></button>';
-      }).join('') + '</div>';
-    }
-    if ((c.setups || []).length) {
-      h += '<h3>Die Regeln dahinter</h3>';
-      c.setups.forEach(function (s) {
-        h += '<div class="rule"><p class="rule-name"><b>' + esc(s.name) + '</b> ' + tag(s.verdict, s.verdict_label) + '</p><p>' + esc(s.rule) + '</p><p class="dim">' +
-          esc(ruleSentence(s)) + ' ' + esc(survivorSentence(s.breakeven)) + (s.chosen ? ' Eigene Regel: Sie liefert Kandidaten, weil du es so eingestellt hast, unabhängig vom Urteil des Backtests.' : '') + '</p></div>';
-      });
-      h += '<p><button class="btn" type="button" data-view="backtest">Backtest ansehen</button></p>';
-    }
-    return h + '<p class="note">' + (c.mail ? 'E-Mail zu diesem Lauf: ' + esc(c.mail) + '. ' : '') +
-      'Automatische Auswertung öffentlicher Daten. Der Backtest kennt nur Firmen, die heute im Index sind, der gemessene Vorteil ist deshalb zu hoch. Keine Anlageberatung.</p></div>';
+    var must = [[qualityNote(c), 'cand_quality'], [mcapNote(c), 'cand_mcap'], [growthNote(c), 'cand_growth']].filter(function (x) { return x[0]; });
+    if (must.length) h += '<h2 class="gh">Was jede Aktie erfüllen muss</h2><ul class="limits">' + must.map(function (x) { return '<li>' + lab(esc(x[0]), x[1]) + '</li>'; }).join('') + '</ul>';
+    var bt = c.backtest || {}, wide = isNum(c.n_stocks) && isNum(bt.n_tickers) && c.n_stocks > bt.n_tickers * 1.5;
+    h += '<p class="note">' + (wide ? 'Gesucht wird in ' + de(c.n_stocks, 0) + ' Aktien weltweit, geprüft wurden die Regeln an ' + de(bt.n_tickers, 0) + ' Aktien des S&amp;P 500. Ob sie an anderen Börsen genauso wirken, hat der Backtest nicht untersucht. ' +
+      'Regeln mit Qualitätskriterien greifen nur bei Firmen mit zehn Jahren Bilanzhistorie, also bei US-Aktien. ' : '') + 'Der Backtest kennt nur Firmen, die heute im Index sind, der gemessene Vorteil ist deshalb zu hoch. Keine Anlageberatung.' +
+      (c.mail && !/^nicht eingerichtet/.test(c.mail) ? ' E-Mail zu diesem Lauf: ' + esc(c.mail) + '.' : '') + '</p>';
+    return h + '</div>';
   }
 
   /* ── Backtest ── */
@@ -200,9 +180,9 @@
   function strategyHtml(s, bench, chosen) {
     var t = s.trades || {}, st = s.stats || {}, b = bench || {}, ew = b.ew_stats || {};
     var h = '<details class="st" data-key="' + esc(s.key) + '"><summary><span class="st-name">' + esc(s.name) + '</span>' + tag(s.verdict.code, s.verdict.label) +
-      '<span class="st-num"><b class="num">' + signed(t.excess, 1) + '</b><small>Punkte je Kauf</small></span></summary><div class="st-body">';
+      '<span class="st-num"><b class="num">' + signed(t.excess, 1) + '</b></span></summary><div class="st-body">';
     h += '<p>' + esc(s.rule) + '</p><p class="dim">' + esc(VERDICT_TEXT[s.verdict.code] || '') + (s.verdict.feeds ? ' Diese Regel liefert Kandidaten.' : '') +
-      (chosen && !s.verdict.feeds ? ' Sie liefert trotzdem Kandidaten: als eigene Regel, unabhängig vom Urteil.' : '') +
+      (chosen && !s.verdict.feeds ? ' Sie liefert trotzdem Kandidaten: zusätzlich aufgenommen, unabhängig vom Urteil.' : '') +
       (s.note ? ' ' + esc(s.note) : '') + '</p>';
     h += '<dl class="kpis">' +
       '<div><dt>' + lab('Vorteil je Kauf', 'bt_excess') + '</dt><dd>' + signed(t.excess, 1) + ' Punkte</dd><small>t-Wert ' + de(t.t, 1) + ', besser als der Durchschnitt in ' + pct(t.beat) + ' der Fälle</small></div>' +
@@ -246,11 +226,13 @@
       '. Maßstab ist die Durchschnittsaktie im selben Zeitraum.</p>';
     h += '<h3>Ergebnis in Kürze</h3><ul class="findings">';
     VERDICT_ORDER.forEach(function (v) {
-      if (g[v[0]].length) h += '<li>' + tag(v[0], v[1]) + ' ' + esc(list(g[v[0]])) + '.</li>';
+      var names = g[v[0]];
+      /* Bei vielen Regeln hilft die Aufzählung nicht: Dann steht hier die Zahl, das Urteil trägt unten jede Regel selbst. */
+      if (names.length) h += '<li>' + tag(v[0], v[1]) + ' ' + (names.length > 6 ? names.length + ' Regeln. ' + esc(VERDICT_TEXT[v[0]]) : esc(list(names)) + '.') + '</li>';
     });
     var ownKeys = chosenKeys || [], own = S.filter(function (s) { return ownKeys.indexOf(s.key) >= 0 && !s.verdict.feeds; });
     h += '</ul><p>' + (feeds.length ? 'Kandidaten liefern: ' + esc(list(feeds.map(function (s) { return s.name; }))) + '.' : 'Keine Regel hat bestanden.') +
-      (own.length ? ' Dazu als eigene Regel, unabhängig vom Urteil: ' + esc(list(own.map(function (s) { return s.name; }))) + '.' : '') + '</p>';
+      (own.length ? ' Zusätzlich aufgenommen, unabhängig vom Urteil: ' + esc(list(own.map(function (s) { return s.name; }))) + '.' : '') + '</p>';
     if (feeds.some(function (s) { return s.group === 'Durchschnitte'; })) {
       h += '<p class="callout">Regeln, die tief gefallene Aktien kaufen, sind genau die, bei denen der Test am stärksten schönt: Er kennt nur Firmen, die bis heute im Index sind. ' +
         'Wer nach einem Absturz pleiteging, fehlt. Der wahre Vorteil ist kleiner als der gemessene.</p>';
@@ -260,9 +242,9 @@
       'Renditen mit Dividenden, ' + de(m.cost_pct, 2) + ' % Kosten je Kauf und Verkauf. „Punkte je Kauf“ ist die Rendite eines Kaufs minus die Rendite der Durchschnittsaktie über dieselben Tage. ' +
       'Der t-Wert misst den Abstand vom Zufall, ab etwa 2 gilt ein Ergebnis als auffällig.</p>';
     ['lang', 'swing', 'kontrolle'].forEach(function (kind) {
-      var part = S.filter(function (s) { return s.kind === kind; });
+      var part = S.filter(function (s) { return s.kind === kind; }).sort(function (a, b) { return ((b.trades || {}).excess || 0) - ((a.trades || {}).excess || 0); });
       if (!part.length) return;
-      h += '<h4>' + KIND_HEAD[kind] + '</h4><div class="stlist">' + part.map(function (s) { return strategyHtml(s, (r.bench || {})[s.start], ownKeys.indexOf(s.key) >= 0); }).join('') + '</div>';
+      h += '<h4 class="ends"><span>' + KIND_HEAD[kind] + '</span><small>Punkte je Kauf</small></h4><div class="stlist">' + part.map(function (s) { return strategyHtml(s, (r.bench || {})[s.start], ownKeys.indexOf(s.key) >= 0); }).join('') + '</div>';
     });
 
     if ((r.levels || []).length && H.length) {
@@ -348,8 +330,8 @@
   }
 
   return {
-    de: de, signed: signed, pct: pct, deDate: deDate, daysText: daysText, marketWord: marketWord, list: list, ruleSentence: ruleSentence,
-    esc: esc, survivorSentence: survivorSentence, hitList: hitList, qualityNote: qualityNote, mcapNote: mcapNote, growthNote: growthNote, candidatesHtml: candidatesHtml, backtestHtml: backtestHtml, verdictGroups: verdictGroups,
+    de: de, signed: signed, pct: pct, deDate: deDate, daysText: daysText, whenText: whenText, marketWord: marketWord, list: list, ruleSentence: ruleSentence,
+    esc: esc, survivorSentence: survivorSentence, reasons: reasons, qualityNote: qualityNote, mcapNote: mcapNote, growthNote: growthNote, candidatesHtml: candidatesHtml, backtestHtml: backtestHtml, verdictGroups: verdictGroups,
     curveConfig: curveConfig, mountBacktest: mountBacktest
   };
 });

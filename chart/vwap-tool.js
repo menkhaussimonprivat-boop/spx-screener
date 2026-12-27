@@ -1,7 +1,7 @@
 import { getDrawingType, registerDrawingType } from '@luxalgo/vela/plugin';
 
 // Velas „Verankerter VWAP“ rechnet fest mit dem Mittelkurs (H+L+C)/3. Diese Fassung ergänzt die Quelle und
-// kommt als zwei Werkzeuge mit Simons TradingView-Einstellungen, beide mit 1 Standardabweichung und Preisschild:
+// kommt als zwei Werkzeuge, beide mit 1 Standardabweichung und Preisschild:
 //   Low:  Quelle Tief, nur das untere Band sichtbar (grün)
 //   High: Quelle Hoch, nur das obere Band sichtbar (rot)
 

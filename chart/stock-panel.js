@@ -1,4 +1,4 @@
-import { api, el, fmtBig, fmtInt, fmtPct } from './util.js';
+import { api, el, fmtBig, fmtChange, fmtInt, fmtPct, icon, menu } from './util.js';
 import { OWNED } from './lists.js';
 import { directory } from './online.js';
 
@@ -22,13 +22,13 @@ function sourceNote() {
 export function mountStockPanel(ctx, body, { getInfo, infoCache, goTo, openSearch, openInsights, openTrade, lists, account, tickerOf }) {
     const box = el('section', { className: 'cs-box' });
     const listBox = el('div', {});
-    const root = el('div', { className: 'cs-panel' }, account, listBox, box, ONLINE ? sourceNote() : null);
+    const root = el('div', { className: 'cs-panel' }, listBox, box, account, ONLINE ? sourceNote() : null);
     body.append(root);
 
     let ticker = '';
     let run = 0;
     let off = [];
-    const row = (k, v, hint) => el('div', { className: 'cs-row', title: hint ?? '' }, el('span', {}, k), el('b', {}, v));
+    const row = (k, v, hint) => el('div', { className: 'cs-row' }, el('span', {}, k, hint ? el('small', {}, hint) : null), el('b', {}, v));
 
     async function paintInfo() {
         const mine = ++run;
@@ -39,7 +39,7 @@ export function mountStockPanel(ctx, body, { getInfo, infoCache, goTo, openSearc
             const vol = bars.at(-1)?.[5];
             const change = bars.length > 1 ? bars.at(-1)[4] / bars.at(-2)[4] - 1 : null;
             const day = bars.length ? new Date(bars.at(-1)[0]).toLocaleDateString('de-DE', { timeZone: 'UTC' }) : '';
-            const field = el('input', { type: 'text', inputMode: 'numeric', placeholder: 'Float selbst eintragen, z. B. 4.500.000', 'aria-label': 'Float selbst eintragen' });
+            const field = el('input', { type: 'text', inputMode: 'numeric', placeholder: 'z. B. 4.500.000', 'aria-label': 'Float selbst eintragen' });
             const save = async (value) => {
                 try {
                     infoCache.set(t, Promise.resolve(await api(`float/${encodeURIComponent(t)}`, { method: 'PUT', body: JSON.stringify({ float: value }) })));
@@ -53,20 +53,20 @@ export function mountStockPanel(ctx, body, { getInfo, infoCache, goTo, openSearc
                 if (value > 0) save(value); else ctx.toast('Bitte eine ganze Zahl eintragen.', 'error');
             } }, field, el('button', { type: 'submit' }, 'Speichern'));
             box.replaceChildren(...[
-                el('h2', {}, i.name),
-                el('p', { className: 'cs-sub' }, `${i.symbol} · ${i.exchange ?? ''} · ${i.currency ?? ''}`),
-                el('button', { type: 'button', title: 'Öffnet die Aktienseite im Screener: Qualität, Fair Value, Kennzahlen', onclick: () => openInsights(t) }, 'Insights im Screener öffnen'),
-                el('button', { type: 'button', title: 'Öffnet das Trading-Tagebuch im Screener mit dieser Aktie', onclick: () => openTrade(t) }, 'Trade eintragen'),
-                row('Kurs zum Vortag', change == null ? '–' : `${change >= 0 ? '+' : ''}${fmtPct(change)}`, 'Die Statuszeile im Chart zeigt dagegen die Veränderung seit Eröffnung'),
-                row('Float', fmtInt(i.float)),
-                i.float ? el('p', { className: `cs-src ${i.floatSource}` }, SOURCE[i.floatSource]) : null,
-                i.floatWarning ? el('p', { className: 'cs-src aktienanzahl' }, 'Achtung: Dieser Yahoo-Wert wirkt unplausibel. Bitte prüfen und unten selbst eintragen.') : null,
+                el('div', { className: 'cs-name' }, el('h2', {}, i.name), el('p', { className: 'cs-sub' }, [i.symbol, i.exchange, i.currency ? `in ${i.currency}` : ''].filter(Boolean).join(', '))),
+                el('div', { className: 'cs-acts' },
+                    el('button', { type: 'button', title: 'Öffnet die Aktienseite im Screener: Qualität, Fair Value, Kennzahlen', onclick: () => openInsights(t) }, 'Insights'),
+                    el('button', { type: 'button', title: 'Öffnet das Trading-Tagebuch im Screener mit dieser Aktie', onclick: () => openTrade(t) }, 'Trade eintragen')),
+                row('Kurs zum Vortag', fmtChange(change)),
+                row('Float', fmtInt(i.float), i.float ? SOURCE[i.floatSource] : null),
+                i.floatWarning ? el('p', { className: 'cs-warn' }, 'Dieser Wert von Yahoo wirkt unplausibel. Prüfe ihn und trage den Float unten selbst ein.') : null,
                 row('Aktien gesamt', fmtInt(i.sharesOutstanding)),
                 row('Float-Anteil', fmtPct(i.float / i.sharesOutstanding)),
-                row(`Volumen ${day}`, fmtInt(vol), 'Nur diese Börse'),
-                row('Umschlag des Floats', fmtPct(vol / i.float), 'Tagesvolumen dieser Börse geteilt durch den Float'),
-                row('Ø Volumen (3 Monate)', fmtBig(i.averageVolume)),
+                row('Volumen', fmtInt(vol), day ? `am ${day}, nur diese Börse` : null),
+                row('Umschlag des Floats', fmtPct(vol / i.float), 'Volumen geteilt durch Float'),
+                row('Volumen im Schnitt', fmtBig(i.averageVolume), 'letzte 3 Monate'),
                 i.delay ? row('Kursverzögerung', `${i.delay} Min.`) : null,
+                el('p', { className: 'cs-label' }, 'Float selbst eintragen'),
                 form,
                 i.floatSource === 'manuell' ? el('button', { type: 'button', className: 'cs-link', onclick: () => save(null) }, 'Eigenen Wert löschen') : null,
             ].filter(Boolean));
@@ -83,7 +83,7 @@ export function mountStockPanel(ctx, body, { getInfo, infoCache, goTo, openSearc
     const visible = () => [...new Map(shown.filter(isOpen).flatMap((l) => l.items).map((w) => [w.symbol, w])).values()];
 
     const showChange = (node, value) => {
-        node.textContent = value === undefined ? '…' : value == null ? '–' : `${value > 0 ? '+' : ''}${fmtPct(value)}`;
+        node.textContent = value === undefined ? '…' : fmtChange(value);
         node.className = `cs-chg${value > 0 ? ' up' : value < 0 ? ' down' : ''}`;
     };
     const item = (w, l) => {
@@ -91,20 +91,22 @@ export function mountStockPanel(ctx, body, { getInfo, infoCache, goTo, openSearc
         chg.dataset.symbol = w.symbol;
         showChange(chg, changes.get(w.symbol));
         const to = l.id === OWNED ? shown.find((x) => x.main && x.id !== OWNED)?.title ?? 'Watchlist' : 'Owned';
+        const more = el('button', { type: 'button', className: 'cs-more', 'aria-label': `Mehr zu ${w.symbol}`, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => menu(more, [
+            { label: `Nach „${to}“ verschieben`, icon: 'tausch', run: () => lists.swap(w.symbol, l.id) },
+            { label: `Aus „${l.title}“ entfernen`, icon: 'weg', danger: true, run: () => lists.remove(w.symbol, l.id) },
+        ]) }, icon('mehr'));
         return el('div', { className: `cs-item${w.symbol === ticker ? ' on' : ''}` },
-            el('button', { type: 'button', className: 'cs-go', title: w.name, onclick: () => goTo(w.symbol) }, el('b', {}, w.symbol), el('span', {}, w.name)), chg,
-            el('button', { type: 'button', className: 'cs-del', title: `Nach „${to}“ verschieben`, 'aria-label': `${w.symbol} nach ${to} verschieben`, onclick: () => lists.swap(w.symbol, l.id) }, '⇄'),
-            el('button', { type: 'button', className: 'cs-del', title: 'Entfernen', 'aria-label': `${w.symbol} aus ${l.title} entfernen`, onclick: () => lists.remove(w.symbol, l.id) }, '×'));
+            el('button', { type: 'button', className: 'cs-go', title: w.name, onclick: () => goTo(w.symbol) }, el('b', {}, w.symbol), el('span', {}, w.name)), chg, more);
     };
     function paintItems() {
         const scroll = new Map([...listBox.querySelectorAll('.cs-list')].map((n) => [n.dataset.id, n.querySelector('.cs-watch').scrollTop]));
         shown = lists.all();
         listBox.replaceChildren(...shown.map((l) => {
             const node = el('details', { className: 'cs-list', open: isOpen(l) },
-                el('summary', { className: 'cs-head' }, el('h3', {}, l.title, ' ', el('small', {}, String(l.items.length))),
-                    el('button', { type: 'button', 'aria-label': `Aktie zu ${l.title} hinzufügen`, onclick: (e) => { e.preventDefault(); openSearch(l.id); } }, '+ Aktie')),
+                el('summary', { className: 'cs-head' }, icon('auf'), el('h3', {}, l.title), el('small', {}, String(l.items.length)),
+                    el('button', { type: 'button', className: 'cs-round', title: 'Aktie hinzufügen', 'aria-label': `Aktie zu ${l.title} hinzufügen`, onclick: (e) => { e.preventDefault(); openSearch(l.id); } }, icon('plus'))),
                 el('div', { className: 'cs-watch' }, ...(l.items.length ? l.items.map((w) => item(w, l))
-                    : [el('p', { className: 'cs-note' }, l.id === OWNED || !l.main ? 'Noch leer. Mit „+ Aktie“ oder ⇄ füllen.' : 'Noch leer. Neu gesuchte Aktien landen automatisch hier.')])));
+                    : [el('p', { className: 'cs-note' }, l.id === OWNED || !l.main ? 'Noch leer. Füge mit dem Plus eine Aktie hinzu.' : 'Noch leer. Aktien, die du neu suchst, kommen von selbst hierher.')])));
             node.dataset.id = l.id;
             node.addEventListener('toggle', () => { if (isOpen(l) === node.open) return; open.set(l.id, node.open); if (node.open) loadChanges(); });
             return node;

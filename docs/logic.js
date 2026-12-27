@@ -8,8 +8,67 @@
   var DEFAULT_FILTER = {
     q: '', liste: '', region: '', land: '', sector: '', signals: [], sigMode: 'any', onlyNew: false, minSig: null,
     fvMethod: 'fv', minUpside: null, minQuality: null, peYear: 1, maxPe: null, minPeg: null, maxPeg: null, minRule40: null, minMagic12: null,
-    maxRsiW: null, below200: null, below50: null, below100: null, completeOnly: false
+    maxRsiW: null, below200: null, below50: null, below100: null, completeOnly: false,
+    rules: [], ruleMode: 'any', days: 10, growth: false, ranges: {}, net: null, netMode: 'min', netCut: 85
   };
+
+  /* Kennzahlen, die sich eingrenzen lassen: [Schlüssel, Name, Gruppe, Einheit, Schrittweite, Vorschlag von, Vorschlag bis, Besonderheiten].
+     lo und hi nennen das ältere Feld des Filters, das diese Grenze schon immer führt; alle anderen Grenzen stehen in filter.ranges. So bleiben alte
+     Lesezeichen und gespeicherte Filter gültig. pos: Ein negativer Wert ist hier nicht günstig, sondern ein Verlust, und erfüllt keine Grenze.
+     under: Name des Durchschnitts für „30 % unter …“, scale: Die Daten führen den Wert in dieser Größenordnung. */
+  var METRICS = [
+    ['quality', 'Qualitätsscore', 'Qualität', '', 1, 7, null, { lo: 'minQuality' }],
+    ['exp_ret', 'Renditeerwartung', 'Qualität', '%', 1, 10, null],
+    ['upside', 'Abstand zum Fair Value', 'Bewertung', '%', 5, 20, null, { lo: 'minUpside' }],
+    ['fpe_sel', 'Erwartetes KGV', 'Bewertung', '', 1, null, 15, { hi: 'maxPe', pos: 1 }],
+    ['pe_ttm', 'KGV aktuell', 'Bewertung', '', 1, null, 15, { pos: 1 }],
+    ['peg', 'PEG-Verhältnis', 'Bewertung', '', 0.1, null, 1, { lo: 'minPeg', hi: 'maxPeg' }],
+    ['ev_ebit', 'EV/EBIT', 'Bewertung', '', 1, null, 12, { pos: 1 }],
+    ['p_ocf', 'Kurs zu operativem Cashflow', 'Bewertung', '', 1, null, 10, { pos: 1 }],
+    ['p_fcf', 'Kurs zu Free Cashflow', 'Bewertung', '', 1, null, 15, { pos: 1 }],
+    ['fcf_yield', 'Cashflow-Rendite', 'Bewertung', '%', 0.5, 6, null],
+    ['tgt_upside', 'Abstand zum Kursziel', 'Bewertung', '%', 5, 20, null],
+    ['rev_fc', 'Umsatzwachstum erwartet', 'Wachstum', '%', 1, 8, null],
+    ['eps_fc', 'Gewinnwachstum erwartet', 'Wachstum', '%', 1, 10, null],
+    ['rev_cagr', 'Umsatzwachstum bisher', 'Wachstum', '%', 1, 8, null],
+    ['ebit_cagr', 'EBIT-Wachstum bisher', 'Wachstum', '%', 1, 8, null],
+    ['rule40', 'Rule of 40', 'Wachstum', '', 5, 40, null, { lo: 'minRule40' }],
+    ['roce', 'ROCE', 'Rentabilität', '%', 1, 15, null],
+    ['roe', 'Eigenkapitalrendite', 'Rentabilität', '%', 1, 15, null],
+    ['roic', 'ROIC', 'Rentabilität', '%', 1, 12, null],
+    ['roa', 'Gesamtkapitalrendite', 'Rentabilität', '%', 1, 6, null],
+    ['m_ebit', 'EBIT-Marge', 'Rentabilität', '%', 1, 15, null],
+    ['m_ni', 'Nettomarge', 'Rentabilität', '%', 1, 10, null],
+    ['m_fcf', 'Free-Cashflow-Marge', 'Rentabilität', '%', 1, 10, null],
+    ['nd_ebit', 'Nettoschulden zu EBIT', 'Bilanz', '', 0.5, null, 2],
+    ['debt_eq', 'Verschuldungsgrad', 'Bilanz', '%', 10, null, 100],
+    ['eq_ratio', 'Eigenkapitalquote', 'Bilanz', '%', 5, 40, null],
+    ['div_yield', 'Dividendenrendite', 'Ausschüttung', '%', 0.5, 3, null],
+    ['payout', 'Ausschüttungsquote', 'Ausschüttung', '%', 5, null, 70],
+    ['div_cagr5', 'Dividendenwachstum', 'Ausschüttung', '%', 1, 5, null],
+    ['div_streak', 'Erhöhungen in Folge', 'Ausschüttung', 'Jahre', 1, 5, null],
+    ['bb_yield', 'Rückkaufrendite', 'Ausschüttung', '%', 0.5, 2, null],
+    ['pay_yield', 'Ausschüttungsrendite', 'Ausschüttung', '%', 0.5, 4, null],
+    ['magic12', 'Magic Number 12', 'Ausschüttung', '', 1, 12, null, { lo: 'minMagic12' }],
+    ['sh_chg5', 'Veränderung der Aktienzahl', 'Ausschüttung', '%', 1, null, 0],
+    ['rsi_w', 'RSI auf Wochenbasis', 'Kurs und Technik', '', 1, null, 30, { hi: 'maxRsiW' }],
+    ['rsi_d', 'RSI auf Tagesbasis', 'Kurs und Technik', '', 1, null, 30],
+    ['sma200w_dist', 'Abstand zum 200-Wochen-Schnitt', 'Kurs und Technik', '%', 5, null, -20, { hi: 'below200', under: '200-Wochen-Schnitt' }],
+    ['sma50w_dist', 'Abstand zum 50-Wochen-Schnitt', 'Kurs und Technik', '%', 5, null, -20, { hi: 'below50', under: '50-Wochen-Schnitt' }],
+    ['sma100d_dist', 'Abstand zum 100-Tage-Schnitt', 'Kurs und Technik', '%', 5, null, -20, { hi: 'below100', under: '100-Tage-Schnitt' }],
+    ['hi52_dist', 'Abstand zum 52-Wochen-Hoch', 'Kurs und Technik', '%', 5, null, -30, { under: '52-Wochen-Hoch' }],
+    ['lo52_dist', 'Abstand zum 52-Wochen-Tief', 'Kurs und Technik', '%', 5, null, 10],
+    ['chg_1d', 'Veränderung zum Vortag', 'Kurs und Technik', '%', 1, null, -5],
+    ['chg_1m', 'Veränderung in einem Monat', 'Kurs und Technik', '%', 5, null, -15],
+    ['chg_1y', 'Veränderung in einem Jahr', 'Kurs und Technik', '%', 5, null, -30],
+    ['mcap_usd', 'Börsenwert', 'Größe', 'Mrd. $', 1, 1, null, { scale: 1e9 }],
+    ['rec_mean', 'Empfehlung der Analysten', 'Größe', '', 0.1, null, 2]
+  ].map(function (m) {
+    var x = m[7] || {};
+    return { key: m[0], name: m[1], group: m[2], unit: m[3], step: m[4], start: [m[5], m[6]], lo: x.lo || '', hi: x.hi || '', pos: !!x.pos, under: x.under || '', scale: x.scale || 1 };
+  });
+  var METRIC = Object.create(null);
+  METRICS.forEach(function (m) { METRIC[m.key] = m; });
 
   var FV_METHODS = [
     ['fv', 'Median aller Methoden'], ['fv_pe', 'Gewinn'], ['fv_ebit', 'EBIT'],
@@ -102,6 +161,63 @@
     return v === undefined ? null : v;
   }
 
+  /* Grenzen einer Kennzahl lesen und setzen, gleich in welchem Feld sie stehen: [von, bis], null = offen.
+     Die älteren Felder below200, below50 und below100 zählen in die andere Richtung: 30 heißt mindestens 30 % darunter, also höchstens −30 %. */
+  function rangeOf(f, key) {
+    var m = METRIC[key], r = f.ranges[key] || [null, null], lo = m.lo ? f[m.lo] : null, hi = m.hi ? f[m.hi] : null;
+    if (hi !== null && m.under) hi = -hi || 0;                                     /* aus −0 wird 0 */
+    return [lo === null ? r[0] : lo, hi === null ? r[1] : hi];
+  }
+  function setRange(f, key, lo, hi) {
+    var m = METRIC[key], r = [num(lo), num(hi)];
+    if (m.lo) { f[m.lo] = r[0]; r[0] = null; }
+    if (m.hi) {
+      var old = r[1] !== null && m.under ? (r[1] <= 0 ? -r[1] || 0 : null) : r[1];   /* „höchstens 10 % darüber“ kennt das alte Feld nicht */
+      f[m.hi] = old;
+      if (old !== null) r[1] = null;
+    }
+    if (r[0] === null && r[1] === null) delete f.ranges[key]; else f.ranges[key] = r;
+    return f;
+  }
+  /* Alle Kennzahlen mit mindestens einer Grenze, in der Reihenfolge der Tabelle. */
+  function rangesOf(f) {
+    return METRICS.map(function (m) { var r = rangeOf(f, m.key); return { key: m.key, lo: r[0], hi: r[1] }; }).filter(function (r) { return r.lo !== null || r.hi !== null; });
+  }
+  function inRange(row, key, r, f) {
+    var m = METRIC[key], v = m ? num(value(row, key, f)) : null;
+    if (v === null || (m.pos && v <= 0)) return false;
+    v /= m.scale;
+    return (r[0] === null || v >= r[0]) && (r[1] === null || v <= r[1]);
+  }
+
+  /* ── Spinnennetz als Filter ──
+     net: je Achse (AXES) ein Prozentrang oder null = diese Achse ist egal. „min“: auf jeder gesetzten Achse mindestens dieser Rang.
+     „like“: Aktien mit ähnlichem Profil. Die Übereinstimmung ist 100 minus der mittlere (quadratische) Abstand der Ränge. */
+  function netSet(net) { return !!net && net.some(function (v) { return v !== null; }); }
+  function netScore(row, net) {
+    var sum = 0, n = 0;
+    for (var i = 0; i < AXES.length; i++) {
+      if (net[i] === null) continue;
+      var v = AXES[i].rank(row);
+      if (v === null) return null;                                                 /* ohne Wert auf einer gefragten Achse ist kein Vergleich möglich */
+      sum += (v - net[i]) * (v - net[i]); n++;
+    }
+    return n ? 100 - Math.sqrt(sum / n) : null;
+  }
+  function netMatches(row, net, mode, cut) {
+    if (mode === 'like') { var s = netScore(row, net); return s !== null && s >= cut; }
+    for (var i = 0; i < AXES.length; i++) {
+      if (net[i] === null) continue;
+      var v = AXES[i].rank(row);
+      if (v === null || v < net[i]) return false;
+    }
+    return true;
+  }
+  /* Auslöser der gewählten Regeln innerhalb des Zeitfensters. row.hits hängt die Seite aus hits.json an: [{ key, ago, date, since }]. */
+  function ruleHits(row, f) {
+    return (row.hits || []).filter(function (h) { return h.ago < f.days && f.rules.indexOf(h.key) >= 0; });
+  }
+
   function matches(row, f) {
     if (f.q) {
       var q = f.q.trim().toLowerCase();
@@ -139,6 +255,14 @@
     if (f.below50 !== null && (num(row.sma50w_dist) === null || row.sma50w_dist > -f.below50)) return false;
     if (f.below100 !== null && (num(row.sma100d_dist) === null || row.sma100d_dist > -f.below100)) return false;
     if (f.completeOnly && !(row.q_n === 10 && (row.fv_n || 0) >= 3)) return false;
+    if (f.growth && row.fc_up !== 1) return false;                                 /* fehlt eine Schätzung, ist das Wachstum nicht belegt */
+    for (var key in f.ranges) if (!inRange(row, key, f.ranges[key], f)) return false;
+    if (netSet(f.net) && !netMatches(row, f.net, f.netMode, f.netCut)) return false;
+    if (f.rules.length) {
+      var got = Object.create(null), count = 0;
+      ruleHits(row, f).forEach(function (h) { if (!got[h.key]) { got[h.key] = 1; count++; } });
+      if (f.ruleMode === 'all' ? count < f.rules.length : count === 0) return false;
+    }
     return true;
   }
 
@@ -162,8 +286,10 @@
   function activeCount(f) {
     var n = 0;
     Object.keys(DEFAULT_FILTER).forEach(function (k) {
-      if (k === 'sigMode' || k === 'fvMethod' || k === 'peYear') return;
+      if (k === 'sigMode' || k === 'fvMethod' || k === 'peYear' || k === 'ruleMode' || k === 'days' || k === 'netMode' || k === 'netCut') return;
       var v = f[k], d = DEFAULT_FILTER[k];
+      if (k === 'ranges') { n += Object.keys(v).length; return; }
+      if (k === 'net') { if (netSet(v)) n++; return; }
       if (Array.isArray(d) ? v.length > 0 : v !== d) n++;
     });
     return n;
@@ -171,6 +297,9 @@
 
   /* Zustand in der Adresszeile, damit sich eine Filterung als Lesezeichen speichern lässt. */
   var NUM_KEYS = ['minSig', 'minUpside', 'minQuality', 'maxPe', 'minPeg', 'maxPeg', 'minRule40', 'minMagic12', 'maxRsiW', 'below200', 'below50', 'below100'];
+
+  /* Schlüssel, die ältere Fassungen dieses Programms nicht kennen und beim Speichern wegwerfen (siehe account.js). */
+  var NEW_KEYS = ['regeln', 'regelart', 'tage', 'prognose', 'werte', 'netz', 'netzart', 'netzab'];
 
   function encodeState(s) {
     var f = s.filter, out = [];
@@ -187,6 +316,19 @@
     if (f.fvMethod !== 'fv') add('fvm', f.fvMethod);
     if (f.peYear !== 1) add('jahr', f.peYear);
     NUM_KEYS.forEach(function (k) { if (f[k] !== null) add(k, f[k]); });
+    if (f.rules.length) {
+      add('regeln', f.rules.join(','));
+      if (f.ruleMode !== 'any') add('regelart', 'alle');
+      if (f.days !== DEFAULT_FILTER.days) add('tage', f.days);
+    }
+    if (f.growth) add('prognose', 1);
+    var limits = METRICS.filter(function (m) { return f.ranges[m.key]; });
+    if (limits.length) add('werte', limits.map(function (m) { return m.key + ':' + f.ranges[m.key].map(function (x) { return x === null ? '' : x; }).join(':'); }).join(','));
+    if (netSet(f.net)) {
+      add('netz', f.net.map(function (v) { return v === null ? '' : v; }).join(','));
+      if (f.netMode === 'like') { add('netzart', 'aehnlich'); if (f.netCut !== DEFAULT_FILTER.netCut) add('netzab', f.netCut); }
+    }
+    if (s.search) add('suche', s.search);     /* gewählte Kandidaten-Suche */
     if (s.watch) add('wl', s.watch);          /* gewählte Watchlist (ihre Kennung gilt nur in diesem Browser) */
     if (s.view && s.view !== 'signale') add('ansicht', s.view);
     if (s.sortKey) add('sort', s.sortKey + ':' + (s.sortDir || 'desc'));
@@ -212,6 +354,22 @@
       else if (k === 'fvm') { if (FV_METHODS.some(function (m) { return m[0] === v; })) f.fvMethod = v; }
       else if (k === 'jahr') { var y = parseInt(v, 10); if (y >= 1 && y <= 5) f.peYear = y; }
       else if (NUM_KEYS.indexOf(k) >= 0) { var n = parseFloat(v); if (isFinite(n)) f[k] = n; }
+      else if (k === 'regeln') f.rules = v.split(',').filter(function (r, j, all) { return /^[a-z0-9_]{1,40}$/.test(r) && all.indexOf(r) === j; }).slice(0, 60);
+      else if (k === 'regelart') f.ruleMode = v === 'alle' ? 'all' : 'any';
+      else if (k === 'tage') { var t = parseInt(v, 10); if (t >= 1 && t <= 30) f.days = t; }
+      else if (k === 'prognose') f.growth = true;
+      else if (k === 'werte') v.split(',').forEach(function (part) {
+        var p = part.split(':'), lo = parseFloat(p[1]), hi = parseFloat(p[2]);
+        if (METRIC[p[0]] && (isFinite(lo) || isFinite(hi))) f.ranges[p[0]] = [isFinite(lo) ? lo : null, isFinite(hi) ? hi : null];
+      });
+      else if (k === 'netz') {
+        var net = v.split(',').slice(0, AXES.length).map(function (x) { var y = parseInt(x, 10); return y >= 0 && y <= 100 ? y : null; });
+        while (net.length < AXES.length) net.push(null);
+        f.net = netSet(net) ? net : null;
+      }
+      else if (k === 'netzart') f.netMode = v === 'aehnlich' ? 'like' : 'min';
+      else if (k === 'netzab') { var cut = parseInt(v, 10); if (cut >= 50 && cut <= 99) f.netCut = cut; }
+      else if (k === 'suche') { if (/^[a-z0-9]{1,24}$/.test(v)) s.search = v; }
       else if (k === 'wl') { if (/^[a-z0-9]{1,24}$/.test(v)) s.watch = v; }     /* fehlt der Schlüssel, bleibt der Zustand ohne watch */
       else if (k === 'ansicht') s.view = v;
       else if (k === 'sort') { var p = v.split(':'); s.sortKey = p[0] || null; s.sortDir = p[1] === 'asc' ? 'asc' : 'desc'; }
@@ -219,12 +377,19 @@
     return s;
   }
 
+  /* Teilt die Kurzschrift in das, was ältere Fassungen verstehen, und das, was sie wegwerfen: { old, ext }. */
+  function splitState(text) {
+    var old = [], ext = [];
+    String(text || '').split('&').forEach(function (p) { if (p) (NEW_KEYS.indexOf(p.split('=')[0]) >= 0 ? ext : old).push(p); });
+    return { old: old.join('&'), ext: ext.join('&') };
+  }
+
   /* Zahlen im deutschen Format. Fehlende Werte als Halbgeviertstrich. */
   function fmt(x, digits) {
     var v = num(x);
     if (v === null) return '–';
     var d = digits === undefined ? 1 : digits;
-    return v.toLocaleString('de-AT', { minimumFractionDigits: d, maximumFractionDigits: d });
+    return v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
   }
   function fmtPct(x, digits, signed) {
     var v = num(x);
@@ -352,6 +517,8 @@
     REGIONS: REGIONS, regionOf: regionOf, ctryOf: ctryOf, countryName: countryName, curSym: curSym, curOf: curOf, curWord: curWord,
     unpack: unpack, fileKey: fileKey, yahooSymbol: yahooSymbol, tvSymbol: tvSymbol,
     median: median, medianOf: medianOf, peersOf: peersOf, largest: largest, AXES: AXES, radarValues: radarValues, radarMedian: radarMedian,
-    takeaways: takeaways, PEER_MIN: PEER_MIN
+    takeaways: takeaways, PEER_MIN: PEER_MIN,
+    METRICS: METRICS, METRIC: METRIC, rangeOf: rangeOf, setRange: setRange, rangesOf: rangesOf,
+    netSet: netSet, netScore: netScore, ruleHits: ruleHits, splitState: splitState
   };
 });

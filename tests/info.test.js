@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const I = require('../docs/info.js');
+const L = require('../docs/logic.js');
 
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'docs', f), 'utf8');
 
@@ -21,17 +22,21 @@ test('jede Erklärung hat eine Überschrift und sagt in wenigen Sätzen, wie ger
 });
 
 test('jede Spalte der Tabelle hat eine Erklärung', () => {
-  const html = read('index.html');
-  const block = html.slice(html.indexOf('var COL = {'), html.indexOf('var VIEWS = {'));
+  const src = read('stocks.js');
+  const block = src.slice(src.indexOf('var COL = {'), src.indexOf('var VIEWS = {'));
   const cols = [...block.matchAll(/^\s{4}([a-z_0-9]+): \{ label:/gm)].map((m) => m[1]);
   assert.ok(cols.length >= 35);
   cols.forEach((k) => assert.ok(I.has(k), `Spalte ${k} ohne Erklärung`));
-  assert.ok(!/ tip: '/.test(block));                                          // die alten Kurzhinweise sind in das Glossar gewandert
+});
+
+test('jede Kennzahl, nach der sich filtern lässt, hat eine Erklärung', () => {
+  const missing = L.METRICS.map((m) => m.key).filter((k) => !I.has(k));
+  assert.deepStrictEqual(missing, []);
 });
 
 test('jeder Schlüssel, den Aktienseite, Kandidaten und Backtest nennen, ist im Glossar', () => {
   const used = new Set();
-  ['stock.js', 'strategies.js', 'index.html', 'macro.js'].forEach((f) => {
+  ['stock.js', 'strategies.js', 'macro.js', 'combos.js', 'detail.js', 'stocks.js', 'finder.js', 'netpage.js'].forEach((f) => {
     const src = read(f);
     for (const m of src.matchAll(/\blab\((?:[^()]|\([^()]*\))*?, '([a-z_0-9]+)'\)/g)) used.add(m[1]);
     for (const m of src.matchAll(/\binfo\('([a-z_0-9]+)'\)/g)) used.add(m[1]);

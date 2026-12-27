@@ -1,9 +1,9 @@
-import { el } from './util.js';
+import { ask, el, icon } from './util.js';
 
 // Anmeldung mit Google: Zeile im Panel „Watchlist & Float“ und ein Fenster mit den Einzelheiten.
 export function createAccount(session, diary, { onLogin, onLogout }) {
     const line = el('div', { className: 'cs-account' });
-    const dialog = el('dialog', { className: 'cs-search cs-konto', 'aria-label': 'Konto' });
+    const dialog = el('dialog', { className: 'cs-konto', 'aria-label': 'Konto' });
     document.body.append(dialog);
     dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
     dialog.addEventListener('keydown', (e) => e.stopPropagation()); // sonst reagieren die Tasten des Charts
@@ -19,11 +19,11 @@ export function createAccount(session, diary, { onLogin, onLogout }) {
         session.load().catch(() => { /* die Meldung steht im Fenster */ });
     }
     async function logout() {
-        const ask = () => confirm('Die letzten Änderungen sind noch nicht im Konto gespeichert. Trotzdem abmelden? Dann gehen sie verloren.');
+        const lose = () => ask({ title: 'Trotzdem abmelden?', text: 'Die letzten Änderungen sind noch nicht im Konto gespeichert und gehen dann verloren.', ok: 'Abmelden', danger: true });
         const saved = ONLINE || await diary.sync(); // online gehören die Trades zur Sitzung
-        if (!saved && !ask()) return;
+        if (!saved && !await lose()) return;
         let r = await session.signOut(!saved);
-        if (r === 'offen' && ask()) r = await session.signOut(true);
+        if (r === 'offen' && await lose()) r = await session.signOut(true);
         if (r === true && ONLINE) { onLogout(); return; }
         if (r === true) await diary.clear();
         if (r === true) { note = 'Du bist abgemeldet.'; paint(); }
@@ -36,7 +36,7 @@ export function createAccount(session, diary, { onLogin, onLogout }) {
         const text = ONLINE ? (s.user ? [
             p(`Angemeldet als ${s.user.name || s.user.email}. Stand: ${sync}.`),
             p('Watchlists, Trades, Zeichnungen, Pine-Skripte und Layout sind auf jedem Gerät da, auf dem du dich anmeldest. Rechner und Handy haben je ein eigenes Layout. Beim Abmelden verschwindet alles aus diesem Browser, im Konto bleibt es.', 'cs-note'),
-            p('Konto löschen: im Screener unter „Konto“.', 'cs-note'),
+            p('Löschen kannst du das Konto im Screener, unter deinem Namen.', 'cs-note'),
         ] : [
             p('Mit deinem Google-Konto sind Watchlists, Trades, Zeichnungen, Pine-Skripte und Layout auf jedem Gerät da.'),
             p('Beim ersten Anmelden kommt das, was in diesem Browser liegt, ins Konto dazu. Gespeichert wird bei Firebase, einem Dienst von Google.', 'cs-note'),
@@ -50,8 +50,8 @@ export function createAccount(session, diary, { onLogin, onLogout }) {
         const acts = s.user
             ? [button('Jetzt abgleichen', () => { session.sync(); diary?.sync(); }), button('Abmelden', logout)]
             : [button(s.loaded || s.message ? 'Mit Google anmelden' : 'Wird geladen …', () => { onLogin(); session.signIn(); }, { className: 'main', disabled: !s.loaded })];
-        dialog.replaceChildren(el('div', { className: 'cs-panel' }, el('h2', {}, s.user ? 'Dein Konto' : 'Anmelden'),
-            note ? p(note) : null, ...[s.message, s.user && diary?.message()].filter(Boolean).map((m) => p(m, 'cs-src aktienanzahl')), ...text, el('div', { className: 'cs-acts' }, ...acts, button('Schließen', () => dialog.close()))));
+        dialog.replaceChildren(...[el('div', { className: 'cs-sheet-h' }, el('h2', {}, s.user ? 'Dein Konto' : 'Anmelden'), el('button', { type: 'button', className: 'cs-round', 'aria-label': 'Schließen', onclick: () => dialog.close() }, icon('zu'))),
+            note ? p(note) : null, ...[s.message, s.user && diary?.message()].filter(Boolean).map((m) => p(m, 'cs-warn')), ...text, el('div', { className: 'cs-acts' }, ...acts)].filter(Boolean));
     }
     document.addEventListener('cs:account', paint);
     paint();

@@ -14,7 +14,7 @@ export function takeOver(finish) {
             await finish();
             channel.postMessage('fertig');
             channel.close();
-            document.body.append(el('div', { className: 'cs-away' }, el('p', {}, 'Die Charts sind jetzt in einem anderen Tab offen.'), el('button', { type: 'button', onclick: () => location.reload() }, 'Hier weiterarbeiten')));
+            document.body.append(el('div', { className: 'cs-away' }, el('h2', {}, 'In einem anderen Tab geöffnet'), el('p', {}, 'Die Charts laufen immer nur in einem Tab.'), el('button', { type: 'button', className: 'main', onclick: () => location.reload() }, 'Hier weiterarbeiten')));
         };
         channel.postMessage('neu');
     });

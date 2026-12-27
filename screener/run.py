@@ -514,6 +514,7 @@ def write_outputs(rows: list[dict], meta: dict, cfg: dict, details: dict[str, di
         f["new_sig"] = ";".join(r.get("new_sig") or [])
         f["notes"] = " | ".join(r.get("notes") or [])
         f.pop("sig_age", None)
+        f.pop("spark", None)                                      # nur für die kleine Linie im Dashboard, in einer Tabelle sinnlos
         flat.append(f)
     df = pd.DataFrame(flat)
     cols = [c for c in BASE_COLS if c in df.columns] + [c for c in df.columns if c not in BASE_COLS]

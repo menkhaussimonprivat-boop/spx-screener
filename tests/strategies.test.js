@@ -1,4 +1,4 @@
-/* Textbausteine der Seiten Kandidaten und Backtest. Aufruf: node --test tests/ */
+/* Textbausteine der Seiten Geprüfte Regeln und Backtest. Aufruf: node --test tests/ */
 const test = require('node:test');
 const assert = require('node:assert');
 const X = require('../docs/strategies.js');
@@ -52,18 +52,20 @@ test('Satz zur Regel nennt Vorteil, Marktrisiko und Verluste', () => {
 
 test('Kandidatenseite: Gruppen, maskierte Namen, Hinweis bei altem Stand', () => {
   const h = X.candidatesHtml(cand, '2026-11-27');
-  assert.ok(h.indexOf('<h3>Neu</h3>') < h.indexOf('<h3>Weiter aktiv</h3>'));
+  assert.ok(h.indexOf('data-info="cand_new"') > 0 && h.indexOf('data-info="cand_new"') < h.indexOf('data-info="cand_active"') && h.indexOf('data-info="cand_active"') < h.indexOf('data-info="cand_near"'));
+  assert.ok(h.indexOf('data-t="NEU"') < h.indexOf('data-t="AB&lt;C"'));                 // Neues steht vor dem, was schon länger dabei ist
   assert.ok(h.includes('data-t="AB&lt;C"') && h.includes('Firma &amp; &lt;Co&gt;') && !h.includes('<Co>'));
   assert.ok(h.includes('seit 4 Handelstagen, seither +1'));
   assert.ok(h.includes('49,5' + NB + '% unter dem 50-Wochen-Schnitt, Auslöser bei 50' + NB + '%'));
   assert.ok(h.includes('data-view="backtest"'));
   assert.ok(!h.includes('Die Kandidaten stammen vom'));
   assert.ok(X.candidatesHtml(cand, '2026-11-30').includes('Die Kandidaten stammen vom 27.11.2026'));
-  assert.ok(X.candidatesHtml(null).includes('noch keine Kandidaten'));
-  assert.ok(X.candidatesHtml(Object.assign({}, cand, { mail: 'gesendet' })).includes('E-Mail zu diesem Lauf: gesendet.'));
-  assert.ok(!h.includes('selbst gewählt') && !h.includes('eigene Regel'));
+  assert.ok(X.candidatesHtml(null).includes('Noch keine Kandidaten'));
+  assert.ok(X.candidatesHtml(Object.assign({}, cand, { mail: 'gesendet an 1 Empfänger' })).includes('E-Mail zu diesem Lauf: gesendet an 1 Empfänger.'));
+  assert.ok(!X.candidatesHtml(Object.assign({}, cand, { mail: 'nicht eingerichtet (Secrets SMTP_USER und SMTP_PASSWORD fehlen)' })).includes('E-Mail'));   // geht nur den Betreiber etwas an
+  assert.ok(!h.includes('usätzlich aufgenommen'));
   const none = X.candidatesHtml({ date: '2026-11-27', window: 10, setups: [setup], items: [], near: [] });
-  assert.ok(none.includes('Heute erfüllt keine Aktie'));
+  assert.ok(none.includes('Heute löst keine Regel aus'));
 });
 
 const strat = (key, code, extra) => Object.assign({ key, name: 'Regel ' + key, kind: 'lang', rule: 'Regeltext', start: '2006-01-03', end: '2026-11-27', n_trades: 100, exposure: 34, hold: '12 Monate',
@@ -75,21 +77,38 @@ const report = { meta: { n_strategies: 2, n_tickers: 499, start: '2006-01-03', t
   signals: [{ code: 'vh_s1_d', label: 'S1 <Tag>', n: 20390, h: { '1 Monat': { excess: 0.04, t: 0.6, win: 58 }, '12 Monate': { excess: -3.2, t: -2.5, win: 68 } } }],
   levels: [{ avg: '200-Wochen-Schnitt', pct: 50, n: 288, h: { '12 Monate': { excess: 26.6, t: 2.6, n: 280 } } }] };
 
-test('Eigene Regel: Kandidaten trotz Urteil, ehrlich beschriftet', () => {
+test('Zeile einer Aktie: gezeichnet wird sie von der Seite, ohne Daten der Aktienliste als einfache Zeile', () => {
+  const seen = [];
+  const h = X.candidatesHtml(cand, '2026-11-27', (it, more) => { seen.push(it.ticker); return it.ticker === 'NEU' ? '<i>gezeichnet ' + more + '</i>' : null; });
+  assert.deepStrictEqual(seen, ['NEU', 'AB<C', 'NAH']);
+  assert.ok(h.includes('<i>gezeichnet <span class="why"><span class="new">Neu</span>Regel A <span class="tag v-hinweis">Hinweis</span>'));
+  assert.ok(h.includes('class="srow bare" data-t="AB&lt;C"') && !h.includes('data-t="NEU"'));
+});
+
+test('Zusätzlich aufgenommene Regel: Kandidaten trotz Urteil, ehrlich beschriftet', () => {
   const div = Object.assign({}, setup, { key: 'lt_div_w', name: 'RSI-Divergenz (Woche)', hold: '6 Monate', verdict: 'kein_vorteil', verdict_label: 'Kein Vorteil',
     chosen: true, excess: 0.3, alpha: 0.3, beta: 1.0, avg: 7.6, breakeven: null });
   const it = { ticker: 'DIV', name: 'Divergenz AG', price: 50, dist200: 12.4, rsi_w: 41.6, quality: 7, q_n: 10, days_ago: 0, date: '2026-11-27', since: 0, new: true,
     setups: [{ key: 'lt_div_w', date: '2026-11-27', days_ago: 0, dist: null, what: '' }] };
   const h = X.candidatesHtml({ date: '2026-11-27', window: 10, market: null, setups: [setup, div], items: [it, item], near: [] }, '2026-11-27');
-  assert.ok(h.includes('die im Backtest standgehalten hat oder die du selbst gewählt hast'));
-  assert.ok(h.includes('<span>Wochen-RSI</span>42') && h.includes('<span>200-Wochen-Schnitt</span>+12'));
-  assert.ok(h.includes('<span class="tag v-kein_vorteil">Kein Vorteil</span> · eigene Regel'));
-  assert.ok(h.includes('Eigene Regel: Sie liefert Kandidaten, weil du es so eingestellt hast'));
-  assert.strictEqual(h.split('<span>Wochen-RSI</span>').length, 2);          // nur bei der Regel ohne Abstand zu einem Durchschnitt
+  assert.ok(h.includes('eine von 2 Regeln ausgelöst hat'));
+  assert.ok(h.includes('Regeln mit <span class="tag v-hinweis">Hinweis</span> lagen im Backtest vor der Durchschnittsaktie. Die übrigen sind zusätzlich aufgenommen'));
+  assert.ok(h.includes('<em>Wochen-RSI</em> 42') && h.includes('<em>200-Wochen-Schnitt</em> +12'));
+  assert.ok(h.includes('RSI-Divergenz (Woche) <em>am 27.11.</em>'));                       // ohne Zeichen: kein Vorteil im Test
+  assert.ok(h.includes('<span class="tag v-kein_vorteil">Kein Vorteil</span>'));            // bei der Regel selbst steht das Urteil
+  assert.ok(h.includes('Zusätzlich aufgenommen, unabhängig vom Urteil des Backtests.'));
+  assert.strictEqual(h.split('<em>Wochen-RSI</em>').length, 2);              // nur bei der Regel ohne Abstand zu einem Durchschnitt
   const b = X.backtestHtml(report, ['b', 'a']);
-  assert.ok(b.includes('Kandidaten liefern: Regel a. Dazu als eigene Regel, unabhängig vom Urteil: Regel b.'));
-  assert.ok(b.includes('Sie liefert trotzdem Kandidaten: als eigene Regel, unabhängig vom Urteil.'));
-  assert.ok(!X.backtestHtml(report).includes('eigene Regel'));
+  assert.ok(b.includes('Kandidaten liefern: Regel a. Zusätzlich aufgenommen, unabhängig vom Urteil: Regel b.'));
+  assert.ok(b.includes('Sie liefert trotzdem Kandidaten: zusätzlich aufgenommen, unabhängig vom Urteil.'));
+  assert.ok(!X.backtestHtml(report).includes('usätzlich aufgenommen'));
+});
+
+test('Backtestseite: Regeln nach Ergebnis geordnet, lange Aufzählungen als Zahl', () => {
+  const many = 'cdefghi'.split('').map((k, i) => strat(k, 'kein_vorteil', { trades: { excess: i - 3 } }));
+  const h = X.backtestHtml(Object.assign({}, report, { strategies: [strat('b', 'schadet', { trades: { excess: -9 } }), strat('a', 'hinweis')].concat(many) }));
+  assert.ok(h.includes('7 Regeln. Vom Durchschnitt nicht zu unterscheiden.') && h.includes('Schlechter</span> Regel b.'));
+  assert.deepStrictEqual([...h.matchAll(/data-key="(\w)"/g)].map((m) => m[1]).join(''), 'aihgfedcb');
 });
 
 test('Backtestseite: Urteile, Erklärungen, Tabellen', () => {
@@ -119,7 +138,7 @@ test('Kurve: logarithmische Achse schließt alle Werte ein', () => {
   assert.strictEqual(c.yfmt(1), '10');
 });
 
-test('Kandidaten aus der weltweiten Liste: Hinweis auf den Geltungsbereich des Backtests, Land und Währung je Aktie', () => {
+test('Aktien der weltweiten Liste: Hinweis auf den Geltungsbereich des Backtests, Land und Währung je Aktie', () => {
   const c = { date: '2026-12-01', window: 10, n_stocks: 3489, backtest: { n_tickers: 499 }, market: { dd_avg: -8, panic: false }, near: [],
     setups: [{ key: 'lt_any50', name: '50 % unter einem Durchschnitt', kind_label: 'Langfristig', hold: '12 Monate', verdict: 'hinweis', verdict_label: 'Hinweis', rule: '…', n_trades: 144 }],
     items: [{ ticker: 'SHEL.L', name: 'Shell PLC', ctry: 'GB', cur: 'GBp', price: 2710.5, 'new': true, date: '2026-12-01', days_ago: 0,
@@ -131,35 +150,28 @@ test('Kandidaten aus der weltweiten Liste: Hinweis auf den Geltungsbereich des B
   assert.ok(html.includes('180,00 $') && !html.includes('<span class="cc">US</span>'));   // US-Aktie ohne Landeskürzel, in Dollar
   const small = X.candidatesHtml(Object.assign({}, c, { n_stocks: 501 }), '2026-12-01');
   assert.ok(!small.includes('Aktien weltweit'));                                                // nur S&P 500: kein Hinweis nötig
-  assert.ok(/Durchschnittsaktie 8\s% unter 1-Jahres-Hoch/.test(html));
-  const sp = X.candidatesHtml(Object.assign({}, c, { market: { dd_avg: -17.1, panic: false, basis: 'sp500' } }), '2026-12-01');
-  assert.ok(/Durchschnittsaktie im S&amp;P 500 17\s% unter 1-Jahres-Hoch/.test(sp) && sp.includes('angespannt'));   // Marktlage wie im Backtest gemessen
 });
 
 /* ── Qualitätsschwelle und mehrere Auslöser zugleich ── */
-test('mehrere Auslöser zugleich: Zeile hervorgehoben, alle genannt', () => {
+test('mehrere Auslöser zugleich: jeder Grund mit Zeitpunkt, mehrere Durchschnitte einzeln', () => {
   const div = { key: 'lt_div_w', name: 'RSI-Divergenz (Woche)', kind_label: 'Langfristig', hold: '6 Monate', verdict: 'kein_vorteil', verdict_label: 'Kein Vorteil', chosen: true };
   const many = Object.assign({}, item, { ticker: 'VIEL', n_hits: 3, setups: [
-    { key: 'lt_any50', date: '2026-11-20', days_ago: 4, dist: -58.9, what: '100-Tage-Schnitt', hits: [['100-Tage-Schnitt', -58.9], ['50-Wochen-Schnitt', -55.1]] },
-    { key: 'lt_div_w', date: '2026-11-20', days_ago: 4, dist: null, what: '', hits: [] }] });
+    { key: 'lt_any50', date: '2026-11-20', days_ago: 4, since: 0.6, dist: -58.9, what: '100-Tage-Schnitt', hits: [['100-Tage-Schnitt', -58.9], ['50-Wochen-Schnitt', -55.1]] },
+    { key: 'lt_div_w', date: '2026-11-27', days_ago: 0, since: 0, dist: null, what: '', hits: [] }] });
   const one = Object.assign({}, item, { ticker: 'EINS', n_hits: 1, setups: [{ key: 'lt_any50', date: '2026-11-20', days_ago: 4, dist: -51, what: '200-Wochen-Schnitt', hits: [['200-Wochen-Schnitt', -51]] }] });
-  const setups = { lt_any50: setup, lt_div_w: div };
-  assert.deepStrictEqual(X.hitList(many, setups), ['59' + NB + '% unter dem 100-Tage-Schnitt', '55' + NB + '% unter dem 50-Wochen-Schnitt', 'RSI-Divergenz (Woche)']);
-  assert.deepStrictEqual(X.hitList(one, setups), [setup.name]);                      // ein Durchschnitt: der Name der Regel genügt
+  const setups = { lt_any50: setup, lt_div_w: div }, text = (it) => X.reasons(it, setups).map((r) => r.name + ', ' + r.when);
+  assert.deepStrictEqual(text(many), ['59' + NB + '% unter dem 100-Tage-Schnitt und 55' + NB + '% unter dem 50-Wochen-Schnitt, seit 4 Handelstagen, seither +1' + NB + '%', 'RSI-Divergenz (Woche), am 27.11.']);
+  assert.deepStrictEqual(text(one), [setup.name + ', seit 4 Handelstagen, seither +1' + NB + '%']);         // ein Durchschnitt: der Name der Regel genügt
   /* Eine Regel hat ausgelöst, die Bedingung einer zweiten gilt seit Längerem: zwei Gründe */
-  const still = Object.assign({}, item, { ticker: 'NOCH', n_hits: 2, setups: [{ key: 'lt_div_w', date: '2026-11-20', days_ago: 4, dist: null, what: '', hits: [] }],
+  const still = Object.assign({}, item, { ticker: 'NOCH', n_hits: 2, setups: [{ key: 'lt_div_w', date: '2026-11-20', days_ago: 1, since: null, dist: null, what: '', hits: [] }],
     also: [{ key: 'lt_any50', dist: -67.4, what: '200-Wochen-Schnitt', hits: [['200-Wochen-Schnitt', -67.4]] }] });
-  assert.deepStrictEqual(X.hitList(still, setups), ['RSI-Divergenz (Woche)', setup.name + ' (weiter erfüllt)']);
-  const rowStill = X.candidatesHtml({ date: '2026-11-27', window: 10, market: null, setups: [setup, div], items: [still], near: [] }, '2026-11-27');
-  assert.ok(rowStill.includes('class="row multi"') && rowStill.includes('<span class="tag v-multi">2 Treffer</span>') && rowStill.includes('(weiter erfüllt)</span>'));
-  const html = X.candidatesHtml({ date: '2026-11-27', window: 10, market: null, setups: [setup, div], items: [many, one], near: [] }, '2026-11-27');
-  const rowMany = html.slice(html.indexOf('data-t="VIEL"') - 40, html.indexOf('data-t="EINS"'));
-  assert.ok(rowMany.includes('class="row multi"') && rowMany.includes('<span class="tag v-multi">3 Treffer</span>'));
-  assert.ok(rowMany.includes('<b>Zugleich:</b> 59' + NB + '% unter dem 100-Tage-Schnitt, 55' + NB + '% unter dem 50-Wochen-Schnitt und RSI-Divergenz (Woche)'));
-  const rowOne = html.slice(html.indexOf('data-t="EINS"') - 40);
-  assert.ok(rowOne.startsWith('<button class="row" ') || rowOne.includes('<button class="row" type="button" data-t="EINS"'));
-  assert.ok(!rowOne.slice(0, rowOne.indexOf('</button>')).includes('Zugleich'));
-  assert.ok(/Mehrfach-Treffer<button[^>]*data-info="multi"[^>]*>i<\/button><\/nw-x><\/dt><dd>1<\/dd>/.test(html));
+  assert.deepStrictEqual(text(still), ['RSI-Divergenz (Woche), seit 1 Handelstag, seither +1' + NB + '%', setup.name + ', schon länger erfüllt']);
+  const html = X.candidatesHtml({ date: '2026-11-27', window: 10, market: null, setups: [setup, div], items: [many, one, still], near: [] }, '2026-11-27');
+  const row = html.slice(html.indexOf('data-t="VIEL"'), html.indexOf('data-t="EINS"'));
+  assert.ok(row.includes('50-Wochen-Schnitt <span class="tag v-hinweis">Hinweis</span> <em>seit 4 Handelstagen') && row.includes('<br>RSI-Divergenz (Woche) <em>am 27.11.</em>'));
+  /* Treffer je Regel: ausgelöst oder weiter erfüllt */
+  const rules = html.slice(html.indexOf('class="stlist"'));
+  assert.ok(/Regel A<.*?<b class="num">3<\/b><small>Treffer/s.test(rules) && /RSI-Divergenz \(Woche\)<.*?<b class="num">2<\/b><small>Treffer/s.test(rules));
 });
 
 test('Qualitätsschwelle: ein Satz dazu, wie viele Aktien an ihr scheitern', () => {
@@ -171,13 +183,13 @@ test('Qualitätsschwelle: ein Satz dazu, wie viele Aktien an ihr scheitern', () 
   assert.ok(X.qualityNote({ min_quality: 6, below_quality: { n: 4, no_score: 4 } }).endsWith(' 4 weitere erfüllen eine Regel, haben aber keinen Score, weil Bilanzdaten fehlen, und bleiben deshalb draußen.'));
   assert.ok(X.qualityNote({ min_quality: 6, below_quality: { n: 95, no_score: 3 } }).endsWith('95 weitere erfüllen eine Regel und bleiben deshalb draußen (92 mit weniger Punkten und 3 ohne Score, weil Bilanzdaten fehlen).'));
   const html = X.candidatesHtml(Object.assign({}, cand, { min_quality: 6, below_quality: { n: 2, no_score: 1 } }), '2026-11-27');
-  assert.ok(html.includes('<p class="callout">Gelistet sind nur Aktien mit mindestens 6 Punkten') && html.includes('data-info="cand_quality"'));
+  assert.ok(html.includes('<li>Gelistet sind nur Aktien mit mindestens 6 Punkten') && html.includes('data-info="cand_quality"'));
   assert.ok(!X.candidatesHtml(cand, '2026-11-27').includes('Gelistet sind nur'));          // ohne Schwelle kein Hinweis
 });
 
-test('Kandidaten und Backtest: Info-Knopf an den Kacheln', () => {
+test('Geprüfte Regeln: Info-Knopf an den Überschriften', () => {
   const html = X.candidatesHtml(cand, '2026-11-27');
-  ['cand_new', 'cand_active', 'multi', 'cand_near', 'market'].forEach((k) => assert.ok(html.includes('data-info="' + k + '"'), k));
+  ['cand_new', 'cand_active', 'cand_near'].forEach((k) => assert.ok(html.includes('data-info="' + k + '"'), k));
 });
 
 test('Wachstum laut Prognose: ein Satz dazu, wie viele Aktien nur daran scheitern', () => {

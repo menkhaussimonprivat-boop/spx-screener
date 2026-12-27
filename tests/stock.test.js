@@ -89,7 +89,7 @@ test('Banken: Eigenkapitalrendite statt ROCE auf den Karten der Vergleichsgruppe
   const rows = Array.from({ length: 10 }, (_, i) => bank('B' + i, 1 - i * 0.05));
   const html = S.page(rows[0], f, ctxFor(rows));
   const card = html.slice(html.indexOf('class="pcard self"'), html.indexOf('</div>', html.indexOf('class="pcard self"')));
-  assert.ok(card.includes('Eigenkapitalrendite') && !card.includes('ROIC'));
+  assert.ok(card.includes('EK-Rendite') && !card.includes('ROIC'));
   assert.ok(/Rentabilität.*?Eigenkapitalrendite 12/s.test(html));    // auch die Rangliste nennt die passende Rendite
 });
 

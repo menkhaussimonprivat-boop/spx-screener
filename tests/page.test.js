@@ -1,0 +1,64 @@
+/* Aufbau der Seite: Skripte, Knöpfe, Zeichen und alte Adressen passen zusammen. Aufruf: node --test tests/page.test.js */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const DOCS = path.join(__dirname, '..', 'docs');
+const read = (f) => fs.readFileSync(path.join(DOCS, f), 'utf8');
+const html = read('index.html');
+const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
+const src = scripts.map(read).join('\n');
+
+test('jedes Skript in docs/ ist eingebunden, und jedes eingebundene gibt es', () => {
+  assert.deepEqual([...scripts].sort(), fs.readdirSync(DOCS).filter((f) => f.endsWith('.js')).sort());
+});
+
+test('ein Skript steht hinter denen, die es beim Laden braucht', () => {
+  const name = Object.fromEntries(scripts.flatMap((f) => [...read(f).matchAll(/root\.(Screener[A-Za-z]+) = /g)].map((m) => [m[1], f])));
+  scripts.forEach((f) => {
+    /* Kopf der Datei: Dort holen sich die Module, was sie brauchen. Was erst in einer Funktion steht, darf später kommen. */
+    const head = read(f).split('\n').filter((l) => /^ {2}(var |\}\)|A\.)|factory\(/.test(l)).join('\n');
+    for (const m of head.matchAll(/root\.(Screener[A-Za-z]+)(?! =)/g)) {
+      if (!name[m[1]] || name[m[1]] === f) continue;
+      assert.ok(scripts.indexOf(name[m[1]]) < scripts.indexOf(f), `${f} braucht ${name[m[1]]}`);
+    }
+  });
+});
+
+test('jeder Knopf hat eine Aktion', () => {
+  const used = new Set([...src.matchAll(/data-act="([A-Za-z]+)"/g)].map((m) => m[1]));
+  for (const m of read('konto.js').matchAll(/\brow\('([A-Za-z]+)'/g)) used.add(m[1]);
+  const have = new Set([...src.matchAll(/\bacts\.([A-Za-z]+) = /g)].map((m) => m[1]));
+  /\[((?:'tr[A-Za-z]+',? ?)+)\]\.forEach/.exec(read('pages.js'))[1].match(/tr[A-Za-z]+/g).forEach((a) => have.add(a));
+  assert.ok(used.size >= 40, `nur ${used.size} Knöpfe gefunden`);
+  assert.deepEqual([...used].filter((a) => !have.has(a)), []);
+});
+
+test('jedes Zeichen, das die Seite nennt, ist gezeichnet', () => {
+  const block = read('ui.js').slice(read('ui.js').indexOf('var ICONS = {'));
+  const have = new Set([...block.slice(0, block.indexOf('\n  };')).matchAll(/(?:^|[\s{,])'?([a-z0-9-]+)'?: '/g)].map((m) => m[1]));
+  const used = new Set([...src.matchAll(/\bicon\('([a-z0-9-]+)'/g), ...src.matchAll(/\bicon: '([a-z0-9-]+)'/g)].map((m) => m[1]));
+  assert.ok(used.size >= 20);
+  assert.deepEqual([...used].filter((k) => !have.has(k)), []);
+});
+
+test('alte Lesezeichen führen weiter in einen Bereich', () => {
+  const areas = /var AREAS = \[([\s\S]*?)\n {2}\];/.exec(read('app.js'))[1];
+  ['kandidaten', 'signale', 'bewertung', 'qualitaet', 'vh', 'technik', 'tagebuch', 'makro', 'backtest', 'kombinationen', 'netz'].forEach((v) => assert.ok(areas.includes(`'${v}'`), v));
+});
+
+test('nur helle Farben, nichts von fremden Servern', () => {
+  const css = read('app.css'), all = css + html + read('datenschutz.html') + read('chart/index.html') + read('chart/app.css');
+  assert.ok(!/prefers-color-scheme|color-scheme:\s*(dark|light dark)/.test(all));
+  assert.ok(!/url\((?!['"]?(fonts\/|data:|\.\.\/fonts\/))/.test(css));
+  assert.ok(!/<(script|link)[^>]+(src|href)="https?:/.test(html + read('chart/index.html')));
+  for (const m of css.matchAll(/url\(['"]?(fonts\/[^'")]+)/g)) assert.ok(fs.existsSync(path.join(DOCS, m[1])), m[1]);
+});
+
+test('das Web-App-Manifest nennt vorhandene Zeichen', () => {
+  const m = JSON.parse(read('manifest.webmanifest'));
+  assert.ok(m.name && m.start_url && m.icons.length);
+  m.icons.forEach((i) => assert.ok(fs.existsSync(path.join(DOCS, i.src)), i.src));
+  for (const x of html.matchAll(/href="(icons\/[^"]+)"/g)) assert.ok(fs.existsSync(path.join(DOCS, x[1])), x[1]);
+});

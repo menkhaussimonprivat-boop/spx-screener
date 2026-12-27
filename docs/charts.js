@@ -72,7 +72,7 @@
     return de(v, d);
   }
 
-  function de(v, digits) { return v.toLocaleString('de-AT', { minimumFractionDigits: digits, maximumFractionDigits: digits }); }
+  function de(v, digits) { return v.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits }); }
 
   /* Einheit für große Beträge: alle Werte eines Diagramms teilen sich eine. */
   function unit(maxAbs) {

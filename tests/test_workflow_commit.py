@@ -5,6 +5,7 @@ Am 30.11.2026 scheiterte genau dieser Schritt: Im Repository lag neu eine .gitig
 dadurch nicht ins Repository und nicht ins Dashboard. Der Test führt die Zeilen aus der Workflow-Datei selbst aus.
 """
 import os
+import re
 import shutil
 import subprocess
 
@@ -51,6 +52,7 @@ def repo(tmp_path):
         (work / "docs/data/latest.json").write_text('{"neu": 2}', encoding="utf-8")
         (work / "docs/data/latest.csv").write_text("ticker\nAAPL\n", encoding="utf-8")
         (work / "docs/data/macro.json").write_text('{"v": 1}', encoding="utf-8")
+        (work / "docs/data/hits.json").write_text('{"v": 1}', encoding="utf-8")
         (work / "data/state/macro").mkdir(parents=True, exist_ok=True)
         (work / "data/state/macro/shiller.json").write_text('{"series": {}}', encoding="utf-8")
         (work / "docs/data/candidates.json").write_text('{"v": 1}', encoding="utf-8")
@@ -89,7 +91,8 @@ def test_commit_step_stores_data_but_not_the_detail_files(repo, with_gitignore):
     assert {"docs/data/candidates.json", "docs/data/status.json", "data/cache/sec/AAPL.json", "data/cache/sec/M_M.NS.json",
             "data/state/signals.json",
             "data/state/macro/shiller.json"} <= files
-    assert "docs/data/macro.json" not in files and (work / "docs/data/macro.json").exists()     # veröffentlicht, nicht gespeichert
+    for rel in ("docs/data/macro.json", "docs/data/hits.json"):
+        assert rel not in files and (work / rel).exists(), rel         # veröffentlicht, nicht gespeichert
     assert "data/cache/sec.json" not in files                          # die alte Sammeldatei ist auch im Repository weg
     # Große Ergebnisdatei und Zeitreihen: veröffentlicht, aber nicht gespeichert (auch die früher gespeicherte Fassung verschwindet)
     assert not any(f.startswith("docs/data/detail") or f in ("docs/data/latest.json", "docs/data/latest.csv") for f in files)
@@ -228,3 +231,34 @@ def test_request_file_starts_a_full_run():
     on = wf.get("on") or wf.get(True)                                   # YAML liest das Wort "on" als Wahrheitswert
     assert on["push"]["paths"] == [".github/screener.request"] and on["push"]["branches"] == ["main"]
     assert os.path.exists(os.path.join(ROOT, ".github", "screener.request"))
+
+
+def test_pages_get_the_checksum_of_their_files_in_the_address(tmp_path):
+    """Nach einer Änderung darf der Browser kein altes JavaScript zu neuem HTML nehmen: Jede Datei trägt eine Kennung,
+    die sich mit dem Inhalt ändert. Fremde Adressen, Bilder und Daten bleiben, wie sie sind."""
+    (tmp_path / "docs/chart").mkdir(parents=True)
+    page = ('<link rel="icon" href="icons/icon.svg"><link rel="stylesheet" href="app.css"><a href="./">x</a>'
+            '<script src="logic.js"></script><script src="firebase-config.js"></script><script src="https://example.com/x.js"></script>')
+    files = {"docs/index.html": page, "docs/logic.js": "1", "docs/firebase-config.js": "2", "docs/app.css": "3",
+             "docs/chart/index.html": '<script type="module" src="app.js"></script>', "docs/chart/app.js": "4", "docs/chart/app.css": "5"}
+
+    def stamp(over=None):
+        for rel, text in {**files, **(over or {})}.items():
+            (tmp_path / rel).write_text(text, encoding="utf-8")
+        subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step_script("Dateien für den Browser kennzeichnen")],
+                       cwd=tmp_path, check=True, capture_output=True, text=True)
+        return [(tmp_path / f).read_text(encoding="utf-8") for f in ("docs/index.html", "docs/chart/index.html")]
+
+    index, chart = stamp()
+    mark = re.search(r"app\.css(\?v=[0-9a-f]{10})\"", index).group(1)
+    assert index == page.replace('"app.css"', f'"app.css{mark}"').replace('"logic.js"', f'"logic.js{mark}"').replace('"firebase-config.js"', f'"firebase-config.js{mark}"')
+    assert chart == f'<script type="module" src="app.js{mark}"></script>'
+    assert stamp()[0] == index                                                  # gleicher Inhalt, gleiche Adresse
+    assert mark not in stamp({"docs/chart/app.js": "neu"})[0]
+
+
+def test_pages_are_marked_after_storing_and_before_publishing():
+    with open(WORKFLOW, encoding="utf-8") as fh:
+        steps = [s.get("name") for s in yaml.safe_load(fh)["jobs"]["run"]["steps"]]
+    order = [steps.index(n) for n in ("Ergebnis im Repository speichern", "Dateien für den Browser kennzeichnen", "Dashboard-Dateien übergeben")]
+    assert order == sorted(order)

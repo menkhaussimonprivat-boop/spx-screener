@@ -55,6 +55,12 @@ const PATCHES = [
         find: 've=Math.max(1e3*60*60*24*30,2*te*1e3)',
         replace: 've=Math.max(1e3*60*60*24*30,(oe?2:1500)*te*1e3)',
     },
+    {
+        // Volumenbalken in denselben Farben wie die Kerzen (UP und DOWN in theme.js). Eine Option gibt es dafür nicht.
+        file: /vela[\\/]dist[\\/].*\.js$/,
+        find: 'var DEFAULT_UP = BULLISH;\nvar DEFAULT_DOWN = BEARISH;',
+        replace: 'var DEFAULT_UP = "#1C8238";\nvar DEFAULT_DOWN = "#DE241A";',
+    },
 ];
 
 const shared = {

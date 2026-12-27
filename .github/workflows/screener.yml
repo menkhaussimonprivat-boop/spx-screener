@@ -84,11 +84,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Die große Ergebnisdatei (latest.json, latest.csv), die Zeitreihen je Aktie (docs/data/detail, docs/data/bars) und die
-          # Makro-Indikatoren (macro.json, ihr Rohstand liegt in data/state/macro) werden veröffentlicht, aber nicht gespeichert: Bei tausenden Aktien wüchse das Repository sonst jede Nacht um
-          # mehrere Megabyte. .gitignore hält sie draußen; die zweite Zeile tut dasselbe, falls .gitignore einmal fehlt.
+          # Makro-Indikatoren (macro.json, ihr Rohstand liegt in data/state/macro) sowie die Auslöser für eigene Suchen (hits.json) werden
+          # veröffentlicht, aber nicht gespeichert: Bei tausenden Aktien wüchse das Repository sonst jede Nacht um mehrere Megabyte. .gitignore hält sie draußen; die zweite Zeile tut dasselbe, falls .gitignore einmal fehlt.
           # Ein Ausschluss im Pfad von "git add" verträgt sich nicht mit .gitignore: git bricht dann mit einem Fehler ab.
           git add -- data docs/data
-          git rm -r -q --cached --ignore-unmatch -- docs/data/detail docs/data/bars docs/data/latest.json docs/data/latest.csv docs/data/macro.json
+          git rm -r -q --cached --ignore-unmatch -- docs/data/detail docs/data/bars docs/data/latest.json docs/data/latest.csv docs/data/macro.json docs/data/hits.json
           if git diff --cached --quiet; then
             echo "Keine Änderungen"
             exit 0
@@ -112,6 +112,15 @@ jobs:
           fi
           git commit -m "Daten vom $(date -u +%F)"
           git push
+
+      - name: Dateien für den Browser kennzeichnen
+        if: steps.screener.outputs.publish == 'true'
+        run: |
+          # GitHub Pages lässt Browser jede Datei zehn Minuten lang behalten. Nach einer Änderung am Dashboard träfe sonst neues HTML
+          # auf altes JavaScript. Mit einer Prüfsumme in der Adresse lädt der Browser zusammengehörige Dateien, und unveränderte
+          # behält er. Der Schritt steht nach dem Speichern: Im Repository bleiben die Seiten ohne Kennung.
+          v=$(cat docs/*.js docs/*.css docs/chart/app.js docs/chart/app.css | sha256sum | cut -c1-10)
+          sed -i -E "s/(src|href)=\"([a-z-]+\.(js|css))\"/\1=\"\2?v=$v\"/g" docs/index.html docs/chart/index.html
 
       - name: Dashboard-Dateien übergeben
         if: steps.screener.outputs.publish == 'true'

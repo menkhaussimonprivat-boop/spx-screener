@@ -109,3 +109,19 @@ def test_pct_vs_sma_and_bars_since():
     assert math.isnan(ind.pct_vs_sma(close[:50], 100))
     assert ind.bars_since(np.array([False, True, False, False])) == 2
     assert ind.bars_since(np.array([False, False])) is None
+
+
+def test_spark_is_a_short_line_ending_at_the_last_close():
+    from screener.signals import SPARK_CHARS, SPARK_POINTS, spark
+
+    up = np.linspace(50.0, 100.0, 600)
+    line = [SPARK_CHARS.index(ch) for ch in spark(up)]
+    assert len(line) == SPARK_POINTS and line[0] == 0 and line[-1] == 63 and line == sorted(line)
+    fall = np.concatenate([np.full(300, 10.0), np.full(251, 100.0), [20.0]])          # nur das letzte Jahr zählt, der Sprung davor nicht
+    line = [SPARK_CHARS.index(ch) for ch in spark(fall)]
+    assert line[0] == 63 and line[-1] == 0
+    assert set(spark(np.full(300, 7.0))) == {SPARK_CHARS[32]}                         # unveränderter Kurs: eine Linie in der Mitte
+    assert spark(up[:30]) is None                                                     # zu kurze Reihe: lieber keine Linie als eine irreführende
+    gaps = up.copy()
+    gaps[-10:-5] = np.nan
+    assert len(spark(gaps)) == SPARK_POINTS

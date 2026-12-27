@@ -3,9 +3,13 @@
 Dieselben Regeln wie im Backtest (strategies.py), angewandt auf den aktuellen Stand. Kandidaten liefern nur
 Regeln, die der Backtest stützt (backtest.json). Nach dem Auslöser bleibt eine Aktie einige Handelstage auf der
 Liste; im Backtest hat ein um Tage verspäteter Kauf das Ergebnis nicht verschlechtert.
+
+Zwei Ergebnisse: candidates.json ist die Standardliste nach config.yaml (auch für die E-Mail). hits.json nennt die Auslöser
+aller Regeln für alle Aktien, ohne weitere Bedingungen. Daraus stellt sich im Dashboard jeder Nutzer eigene Suchen zusammen.
 """
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import logging
 import math
@@ -21,6 +25,7 @@ from . import export_prices, strategies
 log = logging.getLogger("screener.candidates")
 MARKET_MIN = 50                                   # ab so vielen S&P-500-Aktien in der Liste zählt für die Marktlage nur der S&P 500
 KIND_LABEL = {"swing": "Swing", "lang": "Langfristig"}
+HIT_WINDOW = 30                                   # so viele Handelstage reichen die Auslöser in hits.json zurück, also höchstens das Zeitfenster einer eigenen Suche
 
 
 def feeding(report: dict | None, cfg: dict) -> list[dict]:
@@ -64,10 +69,71 @@ def _setup_meta(s: dict) -> dict[str, Any]:
             "breakeven": (s.get("stress") or {}).get("breakeven_loss_share")}
 
 
-def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, yh_cache: dict, rows: list[dict],
-         report: dict | None, prev: dict | None = None, asof: Any = None) -> dict[str, Any]:
+@dataclasses.dataclass
+class Survey:
+    """Alle Regeln, angewandt auf den aktuellen Stand. Die Rechnung dauert Minuten und dient deshalb der Standardliste und
+    den Treffern für eigene Suchen gemeinsam."""
+    D: bt.Data
+    F: dict[str, np.ndarray]
+    X: dict[str, np.ndarray]
+    rules: dict[str, bt.Strategy]
+    symbol_of: dict[str, str]
+    market_cols: np.ndarray | None
+    in_sp: np.ndarray
+    finite: np.ndarray
+    count: np.ndarray                   # Handelstage je Aktie bis zu diesem Tag
+    last_of: np.ndarray                 # je Aktie ihr eigener letzter Handelstag
+    fresh: np.ndarray                   # hat die Aktie in der letzten Woche gehandelt?
+
+    def symbol(self, j: int) -> str:
+        return self.symbol_of[self.D.tickers[int(j)]]
+
+    def triggered(self, st: bt.Strategy, window: int) -> dict[int, tuple[int, int]]:
+        """Letzter Auslöser je Aktie: {Spalte: (Tag, Handelstage seither)}, höchstens `window` eigene Handelstage alt."""
+        first = max(0, len(self.D.dates) - 3 * window)          # grobe Vorauswahl; die genaue Grenze zählt eigene Handelstage
+        tt, jj = np.nonzero(st.entry[first:] & self.D.member[first:])
+        latest: dict[int, int] = {}
+        for t_rel, j in zip(tt, jj):
+            latest[int(j)] = first + int(t_rel)
+        out = {}
+        for j, t in latest.items():
+            ago = int(self.count[self.last_of[j], j] - self.count[t, j])
+            if self.fresh[j] and ago < window:
+                out[j] = (t, ago)
+        return out
+
+
+def survey(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, yh_cache: dict, asof: Any = None,
+           with_vh: bool = True, with_ew: bool = True) -> Survey | None:
     """`asof`: Tag, bis zu dem Wochen als abgeschlossen gelten (prices.week_asof). Ohne Angabe zählt eine Woche erst,
     wenn ihr Freitag in den Kursen der Aktie selbst liegt."""
+    symbol_of = {r.ticker: r.symbol for r in uni.itertuples()}
+    sector_of = {r.ticker: (r.sector if isinstance(r.sector, str) else "") for r in uni.itertuples()}
+    frames = {t: df for t, df in px.items() if t in symbol_of and df is not None and len(df)}
+    if not frames:
+        return None
+    D = bt.from_arrays(export_prices.to_arrays(frames, "1900-01-01"), sector_of)
+    T = len(D.dates)
+    if T == 0:
+        return None
+    F = bt.build_features(D, sec_cache, yh_cache, cfg, with_vh=with_vh, with_ew=with_ew, asof=asof, extra=False)
+    # Marktlage wie im Backtest am S&P 500 messen, auch wenn die Liste weltweit ist: Dort stehen Aktien im Schnitt
+    # weiter unter ihrem Hoch, und die Schwelle für »Panik« würde ständig gerissen.
+    idx_of = {r.ticker: str(getattr(r, "idx", "") or "") for r in uni.itertuples()}
+    in_sp = np.array(["S" in idx_of.get(t, "") for t in D.tickers], dtype=bool)
+    market_cols = in_sp if MARKET_MIN <= int(in_sp.sum()) < len(in_sp) else None
+    L, X = strategies.build(D, F, cfg, control=False, market_cols=market_cols)
+    # Börsen haben verschiedene Feiertage und Handelswochen. Deshalb zählt je Aktie ihr eigener letzter Handelstag,
+    # und das Fenster nach dem Auslöser wird in ihren eigenen Handelstagen gemessen.
+    finite = np.isfinite(D.C)
+    last_of = np.where(finite.any(axis=0), T - 1 - np.argmax(finite[::-1], axis=0), -1)
+    fresh = (last_of >= 0) & ((D.dates[T - 1] - D.dates[np.clip(last_of, 0, None)]).astype("timedelta64[D]").astype(int) <= 7)
+    return Survey(D, F, X, {s.key: s for s in L}, symbol_of, market_cols, in_sp, finite, np.cumsum(finite, axis=0), last_of, fresh)
+
+
+def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, yh_cache: dict, rows: list[dict],
+         report: dict | None, prev: dict | None = None, asof: Any = None, base_of: Survey | None = None) -> dict[str, Any]:
+    """Die Standardliste. `base_of` spart die Rechnung, wenn sie schon vorliegt; sonst rechnet `find` nur, was seine Regeln brauchen."""
     cc = cfg["candidates"]
     window = int(cc["window_days"])
     setups = feeding(report, cfg)
@@ -81,31 +147,12 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
     if not setups:
         out["note"] = "Keine Regel hat den Backtest bestanden. Es gibt deshalb keine Kandidaten."
         return out
-    symbol_of = {r.ticker: r.symbol for r in uni.itertuples()}
-    sector_of = {r.ticker: (r.sector if isinstance(r.sector, str) else "") for r in uni.itertuples()}
-    frames = {t: df for t, df in px.items() if t in symbol_of and df is not None and len(df)}
-    if not frames:
+    sv = base_of or survey(cfg, uni, px, sec_cache, yh_cache, asof, with_vh=any(s.get("vh") for s in setups), with_ew=any(s.get("ew") for s in setups))
+    if sv is None:
         return out
-    D = bt.from_arrays(export_prices.to_arrays(frames, "1900-01-01"), sector_of)
-    F = bt.build_features(D, sec_cache, yh_cache, cfg, with_vh=any(s.get("vh") for s in setups), with_ew=any(s.get("ew") for s in setups),
-                          asof=asof, extra=False)
-    # Marktlage wie im Backtest am S&P 500 messen, auch wenn die Liste weltweit ist: Dort stehen Aktien im Schnitt
-    # weiter unter ihrem Hoch, und die Schwelle für »Panik« würde ständig gerissen.
-    idx_of = {r.ticker: str(getattr(r, "idx", "") or "") for r in uni.itertuples()}
-    in_sp = np.array(["S" in idx_of.get(t, "") for t in D.tickers], dtype=bool)
-    market_cols = in_sp if MARKET_MIN <= int(in_sp.sum()) < len(in_sp) else None
-    L, X = strategies.build(D, F, cfg, control=False, market_cols=market_cols)
-    by_key = {s.key: s for s in L}
+    D, F, X, by_key, symbol_of, last_of, fresh = sv.D, sv.F, sv.X, sv.rules, sv.symbol_of, sv.last_of, sv.fresh
     T = len(D.dates)
-    if T == 0:
-        return out
-    # Börsen haben verschiedene Feiertage und Handelswochen. Deshalb zählt je Aktie ihr eigener letzter Handelstag,
-    # und das Fenster nach dem Auslöser wird in ihren eigenen Handelstagen gemessen.
-    finite = np.isfinite(D.C)
-    count = np.cumsum(finite, axis=0)
     last = T - 1
-    last_of = np.where(finite.any(axis=0), T - 1 - np.argmax(finite[::-1], axis=0), -1)
-    fresh = (last_of >= 0) & ((D.dates[last] - D.dates[np.clip(last_of, 0, None)]).astype("timedelta64[D]").astype(int) <= 7)
     row_of = {r["ticker"]: r for r in rows}
     prev_keys = None
     if prev and prev.get("date"):
@@ -139,23 +186,13 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
             return []
         return sorted(([name, v] for name, m in st.info.get("dists") or [] if (v := _num(m[lj, j])) is not None and v <= trig), key=lambda h: h[1])
 
-    first = max(0, T - 3 * window)                 # grobe Vorauswahl; die genaue Grenze zählt eigene Handelstage
     items: dict[str, dict] = {}
     col_of: dict[str, int] = {}
     for meta in setups:
         st = by_key.get(meta["key"])
         if st is None:
             continue
-        tt, jj = np.nonzero(st.entry[first:] & D.member[first:])
-        latest: dict[int, int] = {}
-        for t_rel, j in zip(tt, jj):
-            latest[int(j)] = first + int(t_rel)
-        for j, t in latest.items():
-            if not fresh[j]:
-                continue
-            days_ago = int(count[last_of[j], j] - count[t, j])
-            if days_ago >= window:
-                continue
+        for j, (t, days_ago) in sv.triggered(st, window).items():
             it = items.get(symbol_of[D.tickers[j]]) or base(j)
             if it is None:
                 continue
@@ -261,11 +298,11 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
                              "dist": d, "what": what, "trigger": float(st.info["trigger"]), "quality": b["quality"], "q_n": b["q_n"], "qh": b["qh"]}
     out["near"] = sorted(near.values(), key=lambda n: n["gap"])[: int(cc["near_max"])]
     # Marktlage am letzten Tag, an dem die meisten Börsen gehandelt haben (sonst zählte an einem Sonntag nur der Nahe Osten)
-    traded = (finite if market_cols is None else finite[:, market_cols]).sum(axis=1)
+    traded = (sv.finite if sv.market_cols is None else sv.finite[:, sv.market_cols]).sum(axis=1)
     full = np.flatnonzero(traded >= 0.5 * traded[max(0, T - 10):].max())
     ref = int(full[-1]) if len(full) else last
     dd = _num(X["dd_avg"][ref])
-    basis = "sp500" if market_cols is not None or (len(in_sp) and in_sp.all()) else "all"
+    basis = "sp500" if sv.market_cols is not None or (len(sv.in_sp) and sv.in_sp.all()) else "all"
     out.update({"date": str(D.dates[last]), "market": {"dd_avg": dd, "panic": bool(X["panic"][ref]), "panic_dd": strategies.PANIC_DD, "basis": basis},
                 "n_new": sum(1 for it in out["items"] if it["new"]), "n_active": len(out["items"]), "n_stocks": int(fresh.sum()),
                 "n_multi": sum(1 for it in out["items"] if it["n_hits"] >= 2),
@@ -274,17 +311,53 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
     return out
 
 
+def triggers(sv: Survey, cfg: dict, rows: list[dict], report: dict | None) -> dict[str, Any]:
+    """Die Auslöser aller Regeln der letzten `HIT_WINDOW` Handelstage, ohne Qualität, Börsenwert oder andere Bedingungen.
+
+    Jede Regel steht mit ihrem Urteil aus dem Backtest dabei, auch wenn sie durchgefallen ist: Wer sie im Dashboard für eine
+    eigene Suche wählt, soll das wissen. `hits`: {Aktie: [[Regel, Handelstage seither, Datum, Veränderung seither in %], …]}.
+    """
+    reports = {s["key"]: s for s in (report or {}).get("strategies") or []}
+    standard = {s["key"] for s in feeding(report, cfg)}
+    known = {r["ticker"] for r in rows}
+    D = sv.D
+    out_rules: list[dict[str, Any]] = []
+    hits: dict[str, list[list[Any]]] = {}
+    for i, st in enumerate(sv.rules.values()):
+        plain = {"key": st.key, "name": st.name, "kind": st.kind, "rule": st.rule, "hold": st.info.get("hold", "")}
+        meta = _setup_meta(reports.get(st.key) or plain)
+        out_rules.append({**meta, "group": st.info.get("group", ""), "chosen": st.key in standard})
+        for j, (t, ago) in sv.triggered(st, HIT_WINDOW).items():
+            sym = sv.symbol(j)
+            if sym not in known:
+                continue
+            c0, c1 = _num(D.C[t, j]), _num(D.Cff[sv.last_of[j], j])
+            hits.setdefault(sym, []).append([i, ago, str(D.dates[t]), round((c1 / c0 - 1.0) * 100.0, 1) if c0 and c1 else None])
+    for found in hits.values():
+        found.sort(key=lambda h: (h[1], h[0]))
+    return {"v": 1, "date": str(D.dates[-1]), "window": HIT_WINDOW, "rules": out_rules, "hits": hits}
+
+
 def run(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, yh_cache: dict, rows: list[dict],
         asof: Any = None) -> dict[str, Any]:
-    """Kandidaten bestimmen und als candidates.json neben latest.json schreiben."""
+    """Kandidaten bestimmen und als candidates.json neben latest.json schreiben, dazu die Treffer aller Regeln als hits.json."""
     from .run import _load_json, _save_json, clean
 
     path = os.path.join(cfg["output"]["dir"], "candidates.json")
     report = _load_json(cfg["candidates"]["backtest"], None)
-    cand = find(cfg, uni, px, sec_cache, yh_cache, rows, report, _load_json(path, None), asof=asof)
-    cand["generated_at"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    sv = survey(cfg, uni, px, sec_cache, yh_cache, asof)
+    cand = find(cfg, uni, px, sec_cache, yh_cache, rows, report, _load_json(path, None), asof=asof, base_of=sv)
+    cand["generated_at"] = stamp
     _save_json(path, clean(cand))
     log.info("Kandidaten: %d neu, %d aktiv, %d nah am Auslöser", cand["n_new"], cand["n_active"], len(cand["near"]))
+    try:
+        if sv is not None:
+            found = {**triggers(sv, cfg, rows, report), "generated_at": stamp}
+            _save_json(os.path.join(cfg["output"]["dir"], "hits.json"), clean(found))
+            log.info("Treffer für eigene Suchen: %d Auslöser bei %d Aktien", sum(map(len, found["hits"].values())), len(found["hits"]))
+    except Exception:                               # Standardliste und E-Mail hängen nicht an den eigenen Suchen
+        log.exception("Treffer für eigene Suchen fehlgeschlagen")
     return cand
 
 

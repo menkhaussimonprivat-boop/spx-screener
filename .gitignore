@@ -9,6 +9,8 @@ docs/data/detail/
 docs/data/bars/
 docs/data/latest.json
 docs/data/latest.csv
+# Auslöser aller Regeln für die eigenen Suchen
+docs/data/hits.json
 # Bibliotheken zum Bauen des Online-Charts
 chart/node_modules/
 # Makro-Indikatoren: ebenfalls nur veröffentlicht; den letzten Stand je Quelle hält data/state/macro fest

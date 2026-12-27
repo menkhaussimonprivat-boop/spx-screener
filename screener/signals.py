@@ -115,6 +115,26 @@ def _chart_series(bars: pd.DataFrame, res: dict, div: np.ndarray, cap: np.ndarra
     return out
 
 
+SPARK_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+SPARK_POINTS, SPARK_DAYS, SPARK_MIN = 30, 252, 40
+
+
+def spark(close: np.ndarray) -> str | None:
+    """Kursverlauf des letzten Jahres als kleine Linie für die Listen: 30 Stützstellen, je ein Zeichen für die Höhe (0 bis 63).
+
+    So kostet er in der Ergebnisdatei nur 30 Zeichen je Aktie; die echten Kurse stehen in den Dateien der Aktienseite.
+    Die letzte Stützstelle ist immer der letzte Schlusskurs.
+    """
+    c = close[-SPARK_DAYS:]
+    c = c[np.isfinite(c)]
+    if len(c) < SPARK_MIN:
+        return None
+    pts = c[np.linspace(0, len(c) - 1, SPARK_POINTS).round().astype(int)]
+    lo, hi = float(pts.min()), float(pts.max())
+    level = np.full(SPARK_POINTS, 32) if hi <= lo else np.round((pts - lo) / (hi - lo) * 63).astype(int)
+    return "".join(SPARK_CHARS[i] for i in level)
+
+
 def analyse(df: pd.DataFrame, float_shares: float | None, cfg: dict) -> dict[str, Any]:
     """Alle technischen Felder und die Liste der aktiven Signale für eine Aktie."""
     sc, vc = cfg["signals"], cfg["vh"]
@@ -133,6 +153,7 @@ def analyse(df: pd.DataFrame, float_shares: float | None, cfg: dict) -> dict[str
         "chg_5d": (close / c[-6] - 1.0) * 100.0 if n > 5 else None,
         "chg_1m": (close / c[-22] - 1.0) * 100.0 if n > 21 else None,
         "chg_1y": (close / c[-253] - 1.0) * 100.0 if n > 252 else None,
+        "spark": spark(c),
     }
     hi52 = float(np.max(h[-252:])) if n else NAN
     lo52 = float(np.min(l[-252:])) if n else NAN

@@ -1,4 +1,4 @@
-import { api, el } from './util.js';
+import { api, ask, el } from './util.js';
 
 const TEMPLATE = `//@version=6
 indicator("Mein Indikator", overlay=true)
@@ -19,6 +19,8 @@ export function mountPinePanel(ctx, body, scripts) {
     const options = () => select.replaceChildren(el('option', { value: '' }, 'Neues Skript'),
         ...[...byName.keys()].sort((a, b) => a.localeCompare(b, 'de')).map((n) => el('option', { value: n }, n)));
 
+    const overwrite = (n) => ask({ title: `„${n}“ überschreiben?`, text: 'Ein Skript mit diesem Namen gibt es schon.', ok: 'Überschreiben' });
+
     async function run() {
         if (!chart) return;
         say('Rechnet …');
@@ -26,13 +28,13 @@ export function mountPinePanel(ctx, body, scripts) {
         try { handle?.remove(); } catch { /* war schon entfernt */ }
         handle = undefined;
         const res = await target.runIndicator(code.value, { language: 'pine' });
-        if (res.ok) { handle = res.handle; say('Läuft im Chart. Zum dauerhaften Behalten speichern.'); }
+        if (res.ok) { handle = res.handle; say('Läuft im Chart. Speichere das Skript, damit es bleibt.'); }
         else say(res.error?.message ?? String(res.error), true);
     }
     async function save() {
         const n = name.value.trim();
         if (!n) { name.focus(); return say('Bitte erst einen Skriptnamen eintragen.', true); }
-        if (byName.has(n) && select.value !== n && !confirm(`„${n}“ gibt es schon. Überschreiben?`)) return;
+        if (byName.has(n) && select.value !== n && !await overwrite(n)) return;
         try {
             await api(`scripts/${encodeURIComponent(n)}`, { method: 'PUT', body: code.value });
             byName.set(n, code.value);
@@ -52,7 +54,7 @@ export function mountPinePanel(ctx, body, scripts) {
         try {
             for (const f of files) {
                 const n = f.name.normalize('NFC').replace(/\.(pine|txt)$/i, '').trim();
-                if (byName.has(n) && !confirm(`„${n}“ gibt es schon. Überschreiben?`)) continue;
+                if (byName.has(n) && !await overwrite(n)) continue;
                 const text = await f.text();
                 await api(`scripts/${encodeURIComponent(n)}`, { method: 'PUT', body: text });
                 byName.set(n, text);
@@ -68,7 +70,7 @@ export function mountPinePanel(ctx, body, scripts) {
     async function remove() {
         const n = select.value;
         if (!n) return say('Wähle oben erst ein gespeichertes Skript aus.', true);
-        if (!confirm(`„${n}“ löschen? Angemeldet verschwindet es auf allen deinen Geräten.`)) return;
+        if (!await ask({ title: `„${n}“ löschen?`, text: 'Bist du angemeldet, verschwindet das Skript auf allen deinen Geräten.', ok: 'Löschen', danger: true })) return;
         try { await api(`scripts/${encodeURIComponent(n)}`, { method: 'DELETE' }); } catch (e) { return say(`Nicht gelöscht: ${e.message}`, true); }
         byName.delete(n);
         options();
@@ -76,7 +78,7 @@ export function mountPinePanel(ctx, body, scripts) {
         say(`„${n}“ ist gelöscht.`);
     }
     const file = el('input', { type: 'file', accept: '.pine,.txt', multiple: true, hidden: true, onchange: () => { load([...file.files]); file.value = ''; } });
-    const extra = ONLINE ? el('div', { className: 'cs-form' }, el('button', { type: 'button', onclick: () => file.click() }, 'Dateien laden (.pine)'), el('button', { type: 'button', onclick: remove }, 'Löschen'), file) : null;
+    const extra = ONLINE ? el('div', { className: 'cs-acts' }, el('button', { type: 'button', title: 'Dateien mit der Endung .pine', onclick: () => file.click() }, 'Dateien laden'), el('button', { type: 'button', className: 'danger', onclick: remove }, 'Löschen'), file) : null;
 
     select.addEventListener('change', () => { name.value = select.value; code.value = byName.get(select.value) ?? TEMPLATE; say(''); });
     code.addEventListener('keydown', (e) => {
@@ -88,7 +90,7 @@ export function mountPinePanel(ctx, body, scripts) {
     options();
     body.append(el('div', { className: 'cs-panel cs-pine' },
         el('div', { className: 'cs-form' }, select, name), code,
-        el('div', { className: 'cs-form' }, el('button', { type: 'button', className: 'main', onclick: run }, 'Ausführen (⌘↵)'), el('button', { type: 'button', onclick: save }, 'Speichern (⌘S)')), extra, out));
+        el('div', { className: 'cs-acts' }, el('button', { type: 'button', className: 'main', title: '⌘↵ oder Strg+Enter', onclick: run }, 'Ausführen'), el('button', { type: 'button', title: '⌘S oder Strg+S', onclick: save }, 'Speichern')), extra, out));
 
     return { onChart: (c) => { if (c !== chart) { chart = c; handle = undefined; } } };
 }
