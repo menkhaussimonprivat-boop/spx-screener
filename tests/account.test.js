@@ -196,3 +196,10 @@ test('erster Abgleich scheitert: Abmelden lässt die Listen im Browser', async (
   assert.equal(await d.s.signOut(), true);
   assert.deepEqual(names(d), ['A']);
 });
+
+test('Owned aus zwei Tools wird eine Liste, auch wenn beide sie getrennt angelegt haben', () => {
+  const m = A.merge(null, data([list('owned', 'Owned', 'SAP.DE')]), data([list('x', 'Tech', 'AMD'), list('owned', 'Owned', 'NVDA', '^GDAXI')]));
+  assert.deepEqual(m.lists, [list('owned', 'Owned', 'NVDA', '^GDAXI', 'SAP.DE'), list('x', 'Tech', 'AMD')]);
+  const full = data([list('owned', 'Owned', 'SAP.DE'), ...Array.from({ length: 50 }, (_, i) => list('l' + i, 'L' + i))]);
+  assert.equal(A.merge(null, full, data()).lists.length, 51);
+});

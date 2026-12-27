@@ -17,10 +17,15 @@
   /* Karten ohne Prototyp: Ein Name wie „constructor“ oder „__proto__“ darf keinen Treffer vortäuschen. */
   function map() { return Object.create(null); }
 
-  /* Ticker wie im Dashboard: Großbuchstaben, Ziffern, Punkt, Bindestrich (BRK.B, 7203.T, M&M.NS). */
+  /* Feste Liste der Aktien im Besitz. Sie heißt überall gleich und trägt immer dieselbe Kennung: So finden Screener und Charting-Tool sie im selben Konto.
+     Gespeichert wird sie erst, wenn etwas geändert wird; bis dahin ergänzt withOwned sie für die Anzeige. */
+  var OWNED = 'owned', OWNED_NAME = 'Owned';
+
+  /* Ticker wie im Dashboard: Großbuchstaben, Ziffern, Punkt, Bindestrich (BRK.B, 7203.T, M&M.NS).
+     Aus dem Charting-Tool kommen auch Indizes, Währungen und Futures von Yahoo dazu (^GDAXI, EURUSD=X, GC=F). */
   function normTicker(x) {
     var t = String(x === null || x === undefined ? '' : x).trim().toUpperCase();
-    return /^[A-Z0-9][A-Z0-9.\-_&]{0,31}$/.test(t) ? t : '';
+    return /^[A-Z0-9^][A-Z0-9.\-_&=]{0,31}$/.test(t) ? t : '';
   }
   /* Eingabe mit mehreren Tickern, getrennt durch Leerzeichen, Komma, Semikolon oder Zeilenumbruch. */
   function parseTickers(text) {
@@ -54,9 +59,12 @@
   function sanitize(raw) {
     var out = empty(), ids = map(), names = map();
     var lists = raw && typeof raw === 'object' && Array.isArray(raw.lists) ? raw.lists : [];
+    /* Owned zuerst: Sie steht immer vorn und behält ihren Namen, auch wenn eine andere Liste genauso heißt. Für die Obergrenze zählt sie nicht mit. */
+    lists = lists.filter(function (l) { return l && typeof l === 'object'; });
+    lists = lists.filter(function (l) { return l.id === OWNED; }).slice(0, 1).concat(lists.filter(function (l) { return l.id !== OWNED; }));
     lists.forEach(function (l) {
-      if (!l || typeof l !== 'object' || out.lists.length >= MAX_LISTS) return;
-      var name = cleanName(l.name);
+      if (countOwn(out) >= MAX_LISTS) return;
+      var name = l.id === OWNED ? OWNED_NAME : cleanName(l.name);
       if (!name) return;
       var id = typeof l.id === 'string' && /^[a-z0-9]{1,24}$/.test(l.id) && !ids[l.id] ? l.id : newId(ids);
       var seen = map(), tickers = [];
@@ -69,6 +77,25 @@
       out.lists.push({ id: id, name: name, tickers: tickers });
     });
     return out;
+  }
+
+  /* Zahl der selbst angelegten Listen, also ohne Owned. */
+  function countOwn(d) { return d.lists.filter(function (l) { return l.id !== OWNED; }).length; }
+  /* Derselbe Stand mit Owned an erster Stelle. Eine selbst angelegte Liste dieses Namens wird dazu übernommen, statt eine zweite daneben zu stellen. */
+  function withOwned(d) {
+    if (find(d, OWNED)) return d;
+    var c = clone(d), mine = c.lists.filter(function (l) { return l.name.toLowerCase() === OWNED_NAME.toLowerCase(); })[0];
+    return { v: 1, lists: [{ id: OWNED, name: OWNED_NAME, tickers: mine ? mine.tickers : [] }].concat(c.lists.filter(function (l) { return l !== mine; })) };
+  }
+  /* Schreibt Ticker um, z. B. BRK-B aus dem Charting-Tool zu BRK.B. fn liefert den neuen Ticker oder '' für „bleibt“. Doppelte fallen weg. */
+  function mapTickers(d, fn) {
+    var c = clone(d), changed = false;
+    c.lists.forEach(function (l) {
+      var seen = map();
+      l.tickers = l.tickers.map(function (t) { var n = normTicker(fn(t)) || t; if (n !== t) changed = true; return n; })
+        .filter(function (t) { if (seen[t]) return false; seen[t] = 1; return true; });
+    });
+    return { data: c, changed: changed };
   }
 
   function find(d, id) {
@@ -85,7 +112,7 @@
   function createList(d, name) {
     var n = cleanName(name);
     if (!n) return fail(d, 'Bitte einen Namen eingeben.');
-    if (d.lists.length >= MAX_LISTS) return fail(d, 'Mehr als ' + MAX_LISTS + ' Watchlists sind nicht möglich.');
+    if (countOwn(d) >= MAX_LISTS) return fail(d, 'Mehr als ' + MAX_LISTS + ' Watchlists sind nicht möglich.');
     if (nameTaken(d, n)) return fail(d, 'Es gibt schon eine Watchlist „' + n + '“.');
     var c = clone(d), id = newId(idsOf(c));
     c.lists.push({ id: id, name: n, tickers: [] });
@@ -94,6 +121,7 @@
   function renameList(d, id, name) {
     var n = cleanName(name);
     if (!find(d, id)) return fail(d, 'Diese Watchlist gibt es nicht mehr.');
+    if (id === OWNED) return fail(d, 'Die Liste „' + OWNED_NAME + '“ lässt sich nicht umbenennen.');
     if (!n) return fail(d, 'Bitte einen Namen eingeben.');
     if (nameTaken(d, n, id)) return fail(d, 'Es gibt schon eine Watchlist „' + n + '“.');
     var c = clone(d);
@@ -102,6 +130,7 @@
   }
   function deleteList(d, id) {
     if (!find(d, id)) return fail(d, 'Diese Watchlist gibt es nicht mehr.');
+    if (id === OWNED) return fail(d, 'Die Liste „' + OWNED_NAME + '“ lässt sich nicht löschen.');
     var c = clone(d);
     c.lists = c.lists.filter(function (l) { return l.id !== id; });
     return { data: c };
@@ -164,7 +193,7 @@
         if (mine.tickers.length > before) { merged++; tickers += mine.tickers.length - before; }
         return;
       }
-      if (c.lists.length >= MAX_LISTS) { skipped++; return; }
+      if (l.id !== OWNED && countOwn(c) >= MAX_LISTS) { skipped++; return; }
       var id = ids[l.id] ? newId(ids) : l.id;
       ids[id] = 1;
       c.lists.push({ id: id, name: l.name, tickers: l.tickers.slice() });
@@ -206,6 +235,7 @@
   }
 
   return {
+    OWNED: OWNED, OWNED_NAME: OWNED_NAME, withOwned: withOwned, countOwn: countOwn, mapTickers: mapTickers,
     cleanName: cleanName, uniqueName: uniqueName, newId: newId,
     KEY: KEY, MAX_NAME: MAX_NAME, MAX_LISTS: MAX_LISTS, MAX_TICKERS: MAX_TICKERS,
     normTicker: normTicker, parseTickers: parseTickers, sanitize: sanitize, empty: empty, find: find, listsOf: listsOf,

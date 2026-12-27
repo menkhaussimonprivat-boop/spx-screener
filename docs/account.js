@@ -64,7 +64,7 @@
       state: base ? pick(b.state, local.state, remote.state) : remote.state === null ? local.state : remote.state
     };
     /* sanitize würde alles über der Obergrenze still weglassen. Vorher abbrechen, damit beim Vereinigen nichts verloren geht. */
-    if (all.lists.length > W.MAX_LISTS || all.filters.length > F.MAX_FILTERS || all.lists.some(function (l) { return l.tickers.length > W.MAX_TICKERS; })) throw { code: 'konto/zu-viele' };
+    if (W.countOwn(all) > W.MAX_LISTS || all.filters.length > F.MAX_FILTERS || all.lists.some(function (l) { return l.tickers.length > W.MAX_TICKERS; })) throw { code: 'konto/zu-viele' };
     return sanitize(all);
   }
 
