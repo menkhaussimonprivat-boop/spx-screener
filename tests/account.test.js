@@ -114,7 +114,7 @@ function device(srv, withTrades) {
   };
   d.s = A.createSession({ cloud, storage: memStorage(), read: () => clone(d.page), write: (x) => { d.page = clone(x); },
     setTimer: (f) => { d.timers.push(f); return d.timers.length - 1; }, clearTimer: (i) => { d.timers[i] = null; },
-    parts: withTrades ? [{ key: 'screener-konto-trades', doc: 'trades', label: 'Tagebuch', tooBig: 'konto/trades-zu-gross', sanitize: T.sanitize, merge: T.merge, empty: T.empty, read: () => clone(d.trades), write: (x) => { d.trades = clone(x); } }] : undefined });
+    parts: withTrades ? [{ key: 'screener-konto-trades', doc: 'trades', label: 'Trading Journal', tooBig: 'konto/trades-zu-gross', sanitize: T.sanitize, merge: T.merge, empty: T.empty, read: () => clone(d.trades), write: (x) => { d.trades = clone(x); } }] : undefined });
   d.login = async (uid) => { d.next = uid; await d.s.load(); await d.s.signIn(); await d.s.sync(); };
   return d;
 }
@@ -243,7 +243,7 @@ test('Owned aus zwei Tools wird eine Liste, auch wenn beide sie getrennt angeleg
   assert.equal(A.merge(null, full, data()).lists.length, 51);
 });
 
-/* ── Trading-Tagebuch als eigener Teil ── */
+/* ── Trading Journal als eigener Teil ── */
 const buy = (d, menge) => { d.trades = T.add(d.trades, T.parse({ seite: 'kauf', symbol: 'SAP.DE', menge: String(menge), preis: '100', waehrung: 'EUR', datum: '2026-12-01' }).values).data; };
 const amounts = (d) => d.trades.trades.map((t) => t.menge);
 
@@ -271,7 +271,7 @@ test('Trades: fehlen die Datenbankregeln, laufen die Watchlists weiter und nicht
   const srv = server(), d = device(srv, true);
   srv.noTrades = true; buy(d, 1); d.page = data([list('a', 'A')]);
   await d.login('anna');
-  assert.match(d.s.status().message, /^Tagebuch: .*Regeln/);
+  assert.match(d.s.status().message, /^Trading Journal: .*Regeln/);
   assert.match(srv.docs.get('anna'), /"A"/);
   assert.equal(await d.s.signOut(), 'offen');                                 // erst nachfragen: Die Trades stehen noch nirgends sonst
   assert.deepEqual(amounts(d), [1]);

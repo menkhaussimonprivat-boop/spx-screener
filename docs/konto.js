@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   var A = root.ScreenerApp, L = root.ScreenerLogic, F = root.ScreenerSavedFilters, W = root.ScreenerWatchlists, T = root.ScreenerTrades, C = root.ScreenerChartData, UI = root.ScreenerUI, esc = UI.esc, icon = UI.icon, $ = A.$, doc = root.document;
-  var SHEET = null, SIGNED = false;
+  var SHEET = null, SEEN = '';
 
   function user() { return A.KONTO ? A.KONTO.status().user : null; }
   A.signedIn = function () { return !!user(); };
@@ -43,16 +43,16 @@
     return '<p class="gl">Als Datei</p><div class="group">' + row('wlExport', 'sichern', 'gray', 'Listen sichern', 'Eine Datei zum Aufheben oder für einen anderen Browser') + row('wlImport', 'laden', 'gray', 'Listen laden', 'Führt zusammen, löscht nichts') + '</div>';
   }
   function body() {
-    if (!A.KONTO) return '<p class="gf lead">Suchen, Listen und Tagebuch liegen nur in diesem Browser auf diesem Gerät.</p>' + filesHtml();
+    if (!A.KONTO) return '<p class="gf lead">Suchen, Listen und Trading Journal liegen nur in diesem Browser auf diesem Gerät.</p>' + filesHtml();
     var s = A.KONTO.status(), u = s.user, link = String(root.SCREENER_FIREBASE.datenschutz || ''), bad = s.message ? '<div class="hint" role="alert">' + icon('achtung') + '<div>' + esc(s.message) + '</div></div>' : '';
     if (u) return '<div class="me">' + face(true) + '<b>' + esc(u.name || u.email) + '</b>' + (u.name && u.email ? '<span>' + esc(u.email) + '</span>' : '') + '</div>' + bad +
       '<div class="group"><button type="button" class="item" data-act="kontoSync"><span class="tile blue">' + icon('abgleich') + '</span><span class="im">Jetzt abgleichen<small role="status">' + syncText() + '</small></span></button></div>' +
-      '<p class="gf">Suchen, Listen, Tagebuch und alles aus dem Chart sind auf jedem Gerät da, auf dem du dich anmeldest. Andere Nutzer sehen nichts davon.</p>' + filesHtml() +
+      '<p class="gf">Suchen, Listen, Trading Journal und alles aus dem Chart sind auf jedem Gerät da, auf dem du dich anmeldest. Andere Nutzer sehen nichts davon.</p>' + filesHtml() +
       '<div class="group"><button type="button" class="item blue mid" data-act="kontoLogout"><span class="im">Abmelden</span></button></div><p class="gf">Beim Abmelden verschwindet alles aus diesem Browser. Im Konto bleibt es.</p>' +
       '<div class="group"><button type="button" class="item red mid" data-act="kontoDelete"><span class="im">Konto löschen</span></button></div>';
     return '<div class="me">' + face(true) + '<b>Auf jedem Gerät dasselbe</b><p>Mit einem Google-Konto hast du deine Suchen, Listen, Trades und Zeichnungen überall. Was in diesem Browser schon liegt, kommt mit.</p>' +
       '<button type="button" class="btn primary big" data-act="kontoLogin"' + (s.loaded ? '' : ' disabled') + '>' + (s.loaded || s.message ? 'Mit Google anmelden' : 'Wird geladen') + '</button></div>' + bad +
-      '<p class="gf">Gespeichert werden Name, E-Mail-Adresse und Profilbild deines Google-Kontos sowie deine Watchlists, die Liste deiner Aktien im Besitz (Owned), deine Suchen und Filter, dein Trading-Tagebuch und Zeichnungen, Pine-Skripte und Layout aus dem Chart. Das liegt bei Firebase, einem Dienst von Google. Andere Besucher sehen nichts davon, der Betreiber dieser Seite kann es einsehen. Du kannst das Konto jederzeit hier löschen.' +
+      '<p class="gf">Gespeichert werden Name, E-Mail-Adresse und Profilbild deines Google-Kontos sowie deine Watchlists, die Liste deiner Aktien im Besitz (Owned), deine Suchen und Filter, dein Trading Journal und Zeichnungen, Pine-Skripte und Layout aus dem Chart. Das liegt bei Firebase, einem Dienst von Google. Andere Besucher sehen nichts davon, der Betreiber dieser Seite kann es einsehen. Du kannst das Konto jederzeit hier löschen.' +
       (/^https?:\/\//.test(link) ? ' <a href="' + esc(link) + '" target="_blank" rel="noopener">Datenschutzerklärung</a>' : '') + '</p>' + filesHtml();
   }
   function draw() {
@@ -89,13 +89,15 @@
     draw();
     var f = doc.querySelector('.bar .face');
     if (f) f.outerHTML = A.avatar();
-    if (A.META && A.area() === 'tagebuch' && SIGNED !== A.signedIn()) A.diaryChanged();
-    SIGNED = A.signedIn();
+    /* Das Trading Journal nennt den Stand des Abgleichs, solange es leer ist oder etwas klemmt. Sonst würde Neuzeichnen nur beim Lesen stören. */
+    var s = A.KONTO ? A.KONTO.status() : {}, seen = [!!s.user, !!s.loaded, A.TS.get().trades.length ? '' : s.sync, s.sync === 'fehler' ? s.message : ''].join('|');
+    if (A.META && A.area() === 'tagebuch' && seen !== SEEN) A.diaryChanged();
+    SEEN = seen;
   };
   A.kontoStart = function () {
     if (root.SCREENER_FIREBASE && root.ScreenerCloud) {
       A.KONTO = root.ScreenerAccount.createSession({ cloud: root.ScreenerCloud.create(root.SCREENER_FIREBASE), storage: A.STORAGE, read: read, write: write, changed: A.kontoChanged, parts: [{
-        key: 'screener-konto-trades', doc: 'trades', label: 'Tagebuch', tooBig: 'konto/trades-zu-gross', sanitize: T.sanitize, merge: T.merge, empty: T.empty, read: A.TS.get,
+        key: 'screener-konto-trades', doc: 'trades', label: 'Trading Journal', tooBig: 'konto/trades-zu-gross', sanitize: T.sanitize, merge: T.merge, empty: T.empty, read: A.TS.get,
         write: function (d) { A.TS.update(function () { return { data: d }; }); A.diaryChanged(); }
       }, C.part(A.CS, function (d) { A.CS.update(function () { return { data: d }; }); })] });                 /* Den Chart selbst zeigt chart/, hier wird nur mit abgeglichen */
       if (A.KONTO.remembered()) A.KONTO.load().catch(function () { /* offline: Die Seite arbeitet mit dem Stand des Browsers weiter */ });

@@ -130,7 +130,7 @@
   function standardPage(el) {
     if (CAND === undefined) { el.innerHTML = A.wait(); return; }
     el.innerHTML = '<div class="tokens"><button type="button" class="chip soft blue" data-act="sCopyStandard">' + icon('doppelt') + 'Als eigene Suche anpassen</button></div>' +
-      S.candidatesHtml(CAND, A.META.data_date, function (it, more) { var r = A.BY[W.normTicker(it.ticker)]; return r ? A.row(r, { more: more }) : null; });
+      S.candidatesHtml(CAND, A.META.data_date, function (it, more) { var r = A.BY[W.normTicker(it.ticker)]; return r ? A.row(r, { more: more }) : null; }, !A.shown('backtest'));
   }
   function nameOf(id) { var s = id === NEW || id === Q.STANDARD ? null : find(id); return id === NEW ? 'Neu heute' : id === Q.STANDARD ? 'Geprüfte Regeln' : s ? s.name : ''; }
   function fill(el, id) {

@@ -129,7 +129,7 @@
     if (!cur) return;
     var id = cur.id, own = id === W.OWNED;
     var s = UI.sheet({ k: 'liste', cls: 'tall', title: 'Liste bearbeiten', right: 'Fertig', onClose: function () { EDIT = null; },
-      html: (own ? '<p class="gf lead">Hier stehen die Aktien, die du besitzt. Käufe und Verkäufe im Tagebuch halten die Liste aktuell, du kannst sie auch von Hand ändern.</p>' : '<p class="gl">Name</p><div class="group"><label class="item"><span class="sr">Name der Liste</span><input type="text" data-name maxlength="' + W.MAX_NAME + '" autocomplete="off" enterkeyhint="done"></label></div>') + '<p class="gf bad" role="alert"></p><p class="gl">Aktien</p><div class="group" data-tickers></div>' +
+      html: (own ? '<p class="gf lead">Hier stehen die Aktien, die du besitzt. Käufe und Verkäufe im Trading Journal halten die Liste aktuell, du kannst sie auch von Hand ändern.</p>' : '<p class="gl">Name</p><div class="group"><label class="item"><span class="sr">Name der Liste</span><input type="text" data-name maxlength="' + W.MAX_NAME + '" autocomplete="off" enterkeyhint="done"></label></div>') + '<p class="gf bad" role="alert"></p><p class="gl">Aktien</p><div class="group" data-tickers></div>' +
         (own ? '' : '<div class="group"><button type="button" class="item red mid" data-del><span class="im">Liste löschen</span></button></div>') });
     var name = s.el.querySelector('[data-name]'), box = s.el.querySelector('[data-tickers]');
     if (name) {

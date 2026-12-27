@@ -1,4 +1,4 @@
-// Gleicht daten/trades.json mit dem Konto ab. Dieselben Trades zeigt das Tagebuch im Aktien-Screener auf jedem Gerät.
+// Gleicht daten/trades.json mit dem Konto ab. Dieselben Trades zeigt das Trading Journal im Aktien-Screener auf jedem Gerät.
 // Die Datei bleibt hier die Arbeitskopie: Das Terminal kann jederzeit hineinschreiben, deshalb wird sie jedes Mal frisch gelesen
 // und nur ersetzt, wenn sie sich seitdem nicht geändert hat.
 import A from './screener/account.js';

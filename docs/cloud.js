@@ -1,5 +1,5 @@
 /* Verbindung zu Firebase: Anmeldung mit Google und je Nutzer ein Dokument für Watchlists und Filter eines für das
-   Trading-Tagebuch und eines für den Online-Chart in Firestore. Der Abgleich selbst steht in account.js.
+   Trading Journal und eines für den Online-Chart in Firestore. Der Abgleich selbst steht in account.js.
    Die Bibliothek ist die einzige fremde im Dashboard. Sie kommt von Google und wird erst geladen, wenn jemand das Anmeldefenster
    öffnet oder in diesem Browser schon angemeldet ist. Wer sich nicht anmeldet, lädt nichts von fremden Servern. */
 (function () {
@@ -41,7 +41,7 @@
         });
       },
       /* Die Listen zuletzt: Bricht es vorher ab, bleibt das Konto sichtbar und lässt sich noch einmal löschen.
-         Ohne die neueren Regeln lehnt Firestore Tagebuch und Chart ab. Dann kann dort auch nichts gespeichert sein. */
+         Ohne die neueren Regeln lehnt Firestore Trading Journal und Chart ab. Dann kann dort auch nichts gespeichert sein. */
       remove: function (uid) {
         return ['trades', 'charts'].reduce(function (chain, name) {
           return chain.then(function () { return D.deleteDoc(doc(uid, name)); }).catch(function (e) { if (e.code !== 'permission-denied') throw e; });

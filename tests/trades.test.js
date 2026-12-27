@@ -1,4 +1,4 @@
-/* Trading-Tagebuch: Eingabe, Auswertung, Abgleich und Verbindung zur Liste „Owned“. */
+/* Trading Journal: Eingabe, Auswertung, Abgleich und Verbindung zur Liste „Owned“. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const T = require('../docs/trades.js');

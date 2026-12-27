@@ -48,6 +48,14 @@ test('alte Lesezeichen führen weiter in einen Bereich', () => {
   ['kandidaten', 'signale', 'bewertung', 'qualitaet', 'vh', 'technik', 'tagebuch', 'makro', 'backtest', 'kombinationen', 'netz'].forEach((v) => assert.ok(areas.includes(`'${v}'`), v));
 });
 
+test('ausgeblendete Ansichten: Code bleibt, alte Links führen zu einer sichtbaren', () => {
+  const app = read('app.js'), hidden = Object.fromEntries([.../var HIDDEN = \{([^}]*)\}/.exec(app)[1].matchAll(/(\w+): '(\w+)'/g)].map((m) => [m[1], m[2]]));
+  const areas = [.../var AREAS = \[([\s\S]*?)\n {2}\];/.exec(app)[1].matchAll(/views: \[([^\]]*)\]/g)].map((m) => m[1].match(/\w+/g));
+  for (const [from, to] of Object.entries(hidden)) assert.ok(!hidden[to] && areas.some((v) => v.includes(from) && v.includes(to)), `${from} → ${to}`);
+  assert.deepEqual(Object.keys(hidden), ['vh', 'backtest', 'kombinationen']);
+  for (const f of ['combos.js', 'strategies.js']) assert.ok(scripts.includes(f), f);
+});
+
 test('nur helle Farben, nichts von fremden Servern', () => {
   const css = read('app.css'), all = css + html + read('datenschutz.html') + read('chart/index.html') + read('chart/app.css');
   assert.ok(!/prefers-color-scheme|color-scheme:\s*(dark|light dark)/.test(all));

@@ -1,4 +1,4 @@
-/* Trading-Tagebuch: Trades prüfen, zusammenführen und auswerten. Ohne DOM, damit es sich allein testen lässt.
+/* Trading Journal: Trades prüfen, zusammenführen und auswerten. Ohne DOM, damit es sich allein testen lässt.
    Dieselben Trades benutzt das Charting-Tool (daten/trades.json), daher die deutschen Feldnamen und Yahoo-Kürzel.
    Gerechnet wird nach Durchschnittskosten, Ordergebühren verteuern den Kauf und schmälern den Verkauf, Steuern bleiben außen vor. */
 (function (root, factory) {
@@ -184,7 +184,7 @@
 
   /* ── Owned ──
      Nur der Wechsel zählt: Kommt eine Aktie durch einen Trade ins Depot, wandert sie in die Liste, ist alles verkauft, geht sie wieder.
-     Wer die Liste von Hand ändert, dem redet das Tagebuch nicht hinein. */
+     Wer die Liste von Hand ändert, dem redet das Journal nicht hinein. */
   function open(trades) {
     var s = Object.create(null);
     evaluate(trades).positions.forEach(function (p) { if (p.menge > 0 && !ISIN.test(p.symbol)) s[p.symbol] = 1; });

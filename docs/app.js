@@ -1,6 +1,6 @@
 /* Kern des Dashboards: gemeinsamer Zustand, Navigation, Kopfzeile, Adresszeile und Start.
    Die Bereiche melden sich hier an: stocks.js (Aktien), finder.js (Kandidaten), netpage.js (Spinnennetz), lists.js (Watchlists),
-   detail.js (Aktienseite), pages.js (Tagebuch und Analyse), konto.js (Konto). Alle teilen sich das Objekt ScreenerApp. */
+   detail.js (Aktienseite), pages.js (Trading Journal und Makro), konto.js (Konto). Alle teilen sich das Objekt ScreenerApp. */
 (function (root) {
   'use strict';
   var doc = root.document, L = root.ScreenerLogic, I = root.ScreenerInfo, W = root.ScreenerWatchlists, F = root.ScreenerSavedFilters, T = root.ScreenerTrades,
@@ -23,15 +23,21 @@
 
   /* ── Bereiche ──
      Am Handy fünf Reiter, am Rechner die Seitenleiste. „view“ ist die Ansicht in der Adresszeile (#ansicht=…); alte Links gelten weiter. */
+  /* Zurzeit nicht zu sehen, aber nicht gelöscht: Code, Daten und Tests dieser Ansichten bleiben. Zum Zurückholen genügt es, sie hier zu streichen.
+     Der Wert ist die Ansicht, zu der alte Links und Lesezeichen so lange führen. */
+  var HIDDEN = { vh: 'signale', backtest: 'makro', kombinationen: 'makro' };
+  A.shown = function (view) { return !HIDDEN[view]; };
+  var ANALYSE = { makro: { label: 'Makro', icon: 'makro' }, backtest: { label: 'Backtest', icon: 'backtest' }, kombinationen: { label: 'Kombinationen', icon: 'kombinationen' } };
+  /* Ist nur eine Auswertung zu sehen, heißt der Bereich wie sie und braucht keine Umschaltung. Bei mehreren heißt er „Analyse“. */
+  var EVAL = Object.keys(ANALYSE).filter(A.shown), ONLY = EVAL.length === 1 ? ANALYSE[EVAL[0]] : null;
+  A.ANALYSE = ANALYSE; A.EVAL = EVAL;
   var AREAS = [
     { key: 'kandidaten', label: 'Kandidaten', icon: 'kandidaten', views: ['kandidaten'] },
     { key: 'aktien', label: 'Aktien', icon: 'aktien', views: ['signale', 'bewertung', 'qualitaet', 'vh', 'technik'] },
     { key: 'netz', label: 'Spinnennetz', icon: 'netz', views: ['netz'] },
-    { key: 'tagebuch', label: 'Tagebuch', icon: 'tagebuch', views: ['tagebuch'] },
-    { key: 'analyse', label: 'Analyse', icon: 'analyse', views: ['makro', 'backtest', 'kombinationen'] }
+    { key: 'tagebuch', label: 'Trading Journal', prefix: 'Trading ', icon: 'tagebuch', views: ['tagebuch'] },
+    { key: 'analyse', label: ONLY ? ONLY.label : 'Analyse', icon: ONLY ? ONLY.icon : 'analyse', views: ['makro', 'backtest', 'kombinationen'] }
   ];
-  var ANALYSE = { makro: { label: 'Marktlage', icon: 'makro' }, backtest: { label: 'Backtest', icon: 'backtest' }, kombinationen: { label: 'Kombinationen', icon: 'kombinationen' } };
-  A.ANALYSE = ANALYSE;
   function areaOf(view) { return AREAS.filter(function (a) { return a.views.indexOf(view) >= 0; })[0] || null; }
   A.area = function () { return areaOf(A.STATE.view).key; };
   var LAST = { aktien: 'signale', analyse: 'makro' };                    /* zuletzt benutzte Ansicht je Reiter */
@@ -45,6 +51,7 @@
   A.NET = null;
   function setState(s) {
     if (!areaOf(s.view)) s.view = 'signale';
+    if (HIDDEN[s.view]) { s.view = HIDDEN[s.view]; s.sortKey = null; }                       /* die Sortierung gehörte zu ihren Spalten */
     /* Im Bereich Spinnennetz beschreibt der Filter das Netz. Die Aktienliste behält ihren eigenen. */
     if (s.view === 'netz') { if (L.encodeState({ filter: s.filter })) A.NET = s.filter; s.filter = (A.STATE && A.STATE.filter) || Q.filter(); }
     A.STATE = s;
@@ -127,13 +134,14 @@
       (o.spark === false ? '<span></span>' : A.spark(r, 58, 26) || '<span></span>') + '<span class="val">' + (o.value || '<span class="num">' + A.price(r) + '</span>' + A.pill(r.chg_1d)) + '</span>' + (o.more ? '<span class="more">' + o.more + '</span>' : '') + '</button>';
   };
   /* Lange Listen stückweise: erst so viel, wie auf den Schirm passt, der Rest beim Scrollen. Der Knopf hilft, wenn das Scrollen nicht bemerkt wird.
-     o = { step, root: scrollendes Element, after: Element, hinter dem der Knopf steht }. Rückgabe: aufhören. */
+     o = { step, first: so viele gleich, root: scrollendes Element, after: Element, hinter dem der Knopf steht }. Rückgabe: aufhören. */
   A.chunks = function (box, list, draw, o) {
     o = typeof o === 'number' ? { step: o } : o || {};
     var step = o.step || 40, at = 0, spy = null, btn = UI.node('<button type="button" class="btn big morebtn">Weitere zeigen</button>');
     function add() {
-      box.insertAdjacentHTML('beforeend', list.slice(at, at + step).map(draw).join(''));
-      at += step;
+      var n = at ? step : o.first || step;
+      box.insertAdjacentHTML('beforeend', list.slice(at, at + n).map(function (x) { return draw(x); }).join(''));
+      at += n;
       if (at >= list.length) { btn.remove(); if (spy) spy.disconnect(); }
       else if (spy) { spy.unobserve(btn); spy.observe(btn); }                                    /* neu ansetzen: Der Beobachter meldet nur Wechsel */
     }
@@ -201,15 +209,16 @@
   A.toTop = function (smooth) { A.scroller().scrollTo({ top: 0, behavior: smooth && !UI.calm() ? 'smooth' : 'auto' }); };
 
   /* ── Navigation ── */
-  function navHtml(tab) {
-    return AREAS.map(function (a) { return '<button type="button" data-area="' + a.key + '">' + icon(a.icon) + '<span>' + a.label + '</span></button>'; }).join('');
+  /* prefix: der Teil der Beschriftung, der auf sehr schmalen Handys entfällt */
+  function navHtml() {
+    return AREAS.map(function (a) { return '<button type="button" data-area="' + a.key + '" aria-label="' + a.label + '">' + icon(a.icon) + '<span>' + (a.prefix ? '<span class="lg">' + a.prefix + '</span>' : '') + a.label.slice((a.prefix || '').length) + '</span></button>'; }).join('');
   }
   function sideHtml() {
     function b(attr, ic, label) { return '<button type="button" class="sitem" ' + attr + '>' + icon(ic) + '<span>' + esc(label) + '</span><em></em></button>'; }
     return '<div class="brand"><img src="icons/icon.svg" width="28" height="28" alt="">Aktien-Screener</div>' +
       '<div class="find"><label class="search">' + icon('suche') + '<input id="find" type="search" placeholder="Aktie suchen" aria-label="Aktie suchen" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="found" aria-autocomplete="list"><button type="button" class="clear" data-act="findClear" aria-label="Suche leeren" tabindex="-1"><i>' + icon('kreuz') + '</i></button></label></div>' +
-      '<div class="side-sc"><div class="sgroup">' + AREAS.slice(0, 4).map(function (a) { return b('data-area="' + a.key + '"', a.icon, a.label); }).join('') + '</div><p class="sl0">Analyse</p><div class="sgroup">' +
-      Object.keys(ANALYSE).map(function (k) { return b('data-view="' + k + '"', ANALYSE[k].icon, ANALYSE[k].label); }).join('') + '</div><p class="sl0">Listen<button type="button" data-act="wlNew" aria-label="Neue Liste">' + icon('plus') + '</button></p><div class="sgroup" id="sideLists"></div></div><div class="side-foot" id="sideFoot"></div>';
+      '<div class="side-sc"><div class="sgroup">' + AREAS.slice(0, ONLY ? 5 : 4).map(function (a) { return b('data-area="' + a.key + '"', a.icon, a.label); }).join('') + '</div>' +
+      (ONLY ? '' : '<p class="sl0">Analyse</p><div class="sgroup">' + EVAL.map(function (k) { return b('data-view="' + k + '"', ANALYSE[k].icon, ANALYSE[k].label); }).join('') + '</div>') + '<p class="sl0">Listen<button type="button" data-act="wlNew" aria-label="Neue Liste">' + icon('plus') + '</button></p><div class="sgroup" id="sideLists"></div></div><div class="side-foot" id="sideFoot"></div>';
   }
   function mark() {
     var v = A.STATE.view, area = A.area();
@@ -223,6 +232,7 @@
   A.go = function (view, then) {
     UI.popAll(function () {
       var old = A.STATE.view, to = LAST[view] || view;
+      to = HIDDEN[to] || to;
       if (old !== to) {
         SCROLL[areaOf(old).key] = A.scroller().scrollTop;
         A.STATE.view = to;
@@ -340,7 +350,7 @@
     if (stateHash()) { address(stateHash()); A.save(); A.rebuild(); }
     jump();
   });
-  /* Sprungziele in der Adresse: #aktie=SAP.DE öffnet eine Aktie, #trade=SAP.DE das Formular im Tagebuch.
+  /* Sprungziele in der Adresse: #aktie=SAP.DE öffnet eine Aktie, #trade=SAP.DE das Formular im Trading Journal.
      charts nennt die Portnummer, unter der das Charting-Tool auf diesem Rechner läuft. Übernommen wird nur sie: So kann kein fremder Link den Knopf umbiegen. */
   function jump() {
     var port = hashPart('charts'), stock = hashPart('aktie'), trade = hashPart('trade'), known;

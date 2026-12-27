@@ -193,7 +193,7 @@
   function emptyHtml(wl, pool) {
     if (!A.ROWS.length) return A.empty('aktien', 'Noch keine Ergebnisse', 'Starte den ersten Lauf im GitHub-Repository unter „Actions“, Workflow „Screener“, „Run workflow“.');
     if (wl && !pool.length) return wl.tickers.length ? A.empty('liste', 'Keine Daten zu dieser Liste', 'Keine Aktie aus „' + wl.name + '“ steht in den aktuellen Daten. Die Ticker bleiben in der Liste.')
-      : A.empty('liste', '„' + wl.name + '“ ist leer', wl.id === 'owned' ? 'Hier stehen die Aktien, die du besitzt. Ein Kauf im Tagebuch setzt sie von selbst hierher.' : 'Füge Aktien hinzu, die du im Blick behalten willst.', '<button type="button" class="btn primary" data-act="wlAdd">' + icon('plus') + 'Aktien hinzufügen</button>');
+      : A.empty('liste', '„' + wl.name + '“ ist leer', wl.id === 'owned' ? 'Hier stehen die Aktien, die du besitzt. Ein Kauf im Trading Journal setzt sie von selbst hierher.' : 'Füge Aktien hinzu, die du im Blick behalten willst.', '<button type="button" class="btn primary" data-act="wlAdd">' + icon('plus') + 'Aktien hinzufügen</button>');
     return A.empty('suche', 'Keine Treffer', A.STATE.filter.q ? 'Keine Aktie in dieser Auswahl passt zu „' + A.STATE.filter.q + '“.' : 'Keine Aktie erfüllt alle gewählten Bedingungen.', '<button type="button" class="btn" data-act="fReset">Filter zurücksetzen</button>');
   }
   function draw() {
@@ -321,7 +321,7 @@
   A.pages.aktien = {
     key: function () { return 'aktien' + (UI.phone.matches ? '-handy' : '-tabelle'); },
     build: function (out) {
-      var views = UI.seg('view', Object.keys(VIEWS).map(function (k) { return [k, UI.phone.matches && VIEWS[k].short || VIEWS[k].label]; }), A.STATE.view, 'Ansicht');
+      var views = UI.seg('view', Object.keys(VIEWS).filter(A.shown).map(function (k) { return [k, UI.phone.matches && VIEWS[k].short || VIEWS[k].label]; }), A.STATE.view, 'Ansicht');
       INSP = null;
       if (UI.phone.matches) {
         out.innerHTML = '<div class="tools"><label class="search">' + icon('suche') + '<input id="q" type="search" placeholder="Name oder Kürzel" aria-label="Name oder Kürzel" autocomplete="off" spellcheck="false" enterkeyhint="search"><button type="button" class="clear" data-act="qClear" aria-label="Suche leeren"><i>' + icon('kreuz') + '</i></button></label>' +

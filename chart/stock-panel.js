@@ -56,7 +56,7 @@ export function mountStockPanel(ctx, body, { getInfo, infoCache, goTo, openSearc
                 el('div', { className: 'cs-name' }, el('h2', {}, i.name), el('p', { className: 'cs-sub' }, [i.symbol, i.exchange, i.currency ? `in ${i.currency}` : ''].filter(Boolean).join(', '))),
                 el('div', { className: 'cs-acts' },
                     el('button', { type: 'button', title: 'Öffnet die Aktienseite im Screener: Qualität, Fair Value, Kennzahlen', onclick: () => openInsights(t) }, 'Insights'),
-                    el('button', { type: 'button', title: 'Öffnet das Trading-Tagebuch im Screener mit dieser Aktie', onclick: () => openTrade(t) }, 'Trade eintragen')),
+                    el('button', { type: 'button', title: 'Öffnet das Trading Journal im Screener mit dieser Aktie', onclick: () => openTrade(t) }, 'Trade eintragen')),
                 row('Kurs zum Vortag', fmtChange(change)),
                 row('Float', fmtInt(i.float), i.float ? SOURCE[i.floatSource] : null),
                 i.floatWarning ? el('p', { className: 'cs-warn' }, 'Dieser Wert von Yahoo wirkt unplausibel. Prüfe ihn und trage den Float unten selbst ein.') : null,

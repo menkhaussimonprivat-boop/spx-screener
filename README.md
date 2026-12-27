@@ -89,15 +89,20 @@ iPhone legt *Teilen* → *Zum Home-Bildschirm* den Screener wie eine App ab, auf
 
 - **Kandidaten**: was heute neu ist, deine eigenen Suchen und die im Backtest geprüften Regeln. Siehe den Abschnitt
   „Kandidaten und tägliche E-Mail“.
-- **Aktien**: alle Aktien oder eine deiner Listen in fünf Ansichten (Signale, Bewertung, Qualität, VH-System, Technik).
+- **Aktien**: alle Aktien oder eine deiner Listen in vier Ansichten (Signale, Bewertung, Qualität, Technik).
   Jede Ansicht hat eigene Werte und eine eigene Sortierung.
 - **Spinnennetz**: Aktien nach ihrem Profil finden, siehe unten.
-- **Tagebuch**: Käufe und Verkäufe mit Hypothese, Invalidation und weiteren Gründen. Der Bereich zeigt offene Positionen
+- **Trading Journal**: Käufe und Verkäufe mit Hypothese, Invalidation und weiteren Gründen. Der Bereich zeigt offene Positionen
   mit aktuellem Kurs, Ergebnisse je Währung (Durchschnittskosten, ohne Steuern und Dividenden) und alle Trades. Eintragen
   geht dort oder mit *Trade* auf der Aktienseite, wo die eigenen Käufe (K) und Verkäufe (V) auch im Kursdiagramm stehen.
   Ein Kauf setzt die Aktie auf „Owned“, ein vollständiger Verkauf nimmt sie herunter. Jeder Nutzer sieht nur seine Trades.
-- **Analyse**: die *Marktlage* in 14 Kennzahlen (Abschnitt „Die Marktlage“), der *Backtest* und die *Kombinationen*
-  (Abschnitt „Backtest“).
+  Vorhandene Trades lassen sich aus einer Datei laden: aus einer Sicherung des Journals oder aus `daten/trades.json` des
+  Charting-Tools. Was schon da ist, wird dabei nicht doppelt angelegt.
+- **Makro**: die Marktlage in 14 Kennzahlen (Abschnitt „Die Marktlage“).
+
+Zurzeit ausgeblendet, aber nicht gelöscht, sind die Seiten *Backtest* und *Kombinationen* und die Aktien-Ansicht
+*VH-System*. Code, Daten und Tests sind noch da, der Workflow *Backtest* rechnet weiter. Zurückholen: in `docs/app.js` den
+Eintrag in `HIDDEN` streichen. Alte Links führen so lange zu *Makro* und *Signale*.
 
 ### Suchen, filtern, merken
 
@@ -182,7 +187,7 @@ Weniger Listen rechnen: in `config.yaml` unter `universe.sources` die übrigen s
 
 ## Die Marktlage
 
-Zu finden im Bereich *Analyse*. Oben eine Übersicht aller Kennzahlen mit Wert, Stand, Perzentil und Einordnung,
+Zu finden im Bereich *Makro*. Oben eine Übersicht aller Kennzahlen mit Wert, Stand, Perzentil und Einordnung,
 darunter je Kennzahl der Verlauf.
 Das Perzentil vergleicht nur mit der eigenen Geschichte (Anteil der früheren Werte, die höchstens so hoch waren);
 unter fünf Jahren Historie gibt es keines. Wie jede Zahl gerechnet ist, wie man sie liest und wo ihre Grenzen
@@ -514,9 +519,10 @@ In `config.yaml` unter `notify` steht, wann eine Mail kommt: `send: always` (nac
 
 ## Backtest
 
-Der Backtest (Bereich *Analyse*) zeigt, was die Regeln in der Vergangenheit gebracht hätten: 31 Regeln aus den Signalen
+Der Backtest zeigt, was die Regeln in der Vergangenheit gebracht hätten: 31 Regeln aus den Signalen
 dieses Screeners und aus dem Elliott- und Fibonacci-Teil des TradingView-Indikators, gerechnet auf den Aktien des
-heutigen S&P 500 mit Kursen seit 2005 und Bilanzen seit 2013.
+heutigen S&P 500 mit Kursen seit 2005 und Bilanzen seit 2013. Seine Seite im Dashboard ist zurzeit ausgeblendet (siehe oben),
+der Bericht steht in `docs/data/backtest.json`.
 
 So wird gerechnet:
 
@@ -559,7 +565,7 @@ vorläufige Ende, so wie es der Indikator an dem Tag gezeigt hätte. Daraus ents
 | `fib_50`, `fib_618` | der letzte große Aufwärtsschenkel zu 50 % bzw. 61,8 % zurückgelaufen ist | nach 6 Monaten |
 
 Die fünf `ew_`-Regeln gibt es zusätzlich mit der kleinen Zählung (Endung `_s`, etwa `ew_w4_s`) und halber Haltedauer.
-Das Urteil steht im Dashboard unter *Analyse* → *Backtest*. Eine Regel, die durchfällt, liefert keine Kandidaten. Wer sie trotzdem sehen
+Das Urteil steht auf der Seite *Backtest* und in `docs/data/backtest.json`. Eine Regel, die durchfällt, liefert keine Kandidaten. Wer sie trotzdem sehen
 will, trägt ihr Kürzel in `config.yaml` unter `candidates.extra` ein. Die Zählung ist mechanisch und folgt den
 Standardwerten des Indikators (`elliott` in `screener/config.py`); eine Zählung von Hand kann anders ausfallen.
 
@@ -568,7 +574,7 @@ speichert den Bericht. Er dauert 20 bis 30 Minuten. Sinnvoll etwa einmal im Jahr
 in `config.yaml`. Der tägliche Lauf übernimmt danach die Regeln mit bestandenem Urteil von selbst.
 Die Regeln selbst stehen in `screener/strategies.py`.
 
-**Kombinationsstudie** (`screener/combos.py`, im Dashboard unter *Analyse* → *Kombinationen*): Der Backtest prüft feste Regeln. Die Studie prüft zusätzlich
+**Kombinationsstudie** (`screener/combos.py`, Seite *Kombinationen*, zurzeit ausgeblendet): Der Backtest prüft feste Regeln. Die Studie prüft zusätzlich
 jedes Signal einzeln, jedes Paar und jeden Dreier aus 24 Bausteinen: RSI-Divergenz, Abstand zu SMA 50, 100 und 200 (Tag und Woche),
 Volume Hole, Fair Value, Qualitätsscore, Liquidity Sweep (auch im Auf- oder Abwärtstrend und im blauen oder roten Band) und die roten
 Balken unter der Hälfte. Zu jeder Zeile steht der Vorsprung zur Durchschnittsaktie nach 1 Woche bis 24 Monaten. Drei Schutzmaßnahmen
@@ -717,7 +723,7 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `docs/stocks.js`, `docs/filterform.js`, `docs/lists.js` | Bereich Aktien, der Filter-Editor, Watchlists in der Oberfläche |
 | `docs/finder.js`, `docs/searches.js` | Bereich Kandidaten; Vorlagen und Auswertung der eigenen Suchen (ohne DOM, getestet) |
 | `docs/netpage.js`, `docs/net.js` | Bereich Spinnennetz; das Netz zum Ziehen und die Reihenfolge der Treffer |
-| `docs/detail.js`, `docs/pages.js`, `docs/konto.js` | Fenster der Aktienseite, Tagebuch und Analyse, Konto |
+| `docs/detail.js`, `docs/pages.js`, `docs/konto.js` | Fenster der Aktienseite, Trading Journal und Makro, Konto |
 | `docs/icons/`, `docs/manifest.webmanifest` | App-Symbol und Angaben für den Home-Bildschirm |
 | `docs/datenschutz.html` | Entwurf der Datenschutzerklärung, noch nicht verlinkt |
 | `chart/`, `docs/chart/` | Online-Chart: Quellen (AGPL-3.0, siehe `chart/LICENSE`; Farben in `chart/theme.js`) und die daraus gebaute Seite |
@@ -726,7 +732,7 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `docs/account.js`, `docs/cloud.js` | Konto: Abgleich zwischen Browser und Konto (ohne DOM, getestet), Verbindung zu Firebase |
 | `docs/firebase-config.js`, `firestore.rules` | Zugang zum Firebase-Projekt (leer = keine Anmeldung) und die Zugriffsregeln der Datenbank |
 | `docs/savedfilters.js` | gespeicherte Suchen (ohne DOM, getestet) |
-| `docs/trades.js`, `docs/diary.js` | Trading-Tagebuch: Prüfen, Auswerten und Abgleichen (ohne DOM, getestet), Anzeige und Formular |
+| `docs/trades.js`, `docs/diary.js` | Trading Journal: Prüfen, Auswerten und Abgleichen (ohne DOM, getestet), Anzeige und Formular |
 | `docs/watchlists.js` | Watchlists: Listen, Speicher im Browser, Sichern und Laden (ohne DOM, getestet) |
 | `docs/fonts/` | die Schrift Inter (SIL Open Font License) für Geräte ohne die Systemschrift von Apple. Sie liegt hier, damit die Seite nichts bei fremden Servern nachlädt (einzige Ausnahme ist Firebase bei der Anmeldung) |
 | `docs/stock.js`, `docs/charts.js` | die Aktienseite und ihre Diagramme (eigener Code, keine Fremdbibliothek) |

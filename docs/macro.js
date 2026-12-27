@@ -107,7 +107,7 @@
       return '<div class="page"><h2>Makro</h2><p class="lead">Noch keine Makrodaten vorhanden. Sie entstehen beim nächsten vollen Lauf des Screeners.</p></div>';
     }
     var stale = data.indicators.filter(function (it) { return it.stale; });
-    var h = '<div class="page mkpage"><h2>Marktlage</h2><p class="lead">Wo steht der Markt gegenüber seiner eigenen Geschichte? Ein hohes oder niedriges Perzentil beschreibt die Lage, ' +
+    var h = '<div class="page mkpage"><h2>Makro</h2><p class="lead">Wo steht der Markt gegenüber seiner eigenen Geschichte? Ein hohes oder niedriges Perzentil beschreibt die Lage, ' +
       'es sagt weder Zeitpunkt noch Richtung der nächsten Bewegung voraus. Keine Anlageberatung.</p>';
     if (stale.length) h += '<p class="callout">Veraltet: ' + esc(stale.map(function (it) { return it.name; }).join(', ')) + '. Gezeigt wird der letzte bekannte Stand.</p>';
     h += overviewHtml(data);

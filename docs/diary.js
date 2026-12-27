@@ -1,4 +1,4 @@
-/* Reiter »Tagebuch«: offene Positionen, Ergebnisse und alle Trades mit ihren Gründen, dazu das Formular zum Eintragen.
+/* Reiter »Trading Journal«: offene Positionen, Ergebnisse und alle Trades mit ihren Gründen, dazu das Formular zum Eintragen.
    Oben reine Textbausteine (in tests/diary.test.js geprüft), unten Formular und Knöpfe im Browser. Gerechnet wird in trades.js. */
 (function (root, factory) {
   var node = typeof module === 'object' && module.exports;
@@ -96,21 +96,34 @@
     return h + '<div class="tracts"><button class="btn" type="button" data-act="trEdit" data-k="' + esc(t.kennung) + '">Bearbeiten</button><button class="btn danger" type="button" data-act="trDelete" data-k="' + esc(t.kennung) + '">Löschen</button></div></div></details>';
   }
 
-  /* ctx = { rowOf, usd, signed, canSign, filter }; date = Tag der Kurse */
+  /* Leeres Journal. Wer angemeldet ist, soll sehen, ob sein Konto wirklich leer ist oder nur noch nicht abgeglichen. */
+  function emptyHtml(ctx) {
+    if (ctx.signed && ctx.sync !== 'ok' && ctx.sync !== 'fehler') return '<div class="group"><div class="wait" role="status"><i class="spin"></i>Dein Konto wird abgeglichen</div></div>';
+    return '<div class="group"><div class="empty"><b>' + (ctx.signed && ctx.sync === 'ok' ? 'In deinem Konto sind noch keine Trades' : 'Noch keine Trades') + '</b><p>Trag deinen ersten Kauf ein: Aktie, Stückzahl, Preis und Datum genügen. Die Aktie kommt damit von selbst auf die Liste „Owned“.</p>' +
+      '<button type="button" class="btn primary" data-act="trNew">Trade eintragen</button></div></div>' +
+      '<h2 class="gh">Schon Trades vorhanden?</h2><div class="group"><button type="button" class="item blue" data-act="trImport"><span class="im">Trades aus Datei laden<small>Eine Sicherung aus diesem Journal oder die Datei trades.json aus dem Charting-Tool, dort im Ordner „daten“</small></span></button></div>';
+  }
+  function shown(ev, ctx) {
+    var known = ev.trades.some(function (t) { return t.symbol === ctx.filter; });
+    return ev.trades.filter(function (t) { return !known || t.symbol === ctx.filter; }).reverse();
+  }
+
+  /* ctx = { rowOf, usd, signed, sync, message, canSign, filter, lazy }; date = Tag der Kurse. lazy: Die Trades zeichnet die Seite selbst in [data-trades], Stück für Stück. */
   function html(data, ctx) {
     var ev = T.evaluate(data.trades), s = summary(ev, ctx), h = '<div class="trpage">';
     if (!ctx.signed) h += '<div class="hint"><div>Ohne Anmeldung bleiben deine Trades nur in diesem Browser auf diesem Gerät.' + (ctx.canSign ? ' <button type="button" class="mklink" data-act="konto">Anmelden</button>' : '') + '</div></div>';
-    if (!ev.trades.length) h += '<div class="group"><div class="empty"><b>Noch keine Trades</b><p>Trag deinen ersten Kauf ein: Aktie, Stückzahl, Preis und Datum genügen. Die Aktie kommt damit von selbst auf die Liste „Owned“.</p><button type="button" class="btn primary" data-act="trNew">Trade eintragen</button></div></div>';
+    else if (ctx.sync === 'fehler') h += '<div class="hint" role="alert"><div><b>Dein Konto ist nicht abgeglichen.</b> ' + esc(ctx.message) + ' <button type="button" class="mklink" data-act="kontoSync">Noch einmal versuchen</button></div></div>';
+    if (!ev.trades.length) return h + emptyHtml(ctx) + '</div>';
     else {
       h += sumsHtml(s.sums);
       if (s.open.length) h += openHtml(s.open, ctx);
       var names = Object.create(null);
       ev.trades.forEach(function (t) { names[t.symbol] = t.name || names[t.symbol] || ''; });
-      var f = names[ctx.filter] === undefined ? '' : ctx.filter, list = ev.trades.filter(function (t) { return !f || t.symbol === f; }).reverse();
-      h += '<h2 class="gh">Alle Trades' + (Object.keys(names).length > 1 ? '<button type="button" class="textbtn" data-act="trFilter" aria-haspopup="menu" aria-expanded="false">' + (f ? esc(f) : 'Alle Aktien') + '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m5.6 9 6.4 6.4L18.4 9"/></svg></button>' : '') + '</h2><div class="group">' + list.map(function (t) { return tradeHtml(t, ctx); }).join('') + '</div>';
+      var f = names[ctx.filter] === undefined ? '' : ctx.filter;
+      h += '<h2 class="gh">Alle Trades' + (Object.keys(names).length > 1 ? '<button type="button" class="textbtn" data-act="trFilter" aria-haspopup="menu" aria-expanded="false">' + (f ? esc(f) : 'Alle Aktien') + '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m5.6 9 6.4 6.4L18.4 9"/></svg></button>' : '') + '</h2><div class="group" data-trades>' + (ctx.lazy ? '' : shown(ev, ctx).map(function (t) { return tradeHtml(t, ctx); }).join('')) + '</div>';
       h += '<p class="gf">Ergebnisse nach Durchschnittskosten mit eingetragenen Gebühren, ohne Steuern und Dividenden. Kurse' + (ctx.date ? ' vom ' + esc(ctx.date) : '') + ' aus dem täglichen Lauf, fremde Währungen zum Wechselkurs dieses Laufs. Nach einem Aktiensplit musst du Stückzahl und Preis älterer Trades anpassen.</p>';
     }
-    h += '<h2 class="gh">Als Datei</h2><div class="group"><button type="button" class="item blue" data-act="trExport"><span class="im">Tagebuch sichern</span></button><button type="button" class="item blue" data-act="trImport"><span class="im">Tagebuch laden<small>Fehlende Trades kommen dazu, vorhandene bleiben unverändert</small></span></button></div>';
+    h += '<h2 class="gh">Als Datei</h2><div class="group"><button type="button" class="item blue" data-act="trExport"><span class="im">Trading Journal sichern</span></button><button type="button" class="item blue" data-act="trImport"><span class="im">Trades aus Datei laden<small>Fehlende Trades kommen dazu, vorhandene bleiben unverändert</small></span></button></div>';
     return h + '</div>';
   }
 
@@ -152,11 +165,11 @@
   }
 
   /* ── Nur im Browser ──
-     o = { ui, store, rows, rowOf, signed, canSign, dateText, touch, lists, changed, pick }. ui sind die Bausteine aus ui.js, lists(fn) ändert die Watchlists. */
+     o = { ui, store, rows, rowOf, account, canSign, dateText, touch, lists, changed, pick }. ui sind die Bausteine aus ui.js, lists(fn) ändert die Watchlists. */
   function create(o) {
     var filter = '', edit = null, usd = null, UI = o.ui, sheet = null;
     function $(id) { return document.getElementById(id); }
-    function ctx() { return { rowOf: o.rowOf, usd: usd || (usd = rates(o.rows())), signed: o.signed(), canSign: o.canSign, filter: filter, date: o.dateText() }; }
+    function ctx() { var a = o.account(); return { rowOf: o.rowOf, usd: usd || (usd = rates(o.rows())), signed: a.signed, sync: a.sync, message: a.message, canSign: o.canSign, filter: filter, date: o.dateText(), lazy: true }; }
     function change(fn) {
       var before, res = o.store.update(function (d) { before = d; return fn(d); });
       if (res.error) return res;
@@ -213,7 +226,7 @@
       var t = T.evaluate(res.data.trades).trades.filter(function (x) { return x.kennung === res.kennung; })[0], warn = !!t.ohneKauf || !res.saved;
       UI.toast((t.seite === 'kauf' ? 'Kauf ' : 'Verkauf ') + t.symbol + ' gesichert' + (t.ohneKauf ? '. Für ' + qty(t.ohneKauf) + ' Stück fehlt der Kauf in ' + t.waehrung + '.' : '') + (res.saved ? '' : '. Dieser Browser behält ihn aber nur bis zum Schließen der Seite.'), { bad: warn });
     }
-    function backup() { UI.save('trading-tagebuch-' + T.today() + '.json', JSON.stringify(o.store.get(), null, 1), 'application/json'); UI.toast('Tagebuch als Datei gesichert'); }
+    function backup() { UI.save('trading-journal-' + T.today() + '.json', JSON.stringify(o.store.get(), null, 1), 'application/json'); UI.toast('Trading Journal als Datei gesichert'); }
     function load(file) {
       file.text().then(function (text) {
         var raw = JSON.parse(text), list = Array.isArray(raw) ? raw : raw.trades, d = T.sanitize({ trades: Array.isArray(list) ? T.withKeys(list) : [] }), old = o.store.get().trades.length;
@@ -235,6 +248,8 @@
     }
     return {
       html: function () { return html(o.store.get(), ctx()); },
+      list: function () { return shown(T.evaluate(o.store.get().trades), ctx()); },
+      row: function (t) { return tradeHtml(t, ctx()); },
       stockHtml: function (symbol) { return stockHtml(o.store.get(), symbol, ctx()); },
       pins: function (symbol, days) { return pins(o.store.get(), symbol, days); },
       open: openForm,

@@ -1,5 +1,5 @@
 /* Konto: gleicht Watchlists, gespeicherte Filter und die zuletzt benutzten Filter zwischen diesem Browser und dem Konto ab,
-   auf Wunsch weitere Teile wie das Trading-Tagebuch, jeden in einem eigenen Dokument.
+   auf Wunsch weitere Teile wie das Trading Journal, jeden in einem eigenen Dokument.
    Ohne DOM und ohne Firebase: Der Zugang zum Server (cloud.js) wird übergeben, damit sich der Abgleich allein testen lässt.
    Der Browser bleibt der Arbeitsspeicher der Seite. Neben ihm liegt der Stand des letzten Abgleichs („base“). Erst der Vergleich
    mit ihm zeigt, ob etwas hier gelöscht oder auf einem anderen Gerät neu angelegt wurde. */
@@ -95,7 +95,7 @@
     'konto/laden': 'Die Anmeldung ließ sich nicht laden. Prüfe die Verbindung und ob ein Werbeblocker gstatic.com sperrt.',
     'konto/zu-gross': 'Deine Listen sind zu groß für das Konto. Lösche einige Aktien oder Listen.',
     'konto/zu-viele': 'Browser und Konto haben zusammen zu viele Einträge (höchstens ' + W.MAX_LISTS + ' Listen mit je ' + W.MAX_TICKERS + ' Aktien und ' + F.MAX_FILTERS + ' Suchen). Lösche hier einige und gleiche noch einmal ab.',
-    'konto/trades-zu-gross': 'Das Tagebuch ist zu groß für das Konto. Kürze Texte oder lösche alte Trades.',
+    'konto/trades-zu-gross': 'Das Trading Journal ist zu groß für das Konto. Kürze Texte oder lösche alte Trades.',
     'konto/chart-zu-gross': 'Zeichnungen und Skripte sind zusammen zu groß für das Konto. Lösche im Chart einige davon.',
     'konto/weg': 'Dieses Konto wurde gelöscht. Deine Listen und Suchen bleiben in diesem Browser.'
   };

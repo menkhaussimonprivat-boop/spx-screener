@@ -65,7 +65,7 @@ export function barOf(trade, bars, dayOf, intraday, live = true) {
 export function setupTrades({ getInfo, tickerOf, changed }) {
     onChange = changed;
     registerNativeIndicator({
-        type: TYPE, title: 'Trades aus dem Tagebuch', paneHint: 'price', overlay: true, legend: false, catalog: false,
+        type: TYPE, title: 'Trades aus dem Trading Journal', paneHint: 'price', overlay: true, legend: false, catalog: false,
         inputsSchema: () => [],
         defaultInputs: () => ({}),
         create() {

@@ -1,4 +1,4 @@
-/* Reiter Tagebuch: Kurse in der Kaufwährung, Summen, Anzeige und Punkte im Kursdiagramm. */
+/* Reiter „Trading Journal“: Kurse in der Kaufwährung, Summen, Anzeige und Punkte im Kursdiagramm. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const T = require('../docs/trades.js');
@@ -37,8 +37,25 @@ test('Texte aus Trades werden nie zu HTML', () => {
 });
 
 test('ohne Trades: Hinweis statt leerer Tabellen, Aktienseite ohne Abschnitt', () => {
-  assert.match(D.html(T.empty(), ctx), /Noch keine Trades/);
+  const h = D.html(T.empty(), ctx);
+  assert.match(h, /Noch keine Trades/);
+  assert.ok(h.includes('data-act="trNew"') && h.includes('data-act="trImport"') && h.includes('trades.json'));   // vorhandene Trades nachladen, ohne zu suchen
   assert.equal(D.stockHtml(T.empty(), 'SAP.DE', ctx), '');
+});
+
+test('leeres Journal mit Konto: abgeglichen, unterwegs oder gescheitert ist nicht dasselbe', () => {
+  const at = (o) => D.html(T.empty(), { ...ctx, signed: true, sync: 'ok', message: '', ...o });
+  assert.match(at({}), /In deinem Konto sind noch keine Trades/);
+  for (const sync of ['', 'läuft', 'offen']) assert.ok(/wird abgeglichen/.test(at({ sync })) && !/keine Trades/.test(at({ sync })), sync);
+  const bad = at({ sync: 'fehler', message: 'Kein <Netz>.' });
+  assert.ok(/nicht abgeglichen/.test(bad) && bad.includes('Kein &lt;Netz&gt;.') && bad.includes('data-act="kontoSync"') && !/In deinem Konto/.test(bad));
+});
+
+test('mit lazy zeichnet die Seite die Trades selbst, sonst stehen sie gleich da', () => {
+  const d = [{}, { symbol: 'AAPL', datum: '2026-12-02' }].reduce(add, T.empty()), n = (h) => h.split('<details class="trade"').length - 1;
+  assert.equal(n(D.html(d, ctx)), 2);
+  const h = D.html(d, { ...ctx, lazy: true });
+  assert.ok(n(h) === 0 && h.includes('data-trades></div>'));
 });
 
 test('Punkte sitzen am Handelstag, sonst am letzten Handelstag davor', () => {

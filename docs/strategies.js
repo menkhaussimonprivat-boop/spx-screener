@@ -138,8 +138,9 @@
       (isNum(it.price) ? de(it.price, 2) + '\u00a0' + esc(curSym(it)) : '') + '</span></span><span class="more">' + more + '</span></button>';
   }
 
-  /* Seite »Geprüfte Regeln«. draw(eintrag, zusatz) zeichnet die Zeile einer Aktie wie überall sonst, oder gibt null zurück, wenn es sie nicht kennt. */
-  function candidatesHtml(c, dataDate, draw) {
+  /* Seite »Geprüfte Regeln«. draw(eintrag, zusatz) zeichnet die Zeile einer Aktie wie überall sonst, oder gibt null zurück, wenn es sie nicht kennt.
+     noBacktest: Die Seite „Backtest“ ist ausgeblendet, dann gibt es auch keinen Knopf dorthin. */
+  function candidatesHtml(c, dataDate, draw, noBacktest) {
     if (!c) return '<div class="empty"><b>Noch keine Kandidaten</b><p>Sie entstehen mit dem nächsten täglichen Lauf.</p></div>';
     var setups = {}, rules = c.setups || [], items = c.items || [], near = c.near || [], h = '<div class="page">';
     rules.forEach(function (s) { setups[s.key] = s; });
@@ -159,7 +160,7 @@
         var n = items.filter(function (i) { return (i.setups || []).concat(i.also || []).some(function (x) { return x.key === s.key; }); }).length;
         return '<details class="st"><summary><span class="st-name">' + esc(s.name) + '</span>' + tag(s.verdict, s.verdict_label) + '<span class="st-num"><b class="num">' + n + '</b><small>Treffer</small></span></summary><div class="st-body"><p>' +
           esc(s.rule) + '</p><p class="dim">' + esc(ruleSentence(s)) + ' ' + esc(survivorSentence(s.breakeven)) + (s.chosen ? ' Zusätzlich aufgenommen, unabhängig vom Urteil des Backtests.' : '') + '</p></div></details>';
-      }).join('') + '</div><p class="under"><button class="btn" type="button" data-view="backtest">Backtest aller Regeln ansehen</button></p>';
+      }).join('') + '</div>' + (noBacktest ? '' : '<p class="under"><button class="btn" type="button" data-view="backtest">Backtest aller Regeln ansehen</button></p>');
     }
     var must = [[qualityNote(c), 'cand_quality'], [mcapNote(c), 'cand_mcap'], [growthNote(c), 'cand_growth']].filter(function (x) { return x[0]; });
     if (must.length) h += '<h2 class="gh">Was jede Aktie erfüllen muss</h2><ul class="limits">' + must.map(function (x) { return '<li>' + lab(esc(x[0]), x[1]) + '</li>'; }).join('') + '</ul>';

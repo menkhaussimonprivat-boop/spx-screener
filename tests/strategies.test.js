@@ -85,6 +85,11 @@ test('Zeile einer Aktie: gezeichnet wird sie von der Seite, ohne Daten der Aktie
   assert.ok(h.includes('class="srow bare" data-t="AB&lt;C"') && !h.includes('data-t="NEU"'));
 });
 
+test('kein Knopf zum Backtest, solange dessen Seite ausgeblendet ist', () => {
+  assert.ok(X.candidatesHtml(cand, '2026-11-27').includes('data-view="backtest"'));
+  assert.ok(!X.candidatesHtml(cand, '2026-11-27', null, true).includes('data-view='));
+});
+
 test('Zusätzlich aufgenommene Regel: Kandidaten trotz Urteil, ehrlich beschriftet', () => {
   const div = Object.assign({}, setup, { key: 'lt_div_w', name: 'RSI-Divergenz (Woche)', hold: '6 Monate', verdict: 'kein_vorteil', verdict_label: 'Kein Vorteil',
     chosen: true, excess: 0.3, alpha: 0.3, beta: 1.0, avg: 7.6, breakeven: null });

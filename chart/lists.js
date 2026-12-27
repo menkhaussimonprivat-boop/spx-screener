@@ -84,7 +84,7 @@ export async function setupLists({ onError, onChartData, onTrades }) {
             repaint();
         },
         parts: ONLINE ? [{
-            key: 'screener-konto-trades', doc: 'trades', label: 'Tagebuch', tooBig: 'konto/trades-zu-gross', sanitize: T.sanitize, merge: T.merge, empty: T.empty,
+            key: 'screener-konto-trades', doc: 'trades', label: 'Trading Journal', tooBig: 'konto/trades-zu-gross', sanitize: T.sanitize, merge: T.merge, empty: T.empty,
             read: tradeStore.get, write(d) { tradeStore.update(() => ({ data: d })); onTrades(); },
         }, chartData.part(store, (d) => { const before = store.get(); store.update(() => ({ data: d })); onChartData(before, d); })] : undefined,
     });

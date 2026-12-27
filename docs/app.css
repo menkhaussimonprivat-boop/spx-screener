@@ -233,7 +233,8 @@ button.item:active, a.item:active { background: var(--press); transition: none; 
 .large h1 .ic { width: 22px; height: 22px; color: var(--ink2); stroke-width: 2.4; }
 .large p { margin-top: 2px; font-size: 15px; color: var(--ink2); }
 .tabbar { position: fixed; z-index: 30; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; width: min(440px, calc(100% - 20px)); height: 62px; padding: 4px; border-radius: 31px; background: var(--glass); -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px); box-shadow: 0 8px 32px rgba(0, 0, 0, .14), 0 0 0 .5px rgba(0, 0, 0, .08); transform: translateX(-50%); }
-.tabbar button { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; align-content: center; gap: 1px; border-radius: 27px; font-size: 10.5px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; color: #3C3C43; transition: background .25s, color .15s; }
+/* So breit wie die Beschriftung verlangt: „Trading Journal“ braucht mehr Platz als „Makro“ und soll nicht umbrechen. */
+.tabbar button { flex: 1 1 auto; min-width: 44px; padding: 0 3px; white-space: nowrap; display: grid; justify-items: center; align-content: center; gap: 1px; border-radius: 27px; font-size: 10.5px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; color: #3C3C43; transition: background .25s, color .15s; }
 .tabbar button .ic { width: 25px; height: 25px; }
 .tabbar button[aria-current=page] { background: var(--fill); color: var(--tint); }
 .tabbar button:active .ic { transform: scale(.9); }
@@ -831,7 +832,8 @@ button.pcard:hover { background: #EAEAF0; } button.pcard:active { background: va
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; } .kpis dt { font-size: 13.5px; }
   .trbody dl { grid-template-columns: minmax(0, 1fr); gap: 0; } .trbody dd { margin-bottom: 8px; }
 }
-@media (max-width: 374px) { .out-aktien .seg > button { padding: 0 5px; font-size: 13px; } .srow { grid-template-columns: 38px minmax(0, 1fr) auto; } .srow > .spark, .srow > span:empty { display: none; } .tabbar button { font-size: 10px; } }
+@media (max-width: 374px) { .out-aktien .seg > button { padding: 0 5px; font-size: 13px; } .srow { grid-template-columns: 38px minmax(0, 1fr) auto; } .srow > .spark, .srow > span:empty { display: none; } .tabbar button { padding: 0 1px; font-size: 10px; } }
+@media (max-width: 351px) { .tabbar .lg { display: none; } }
 
 /* ── Aufbau am Rechner: Seitenleiste, daneben der Inhalt mit eigenem Scrollen ── */
 @media (min-width: 900px) {
