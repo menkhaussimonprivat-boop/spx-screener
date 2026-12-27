@@ -1,6 +1,6 @@
 /* Watchlists: beliebig viele benannte Listen von Tickern, die ein Browser über mehrere Besuche hinweg behält.
    Ohne DOM, damit sich alles separat testen lässt; der Speicher (localStorage) wird übergeben.
-   Die Listen liegen nur in diesem Browser. Zum Umzug auf ein anderes Gerät dienen exportJson und importMerge.
+   Die Listen liegen in diesem Browser. Auf andere Geräte kommen sie über das Konto (account.js) oder als Datei (exportJson, importMerge).
    Alles, was von außen kommt (gespeicherter Text, importierte Datei), geht durch sanitize: Es wird nie dem Inhalt vertraut. */
 (function (root, factory) {
   var api = factory();
@@ -176,19 +176,21 @@
   /* ── Speicher ──
      Jede Änderung liest erst den aktuellen Stand und schreibt dann zurück: Zwei offene Tabs überschreiben sich so nicht.
      Geht der Speicher nicht (privater Modus, gesperrt, voll), arbeitet die Seite mit dem Stand im Arbeitsspeicher weiter
-     und meldet das über persistent(). */
-  function createStore(storage) {
-    var mem = empty(), failed = false, usable = !!storage;
+     und meldet das über persistent().
+     Gespeicherte Filter und der Kontostand nutzen denselben Speicher mit eigenem Schlüssel: opt = { key, sanitize }. */
+  function createStore(storage, opt) {
+    var key = opt ? opt.key : KEY, clean = opt ? opt.sanitize : sanitize;
+    var mem = clean(null), failed = false, usable = !!storage;
     function read() {
       var raw = null;
-      try { raw = storage ? storage.getItem(KEY) : null; usable = !!storage; } catch (e) { usable = false; return mem; }
+      try { raw = storage ? storage.getItem(key) : null; usable = !!storage; } catch (e) { usable = false; return mem; }
       if (failed) return mem;                       /* Der letzte Schreibversuch ist gescheitert: Der Stand im Speicher ist neuer als der gespeicherte. */
-      if (raw === null) return empty();
-      try { return sanitize(JSON.parse(raw)); } catch (e) { return empty(); }
+      if (raw === null) return clean(null);
+      try { return clean(JSON.parse(raw)); } catch (e) { return clean(null); }
     }
     function write(d) {
       mem = d;
-      try { storage.setItem(KEY, JSON.stringify(d)); failed = false; return true; } catch (e) { failed = true; return false; }
+      try { storage.setItem(key, JSON.stringify(d)); failed = false; return true; } catch (e) { failed = true; return false; }
     }
     return {
       get: read,
@@ -204,6 +206,7 @@
   }
 
   return {
+    cleanName: cleanName, uniqueName: uniqueName, newId: newId,
     KEY: KEY, MAX_NAME: MAX_NAME, MAX_LISTS: MAX_LISTS, MAX_TICKERS: MAX_TICKERS,
     normTicker: normTicker, parseTickers: parseTickers, sanitize: sanitize, empty: empty, find: find, listsOf: listsOf,
     createList: createList, renameList: renameList, deleteList: deleteList, addTickers: addTickers, removeTicker: removeTicker, toggleTicker: toggleTicker,

@@ -57,6 +57,27 @@ Ab dann läuft alles von selbst: Montag bis Freitag um 22:37 UTC (23:37 Uhr Wint
 Sommerzeit in Wien). GitHub startet geplante Läufe manchmal etwas später. Scheitert ein Lauf, schickt
 GitHub dir eine E-Mail.
 
+### Anmeldung mit Google einrichten
+
+Freiwillig, etwa 15 Minuten. Ohne diesen Schritt gibt es keinen Knopf *Anmelden*, alles andere geht trotzdem.
+Die Daten der Nutzer liegen bei Firebase, einem Dienst von Google. Der Gratis-Tarif (*Spark*) genügt.
+
+1. Auf <https://console.firebase.google.com> ein **Projekt anlegen**. Google Analytics wird nicht gebraucht.
+2. ***Authentication*** öffnen → *Sign-in method* → **Google** einschalten.
+3. *Authentication* → *Settings* → *Authorized domains* → `DEIN-BENUTZERNAME.github.io` hinzufügen (ohne `https://`
+   und ohne `/spx-screener`).
+4. ***Firestore Database*** anlegen: Produktionsmodus, Standort in Europa (z. B. `europe-west3`, Frankfurt). Der
+   Standort lässt sich später nicht ändern.
+5. Im Reiter ***Regeln*** (*Rules*) den vorhandenen Text durch den Inhalt von `firestore.rules` ersetzen und
+   veröffentlichen. Die Regeln sorgen dafür, dass jeder nur seine eigenen Daten lesen und ändern kann.
+6. *Projekteinstellungen* → *Meine Apps* → **Web-App** (`</>`) hinzufügen, ohne Hosting. Die angezeigten Werte
+   `apiKey`, `authDomain`, `projectId` und `appId` in `docs/firebase-config.js` eintragen. Sie sind kein Geheimnis.
+7. Nach dem nächsten Lauf steht der Knopf *Anmelden* im Dashboard.
+
+Anmelden kann sich jeder mit einem Google-Konto. Damit verarbeitest du personenbezogene Daten anderer (Name,
+E-Mail-Adresse, Watchlists) und brauchst dafür in der Regel eine Datenschutzerklärung. Ihre Adresse kommt in
+`docs/firebase-config.js` unter `datenschutz`; dann steht der Link im Anmeldefenster.
+
 ## Benutzen
 
 - **Ansichten** (Reiter oben): Signale, Bewertung, Qualität, VH-System, Technik. Jede Ansicht hat eigene
@@ -72,14 +93,19 @@ GitHub dir eine E-Mail.
 - **Filter** (links, am Handy über den Knopf *Filter*): Aktienliste (alle, nur S&P 500, nur ETF-Titel), Region und
   Land der Börse, Signale ankreuzen (eines davon oder alle), nur neue Signale, Mindestabstand zum Fair Value,
   höchstes erwartetes KGV für ein Jahr deiner Wahl, PEG von/bis, Mindest-Qualität, Rule of 40, Magic Number 12, Wochen-RSI, Abstand zu den Durchschnitten, Sektor.
+  Unter *Gespeicherte Filter* legst du die aktuellen Filter unter einem Namen ab; ein Klick auf den Namen stellt sie wieder her.
 - **Watchlists** (Leiste über der Liste): beliebig viele benannte Listen, um ausgewählte Aktien genauer zu beobachten.
   *+ Neue Liste* legt eine an, ein Klick auf ihren Namen zeigt nur ihre Aktien, in jeder Ansicht und mit allen Filtern
   und Sortierungen. Ticker trägst du im Feld darüber ein (mehrere auf einmal, getrennt durch Leerzeichen oder
   Komma). Auf der Aktienseite gibt der Stern *Watchlist* oben die Aktie in beliebig viele Listen. Ein Ticker, der in den
-  Daten gerade fehlt, bleibt in der Liste und ist bernsteinfarben markiert. **Die Listen liegen nur im Browser auf
-  diesem Gerät** (nicht im Repository und nicht auf dem Server), bleiben dort aber über alle Besuche erhalten. Wer
+  Daten gerade fehlt, bleibt in der Liste und ist bernsteinfarben markiert. **Ohne Anmeldung liegen die Listen nur im
+  Browser auf diesem Gerät** (nicht im Repository und nicht auf dem Server), bleiben dort aber über alle Besuche erhalten. Wer
   den Browserspeicher löscht, verliert sie. Unter *Sichern und auf ein anderes Gerät übertragen* gibt es eine Datei
   zum Sichern und zum Laden auf einem anderen Gerät (Listen gleichen Namens werden zusammengeführt).
+- **Konto** (Knopf *Anmelden* oben rechts, nur wenn [eingerichtet](#anmeldung-mit-google-einrichten)): Mit einem
+  Google-Konto sind Watchlists, gespeicherte Filter und die zuletzt benutzten Filter auf jedem Gerät da. Beim ersten
+  Anmelden kommt mit, was schon im Browser liegt. Ohne Verbindung arbeitet die Seite weiter und gleicht später ab.
+  Beim Abmelden verschwinden die Daten aus dem Browser und bleiben im Konto. *Konto löschen* entfernt sie auch dort.
 - **Kürzel**: US-Aktien stehen unter ihrem Börsenkürzel (`AAPL`), alle anderen unter dem Kürzel von Yahoo mit
   Börsen-Endung (`7203.T` Tokio, `SAP.DE` Xetra, `0700.HK` Hongkong). Daneben steht das Land der Börse.
   Die Liste zeigt zuerst 150 Zeilen, der Knopf darunter lädt weitere.
@@ -626,8 +652,11 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `screener/export_prices.py` | Kurshistorie für den Backtest laden |
 | `screener/candidates.py`, `notify.py` | Kandidaten des Tages und die E-Mail |
 | `docs/index.html`, `docs/logic.js` | das Dashboard |
+| `docs/account.js`, `docs/cloud.js` | Konto: Abgleich zwischen Browser und Konto (ohne DOM, getestet), Verbindung zu Firebase |
+| `docs/firebase-config.js`, `firestore.rules` | Zugang zum Firebase-Projekt (leer = keine Anmeldung) und die Zugriffsregeln der Datenbank |
+| `docs/savedfilters.js` | gespeicherte Filter (ohne DOM, getestet) |
 | `docs/watchlists.js` | Watchlists: Listen, Speicher im Browser, Sichern und Laden (ohne DOM, getestet) |
-| `docs/fonts/` | die Schrift Sofia Sans (SIL Open Font License), damit die Seite nichts bei fremden Servern nachlädt |
+| `docs/fonts/` | die Schrift Sofia Sans (SIL Open Font License), damit die Seite nichts bei fremden Servern nachlädt (einzige Ausnahme ist Firebase bei der Anmeldung) |
 | `docs/stock.js`, `docs/charts.js` | die Aktienseite und ihre Diagramme (eigener Code, keine Fremdbibliothek) |
 | `screener/macro.py`, `docs/macro.js` | Reiter Makro: Quellen und Rechnung, Darstellung |
 | `docs/info.js` | die Erklärungen hinter den Info-Symbolen: je Kennzahl die Rechenweise |

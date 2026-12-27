@@ -593,18 +593,49 @@ body.is-page #wlbar { display: none; }
   .wlpop { left: 14px; }
 }
 @media (max-width: 560px) { .wl-star .t { display: none; } .wl-star .g { margin-right: 0; } }
+/* Gespeicherte Filter: über dem Filter-Formular, im selben Aussehen wie die Aktien einer Watchlist */
+.sf { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin: 0 0 14px; }
+.sf h3 { margin: 0; font: 700 18px/1.2 var(--cond); }
+.sf-list { display: flex; flex-wrap: wrap; gap: 5px; }
+.sf-list:empty { display: none; }
+.sf-list .wl-tk { max-width: 100%; }
+.sf-list .wl-tk button:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-list .wl-tk.on { background: var(--solid); border-color: var(--solid); }
+.sf-list .wl-tk.on button { color: var(--on-band); }
+.sf .wl-form { flex: none; max-width: none; }
+/* Konto: Knopf im Kopf, kleines Fenster statt der bildschirmfüllenden Aktienseite */
+.konto-btn { margin-left: auto; max-width: 100%; padding: 6px 12px; background: none; border: 1px solid var(--on-band-soft); border-radius: 2px; color: var(--on-band); font: 600 16px/1.2 var(--cond); }
+.konto-btn[hidden] { display: none; }
+.konto-btn:hover { background: rgba(255, 255, 255, .14); }
+.konto-btn:focus-visible { outline-color: var(--on-band); }
+.konto-btn.bad::after { content: " !"; color: var(--c-yellow); }
+dialog.konto { width: min(460px, calc(100vw - 28px)); height: fit-content; max-height: calc(100dvh - 28px); margin: auto; padding: 16px 18px 18px; border-top: 3px solid var(--rule); border-radius: 2px; overflow-y: auto; }
+.konto h2 { margin: 0 0 8px; font: 700 24px/1.1 var(--cond); }
+.konto p { margin: 0 0 10px; overflow-wrap: anywhere; }
+.konto .note { color: var(--muted); font-size: 14px; }
+.konto .bad { color: var(--neg); }
+.konto .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.konto .btn:disabled { opacity: .55; cursor: default; }
+.konto .btn.danger { color: var(--neg); }
 </style>
 </head>
 <body>
 <header class="top">
   <h1>Aktien-Screener</h1>
   <p class="stand" id="stand">Daten werden geladen</p>
+  <button class="konto-btn" id="kontoBtn" type="button" data-act="kontoOpen" hidden>Anmelden</button>
 </header>
 <div class="banner" id="banner" hidden></div>
 
 <div class="layout">
   <aside class="rail" id="rail" aria-label="Filter">
     <div class="rail-head"><h2>Filter</h2><button class="close" type="button" data-act="closeFilters">Schließen</button></div>
+    <section class="sf" aria-labelledby="sfTitle">
+      <h3 id="sfTitle">Gespeicherte Filter</h3>
+      <div class="sf-list" id="sfList"></div>
+      <form class="wl-form" id="sfForm"><label class="sr" for="sfName">Name für die aktuellen Filter</label><input id="sfName" name="name" type="text" maxlength="40" autocomplete="off" placeholder="Name für diese Filter"><button class="btn" type="submit">Speichern</button></form>
+      <p class="wl-msg" id="sfMsg" role="status"></p>
+    </section>
     <form id="filters" onsubmit="return false">
       <label class="field" style="margin:0 0 12px"><span>Ticker oder Name</span><input type="search" name="q" autocomplete="off" placeholder="z. B. NVDA"></label>
 
@@ -678,7 +709,7 @@ body.is-page #wlbar { display: none; }
       <p class="wl-msg" id="wlMsg" role="status"></p>
       <details class="wl-more">
         <summary>Sichern und auf ein anderes Gerät übertragen</summary>
-        <p>Die Watchlists liegen nur in diesem Browser auf diesem Gerät, nicht auf dem Server. Mit „Sichern“ entsteht eine Datei, mit „Laden“ liest du sie in einem anderen Browser wieder ein. Listen mit gleichem Namen werden zusammengeführt, nichts wird gelöscht.</p>
+        <p><span id="wlWhere">Die Watchlists liegen nur in diesem Browser auf diesem Gerät, nicht auf dem Server.</span> Mit „Sichern“ entsteht eine Datei, mit „Laden“ liest du sie in einem anderen Browser wieder ein. Listen mit gleichem Namen werden zusammengeführt, nichts wird gelöscht.</p>
         <button class="btn" type="button" data-act="wlExport">Sichern</button><button class="btn" type="button" data-act="wlImport">Laden</button>
         <input type="file" id="wlFile" accept="application/json,.json" hidden>
       </details>
@@ -689,9 +720,14 @@ body.is-page #wlbar { display: none; }
 </div>
 
 <dialog id="detail" aria-labelledby="dTitle"></dialog>
+<dialog id="konto" class="konto" aria-labelledby="kontoTitle"></dialog>
 
 <script src="logic.js"></script>
 <script src="watchlists.js"></script>
+<script src="savedfilters.js"></script>
+<script src="account.js"></script>
+<script src="cloud.js"></script>
+<script src="firebase-config.js"></script>
 <script src="info.js"></script>
 <script src="charts.js"></script>
 <script src="stock.js"></script>
@@ -712,6 +748,11 @@ body.is-page #wlbar { display: none; }
      geändert wird immer über WS.update, das vorher neu liest. WL_EDIT: '' | 'new' | 'rename' (welches Namensfeld offen ist). */
   var W = window.ScreenerWatchlists, WS, WD = null, WL_EDIT = '', BY_TICKER = Object.create(null);
   try { WS = W.createStore(window.localStorage); } catch (e) { WS = W.createStore(null); }      /* schon der Zugriff auf den Speicher kann scheitern */
+  /* Gespeicherte Filter (savedfilters.js) und Konto (account.js). KONTO gibt es nur, wenn firebase-config.js ausgefüllt ist.
+     TOUCHED: Der Nutzer hat auf dieser Seite schon etwas eingestellt; dann ändert ein Abgleich die Anzeige nicht mehr unter seinen Händen. */
+  var F = window.ScreenerSavedFilters, FS, KONTO = null, STORAGE = null, TOUCHED = !!location.hash;
+  try { STORAGE = window.localStorage; } catch (e) { /* ohne Speicher weiterarbeiten */ }
+  FS = F.createStore(STORAGE);
 
   /* Welche Spalte zu welcher Signalfamilie gehört: Farbe unter der Überschrift. */
   var COLFAM = { rsi_d: 'rsi', rsi_w: 'rsi', sma100d_dist: 'sma', sma50w_dist: 'sma', sma200w_dist: 'sma',
@@ -1057,7 +1098,7 @@ body.is-page #wlbar { display: none; }
     if (star && openTicker) { star.className = 'wl-star' + (W.listsOf(wlData(), openTicker).length ? ' on' : ''); star.innerHTML = starInner(openTicker); }
   }
   /* Änderung am Speicher: liest vorher neu (zwei Tabs überschreiben sich nicht) und merkt sich den Stand für die Anzeige. */
-  function wlUpdate(fn) { var res = WS.update(fn); WD = res.data; return res; }
+  function wlUpdate(fn) { var res = WS.update(fn); WD = res.data; if (!res.error && KONTO) KONTO.touch(); return res; }
   /* Ticker, wie ihn der Nutzer tippt, zum Ticker der Daten: BRK-B findet BRK.B. */
   function wlResolve(t) {
     var k = W.normTicker(t);
@@ -1074,7 +1115,7 @@ body.is-page #wlbar { display: none; }
       h += '<button type="button" class="wl-chip" data-wl="' + esc(l.id) + '" aria-pressed="' + (cur && cur.id === l.id ? 'true' : 'false') + '">' + esc(l.name) + '<span class="n num">' + l.tickers.length + '</span></button>';
     });
     h += '<button type="button" class="wl-chip new" data-act="wlNew">+ Neue Liste</button></div>';
-    if (!d.lists.length && !WL_EDIT) h += '<p class="wl-msg">Beobachte ausgewählte Aktien: Lege eine Liste an, trage Ticker ein oder merke Aktien über „Watchlist“ auf ihrer Seite vor. Die Listen bleiben in diesem Browser gespeichert.</p>';
+    if (!d.lists.length && !WL_EDIT) h += '<p class="wl-msg">Beobachte ausgewählte Aktien: Lege eine Liste an, trage Ticker ein oder merke Aktien über „Watchlist“ auf ihrer Seite vor. ' + (signedIn() ? 'Die Listen sind in deinem Konto gespeichert.' : 'Die Listen bleiben in diesem Browser gespeichert.') + '</p>';
     if (WL_EDIT === 'new' || WL_EDIT === 'rename') {
       h += '<form class="wl-form" data-wlform="' + WL_EDIT + '"><label class="sr" for="wlName">Name der Watchlist</label><input id="wlName" name="name" type="text" maxlength="' + W.MAX_NAME + '" autocomplete="off" placeholder="Name, z. B. Dividendenwerte" value="' + (WL_EDIT === 'rename' && cur ? esc(cur.name) : '') + '">' +
         '<button class="btn primary" type="submit">' + (WL_EDIT === 'new' ? 'Anlegen' : 'Speichern') + '</button><button class="btn" type="button" data-act="wlCancel">Abbrechen</button></form>';
@@ -1224,12 +1265,120 @@ body.is-page #wlbar { display: none; }
   });
   /* Ein anderer Tab hat die Listen geändert */
   window.addEventListener('storage', function (ev) {
+    if (ev.key === null || ev.key === F.KEY) renderSf();
     if (ev.key !== null && ev.key !== W.KEY) return;
     WD = null;
     wlRefresh();
     var pop = $('detail').querySelector('.wlpop');
     if (pop) fillPop(pop);
   });
+
+  /* ── Gespeicherte Filter ── */
+  function sfSay(text, bad) { var m = $('sfMsg'); m.textContent = text || ''; m.className = 'wl-msg' + (bad ? ' bad' : ''); }
+  function sfUpdate(fn) { var res = FS.update(fn); if (!res.error && KONTO) KONTO.touch(); return res; }
+  function renderSf() {
+    var now = F.encode(STATE.filter);
+    $('sfList').innerHTML = FS.get().filters.map(function (f) {
+      var on = f.state === now;
+      return '<span class="wl-tk' + (on ? ' on' : '') + '"><button type="button" data-act="sfApply" data-sf="' + esc(f.id) + '" aria-pressed="' + on + '" title="' + esc(f.name) + '">' + esc(f.name) + '</button>' +
+        '<button type="button" data-act="sfDelete" data-sf="' + esc(f.id) + '" aria-label="Filter ' + esc(f.name) + ' löschen" title="Löschen">×</button></span>';
+    }).join('');
+  }
+  $('sfForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var name = $('sfName').value, old = F.findByName(FS.get(), name);
+    if (old && old.state !== F.encode(STATE.filter) && !confirm('Den Filter „' + old.name + '“ gibt es schon. Mit den aktuellen Filtern überschreiben?')) return;
+    var res = sfUpdate(function (d) { return F.save(d, name, STATE.filter); });
+    if (res.error) { sfSay(res.error, true); return; }
+    $('sfName').value = '';
+    sfSay('„' + F.find(res.data, res.id).name + '“ gespeichert.' + (res.saved ? '' : ' Dieser Browser behält ihn aber nur bis zum Schließen der Seite.'));
+    renderSf();
+  });
+
+  /* ── Konto ── */
+  function signedIn() { return !!(KONTO && KONTO.status().user); }
+  /* Stand der Seite für den Abgleich und zurück. Nach dem Abmelden ist alles leer, die Anzeige der Filter bleibt stehen. */
+  function kontoRead() {
+    var state = null;
+    try { state = STORAGE ? STORAGE.getItem('screener-state') : null; } catch (e) { /* Speicher nicht verfügbar */ }
+    return { lists: WS.get().lists, filters: FS.get().filters, state: state };
+  }
+  function kontoWrite(d) {
+    var active = wlActive();
+    WD = WS.update(function () { return { data: { v: 1, lists: d.lists } }; }).data;
+    FS.update(function () { return { data: { v: 1, filters: d.filters } }; });
+    try { if (d.state === null) STORAGE.removeItem('screener-state'); else STORAGE.setItem('screener-state', d.state); } catch (e) { /* Speicher nicht verfügbar */ }
+    if (!META) return;                                          /* Kurse noch nicht geladen: start() liest den neuen Stand */
+    if (!TOUCHED && d.state) { STATE = L.decodeState(d.state); stateToForm(); SHOWN = PAGE_SIZE; render(); }
+    /* Eine hier und auf einem anderen Gerät angelegte Liste gleichen Namens bekommt die Kennung des Kontos: Sie bleibt trotzdem gewählt. */
+    var twin = active && !W.find(WD, active.id) && WD.lists.filter(function (l) { return l.name.toLowerCase() === active.name.toLowerCase(); })[0];
+    if (twin && STATE.watch === active.id) STATE.watch = twin.id;
+    /* Der Abgleich läuft im Hintergrund: Was gerade in ein Namens- oder Tickerfeld getippt wird, darf dabei nicht verschwinden. */
+    var typed = $('wlBody').querySelector('input'), value = typed && typed.value, had = typed && document.activeElement === typed, id = typed && typed.id;
+    wlRefresh();
+    renderSf();
+    var again = id && $(id);
+    if (again) { if (value) again.value = value; if (had) again.focus(); }
+    var pop = $('detail').querySelector('.wlpop');
+    if (pop && !pop.contains(document.activeElement)) fillPop(pop);
+  }
+  function kontoChanged() {
+    var s = KONTO.status(), b = $('kontoBtn'), u = s.user;
+    b.textContent = u ? 'Konto' + (u.name ? ': ' + u.name.split(' ')[0] : '') : 'Anmelden';
+    b.className = 'konto-btn' + (u && s.sync === 'fehler' ? ' bad' : '');
+    $('wlWhere').textContent = u ? 'Die Watchlists liegen in deinem Konto und sind auf jedem Gerät da, auf dem du dich anmeldest.' : 'Die Watchlists liegen nur in diesem Browser auf diesem Gerät, nicht auf dem Server.';
+    if (META && !$('wlBody').contains(document.activeElement)) renderWl();
+    if ($('konto').open) renderKonto();
+  }
+  function renderKonto(note) {
+    var s = KONTO.status(), u = s.user, h, link = String(window.SCREENER_FIREBASE.datenschutz || '');
+    var bad = s.message ? '<p class="bad" role="alert">' + esc(s.message) + '</p>' : '';
+    if (u) {
+      h = '<h2 id="kontoTitle">Dein Konto</h2><p>Angemeldet als <b>' + esc(u.name || u.email) + '</b>' + (u.name && u.email ? '<br><span class="note">' + esc(u.email) + '</span>' : '') + '</p>' + bad +
+        '<p role="status">' + (s.sync === 'läuft' ? 'Wird abgeglichen …' : s.sync === 'ok' ? 'Watchlists und Filter sind gespeichert.' : 'Noch nicht alles gespeichert.') + '</p>' +
+        '<p class="note">Beim Abmelden verschwinden Watchlists und Filter aus diesem Browser. Im Konto bleiben sie.</p>' +
+        '<div class="acts"><button class="btn primary" type="button" data-act="kontoLogout">Abmelden</button><button class="btn" type="button" data-act="kontoSync">Jetzt abgleichen</button>' +
+        '<button class="btn danger" type="button" data-act="kontoDelete">Konto löschen</button><button class="btn" type="button" data-act="kontoClose">Schließen</button></div>';
+    } else {
+      h = '<h2 id="kontoTitle">Anmelden</h2>' + (note ? '<p role="status">' + esc(note) + '</p>' : '') + bad +
+        '<p>Mit einem Google-Konto sind deine Watchlists und Filter auf jedem Gerät da. Was du in diesem Browser schon angelegt hast, kommt mit ins Konto.</p>' +
+        '<p class="note">Gespeichert werden Name, E-Mail-Adresse und Profilbild deines Google-Kontos sowie deine Watchlists, gespeicherten Filter und die zuletzt benutzten Filter. Das liegt bei Firebase, einem Dienst von Google. Andere Besucher sehen nichts davon, der Betreiber dieser Seite kann es einsehen. Du kannst das Konto jederzeit hier löschen.' +
+        (/^https?:\/\//.test(link) ? ' <a href="' + esc(link) + '" target="_blank" rel="noopener">Datenschutzerklärung</a>' : '') + '</p>' +
+        '<div class="acts"><button class="btn primary" type="button" data-act="kontoLogin"' + (s.loaded ? '' : ' disabled') + '>' + (s.loaded || s.message ? 'Mit Google anmelden' : 'Wird geladen …') + '</button><button class="btn" type="button" data-act="kontoClose">Schließen</button></div>';
+    }
+    /* Neuzeichnen darf den Tastaturfokus nicht aus dem Fenster werfen. */
+    var act = document.activeElement && $('konto').contains(document.activeElement) ? document.activeElement.dataset.act : null;
+    $('konto').innerHTML = h;
+    var back = act && ($('konto').querySelector('[data-act=' + act + ']') || $('konto').querySelector('.btn'));
+    if (back) back.focus();
+  }
+  function kontoAct(a) {
+    if (a === 'kontoOpen') {
+      renderKonto();
+      $('konto').showModal();
+      /* Jetzt schon laden: Der Browser öffnet das Google-Fenster nur, wenn es unmittelbar auf den Klick folgt. */
+      KONTO.load().catch(function () { /* die Meldung steht im Fenster */ });
+    }
+    else if (a === 'kontoClose') $('konto').close();
+    else if (a === 'kontoLogin') KONTO.signIn();
+    else if (a === 'kontoSync') KONTO.sync();
+    else if (a === 'kontoLogout') KONTO.signOut().then(function (r) {
+      if (r === 'offen' && confirm('Die letzten Änderungen sind noch nicht im Konto gespeichert. Trotzdem abmelden? Dann gehen sie verloren.')) return KONTO.signOut(true);
+      return r;
+    }).then(function (r) { if (r === true && $('konto').open) renderKonto('Du bist abgemeldet.'); });
+    else if (a === 'kontoDelete') {
+      if (confirm('Konto mit allen gespeicherten Watchlists und Filtern löschen? Google fragt dich gleich noch einmal nach deinem Konto. In diesem Browser bleiben deine Listen erhalten.'))
+        KONTO.remove().then(function (r) { if (r === true && $('konto').open) renderKonto('Dein Konto ist gelöscht.'); });
+    }
+  }
+  if (window.SCREENER_FIREBASE && window.ScreenerCloud) {
+    KONTO = window.ScreenerAccount.createSession({ cloud: window.ScreenerCloud.create(window.SCREENER_FIREBASE), storage: STORAGE, read: kontoRead, write: kontoWrite, changed: kontoChanged });
+    $('kontoBtn').hidden = false;
+    if (KONTO.remembered()) KONTO.load().catch(function () { /* offline: Die Seite arbeitet mit dem Stand des Browsers weiter */ });
+    /* Beim Zurückkehren holen, was ein anderes Gerät geändert hat; beim Verlassen sofort sichern statt erst nach der Wartezeit. */
+    document.addEventListener('visibilitychange', function () { KONTO.sync(); });
+    window.addEventListener('online', function () { if (KONTO.remembered()) KONTO.load().then(KONTO.sync, function () { /* bleibt offline */ }); });
+  }
 
   /* ── Filter-Formular ── */
   function buildFilters() {
@@ -1293,6 +1442,9 @@ body.is-page #wlbar { display: none; }
     var h = L.encodeState(STATE);
     try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch (e) { /* z. B. in einer Vorschau ohne Adresszeile */ }
     try { localStorage.setItem('screener-state', h); } catch (e) { /* Speicher nicht verfügbar */ }
+    TOUCHED = true;
+    renderSf();
+    if (KONTO) KONTO.touch();
   }
   function update() { formToState(); saveState(); SHOWN = PAGE_SIZE; render(); }
 
@@ -1321,6 +1473,15 @@ body.is-page #wlbar { display: none; }
       else if (a === 'wlMenu') wlMenu(act.dataset.wt, act);
       else if (a === 'wlExport') wlExport();
       else if (a === 'wlImport') $('wlFile').click();
+      else if (/^konto/.test(a)) kontoAct(a);
+      else if (a === 'sfApply') {
+        var sf = F.find(FS.get(), act.dataset.sf);
+        if (sf) { STATE.filter = F.decode(sf.state); sfSay(''); stateToForm(); saveState(); SHOWN = PAGE_SIZE; render(); }
+      }
+      else if (a === 'sfDelete') {
+        var del = F.find(FS.get(), act.dataset.sf);
+        if (del && confirm('Gespeicherten Filter „' + del.name + '“ löschen?')) { sfUpdate(function (d) { return F.remove(d, del.id); }); sfSay('„' + del.name + '“ gelöscht.'); renderSf(); }
+      }
       else if (a === 'openFilters') document.body.classList.add('filters-open');
       else if (a === 'closeFilters') document.body.classList.remove('filters-open');
       else if (a === 'closeDetail') $('detail').close();
@@ -1396,6 +1557,7 @@ body.is-page #wlbar { display: none; }
     buildFilters();
     stateToForm();
     renderWl();
+    renderSf();
     render();
     var open =/(?:^|[#&])aktie=([^&]+)/.exec(location.hash);
     if (open) openDetail(decodeURIComponent(open[1]).toUpperCase());
