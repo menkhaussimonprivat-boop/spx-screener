@@ -15,13 +15,21 @@ Ausführliche Beschreibung für Nutzer: `README.md`. Einstellungen: `config.yaml
 - `combos.py`: Kombinationsstudie (Einzelsignale, Paare, Dreier, Haltehorizonte 1 Woche bis 24 Monate); `python -m screener.combos --data … --out … [--web docs/data/combos.json]`; `--web` schreibt die gekürzte Fassung für das Dashboard
 - `candidates.py`, `notify.py`: Kandidaten des Tages und die E-Mail
 - `macro.py`: Makro-Indikatoren (`docs/data/macro.json`), letzter Rohstand je Quelle in `data/state/macro/`
+- `bars.py`: Tageskerzen je Aktie für den Online-Chart (`docs/data/bars/*.bin`, gepacktes JSON; gelesen in `chart/bars.js`)
 - `store.py`: Zwischenspeicher mit einer Datei je Aktie; `demo.py`: erfundene Beispieldaten (DEMO01 …)
 
-**`docs/`** – das Dashboard, statisches HTML/JS ohne Build-Schritt und ohne Fremdbibliothek (Ausnahme: Firebase, erst bei der Anmeldung geladen)
+**`docs/`** – das Dashboard, statisches HTML/JS ohne Build-Schritt und ohne Fremdbibliothek (Ausnahmen: Firebase, erst bei der Anmeldung geladen, und `docs/chart/`)
 - `index.html`, `logic.js` (Filter/Sortierung ohne DOM), `stock.js` und `charts.js` (Aktienseite), `info.js` (Erklärtexte), `strategies.js` (Kandidaten, Backtest), `combos.js` (Reiter Kombinationen, Textbausteine aus `docs/data/combos.json`), `macro.js` (Reiter Makro), `trades.js` (Trading-Tagebuch: Regeln und Auswertung, ohne DOM) und `diary.js` (Reiter Tagebuch, Formular), `watchlists.js` (Watchlists im Browser, `localStorage`, ohne DOM), `savedfilters.js` (gespeicherte Filter, ohne DOM)
 - `account.js` (Abgleich mit dem Konto, ohne DOM und Firebase), `cloud.js` (Firebase: Google-Anmeldung, Firestore), `firebase-config.js` (`null` = keine Anmeldung); Zugriffsregeln in `firestore.rules`, müssen in der Firebase-Konsole eingefügt werden
-- `logic.js`, `watchlists.js`, `savedfilters.js`, `trades.js`, `account.js`, `cloud.js` und `firebase-config.js` liegen als Kopie auch im Repository `charting` (`web-src/screener/`); nach Änderungen dort nachziehen, beide Programme teilen sich ein Konto
-- `docs/data/`: Ergebnisse der Läufe, vom Bot geschrieben (`latest.*`, `macro.json` und `detail/` sind in `.gitignore`)
+- `chartdata.js`: Zeichnungen, Pine-Skripte und Layout des Online-Charts (Regeln und Abgleich, ohne DOM)
+- `logic.js`, `watchlists.js`, `savedfilters.js`, `trades.js`, `chartdata.js`, `account.js`, `cloud.js` und `firebase-config.js` liegen als Kopie auch im Repository `charting` (`web-src/screener/`); nach Änderungen dort nachziehen, beide Programme teilen sich ein Konto
+- `docs/data/`: Ergebnisse der Läufe, vom Bot geschrieben (`latest.*`, `macro.json`, `detail/` und `bars/` sind in `.gitignore`)
+
+**`chart/`** – Quellen des Online-Charts (Vela, PineTS; AGPL-3.0), gebaut nach `docs/chart/`. Dieselben Dateien liegen in `charting` unter
+`web-src/` (dort gegen `server/server.py`, `ONLINE` = false); Änderungen immer in beiden Repositorys nachziehen. `online.js` ersetzt online den Server.
+- Nach jeder Änderung in `chart/` oder an einer der gemeinsamen `docs/*.js` neu bauen, sonst schlägt `tests/chartbuild.test.js` fehl:
+  `npm ci --prefix chart --ignore-scripts && cp chart/app.css docs/chart/ && node chart/build.mjs chart chart docs/chart/app.js docs`
+- Die Pine-Skripte des Nutzers gehören nie in dieses öffentliche Repository.
 
 **`tests/`** – pytest für `screener/` (`test_*.py`, Fixtures in `tests/fixtures/`), `node:test` für `docs/` (`*.test.js`).
 `conftest.py` entfernt die SMTP-Variablen, damit kein Test eine echte Mail schickt, und sperrt die Makro-Abrufe.

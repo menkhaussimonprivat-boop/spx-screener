@@ -1,0 +1,70 @@
+html, body { margin: 0; height: 100%; background: #131722; font: 13px/1.45 -apple-system, "Segoe UI", sans-serif; }
+#app { height: 100vh; }
+
+.cs-panel { padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; color: inherit; }
+.cs-panel h2 { font-size: 15px; margin: 0; }
+.cs-panel h3 { font-size: 13px; margin: 0; }
+.cs-panel p { margin: 0; }
+.cs-box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.cs-sub, .cs-note, .cs-src { opacity: .72; font-size: 12px; }
+.cs-src.aktienanzahl { color: #f0a83a; opacity: 1; }
+.cs-src.manuell { color: #5b9cf6; opacity: 1; }
+.cs-row { display: flex; justify-content: space-between; gap: 12px; }
+.cs-row b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.cs-head { display: flex; justify-content: space-between; align-items: center; }
+.cs-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding-bottom: 12px; border-bottom: 1px solid #8884; }
+.cs-form { display: flex; gap: 6px; }
+.cs-form > input, .cs-form > select { flex: 1; min-width: 0; }
+.cs-panel input, .cs-panel select, .cs-panel textarea, .cs-panel button {
+  font: inherit; color: inherit; background: #8882; border: 1px solid #8884; border-radius: 6px; padding: 5px 8px; box-sizing: border-box;
+}
+.cs-panel a { color: #5b9cf6; }
+.cs-panel button { cursor: pointer; }
+.cs-panel button:hover { background: #8884; }
+.cs-panel button.main { background: #2962ff; border-color: #2962ff; color: #fff; }
+.cs-panel button.cs-link { background: none; border: 0; padding: 0; color: #5b9cf6; text-align: left; text-decoration: underline; }
+.cs-list > summary { cursor: pointer; list-style: none; }
+.cs-list > summary::-webkit-details-marker { display: none; }
+.cs-list > summary h3::before { content: "▸ "; opacity: .6; }
+.cs-list[open] > summary h3::before { content: "▾ "; }
+.cs-list:not([open]) { padding-bottom: 6px; }
+.cs-list h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-list h3 small { font-weight: 400; opacity: .7; }
+.cs-account { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
+.cs-account span { opacity: .72; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cs-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.cs-watch { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; max-height: 36vh; overflow: hidden auto; }
+.cs-item { display: flex; min-width: 0; border-radius: 6px; }
+.cs-item.on { background: #2962ff33; }
+.cs-item button { border: 0; background: none; }
+.cs-item .cs-del { padding: 5px 6px; opacity: .6; }
+.cs-item .cs-del:is(:hover, :focus-visible) { opacity: 1; }
+.cs-chg { align-self: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cs-chg.up { color: #26a69a; }
+.cs-chg.down { color: #f7525f; }
+.cs-item .cs-go { flex: 1; min-width: 0; display: flex; gap: 8px; text-align: left; }
+.cs-item .cs-go b { white-space: nowrap; }
+.cs-item .cs-go span { opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-pine { height: 100%; box-sizing: border-box; grid-template-rows: auto minmax(200px, 1fr) auto auto; }
+.cs-pine textarea { font: 12px/1.5 ui-monospace, Menlo, monospace; resize: none; white-space: pre; tab-size: 4; min-height: 320px; }
+.cs-out { margin: 0; white-space: pre-wrap; font: 12px/1.4 inherit; max-height: 160px; overflow: auto; }
+.cs-out.bad { color: #f7525f; }
+
+dialog.cs-search { width: min(640px, 92vw); margin-top: 12vh; padding: 0; border: 1px solid #363a45; border-radius: 10px; background: #1e222d; color: #d1d4dc; overflow: hidden; }
+dialog.cs-search::backdrop { background: #0008; }
+dialog.cs-search input { width: 100%; box-sizing: border-box; padding: 14px 16px; font: inherit; font-size: 16px; color: inherit; background: none; border: 0; border-bottom: 1px solid #363a45; outline: none; }
+.cs-hits { max-height: 50vh; overflow: auto; padding: 6px; }
+.cs-hits .cs-note { padding: 10px; margin: 0; }
+.cs-hits button { display: grid; grid-template-columns: 110px 1fr auto; gap: 10px; width: 100%; padding: 8px 10px; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.cs-hits button.on, .cs-hits button:hover { background: #2a2e39; }
+.cs-hits span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-hits small { opacity: .7; }
+:is(.cs-panel, .cs-search) :focus-visible { outline: 2px solid #5b9cf6; outline-offset: -1px; }
+
+dialog.cs-konto { width: min(440px, 92vw); }
+.cs-konto button:disabled { opacity: .5; cursor: default; }
+.cs-away { position: fixed; inset: 0; z-index: 100000; display: grid; place-content: center; justify-items: center; gap: 14px; background: #131722ee; color: #d1d4dc; font-size: 15px; text-align: center; padding: 20px; }
+.cs-away button { font: inherit; color: #fff; background: #2962ff; border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer; }
+
+/* Hinweistext an Marken im Chart: Zeilenumbrüche zeigen (Vela vergibt dafür keine Klasse) */
+#app div[style*="--vela-z-tooltip"] { white-space: pre-line; }

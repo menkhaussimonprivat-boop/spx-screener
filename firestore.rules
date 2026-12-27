@@ -1,7 +1,7 @@
 // Zugriffsregeln der Datenbank für die Anmeldung im Dashboard. Sie wirken erst, wenn sie in der Firebase-Konsole
 // unter Firestore Database → Regeln eingefügt und veröffentlicht sind.
-// Jeder Nutzer hat unter seiner eigenen Kennung ein Dokument für Watchlists und Filter (nutzer) und eines für das
-// Trading-Tagebuch (trades) und sieht nur diese beiden. Alles andere ist gesperrt.
+// Jeder Nutzer hat unter seiner eigenen Kennung ein Dokument für Watchlists und Filter (nutzer), eines für das
+// Trading-Tagebuch (trades) und eines für den Online-Chart (charts) und sieht nur diese drei. Alles andere ist gesperrt.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -22,6 +22,10 @@ service cloud.firestore {
       allow create, update: if eigenes(uid) && gueltig();
     }
     match /trades/{uid} {
+      allow get, delete: if eigenes(uid);
+      allow create, update: if eigenes(uid) && gueltig();
+    }
+    match /charts/{uid} {
       allow get, delete: if eigenes(uid);
       allow create, update: if eigenes(uid) && gueltig();
     }

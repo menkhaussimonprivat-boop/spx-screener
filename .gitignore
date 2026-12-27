@@ -5,7 +5,11 @@ __pycache__/
 # Bei jedem Lauf neu erzeugt und veröffentlicht, aber nicht im Repository gespeichert:
 # die Zeitreihen je Aktie und die große Ergebnisdatei (ihr Stand in Kurzform steht in docs/data/status.json)
 docs/data/detail/
+# Tageskerzen für den Online-Chart
+docs/data/bars/
 docs/data/latest.json
 docs/data/latest.csv
+# Bibliotheken zum Bauen des Online-Charts
+chart/node_modules/
 # Makro-Indikatoren: ebenfalls nur veröffentlicht; den letzten Stand je Quelle hält data/state/macro fest
 docs/data/macro.json

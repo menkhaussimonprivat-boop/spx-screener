@@ -779,6 +779,12 @@ def main(argv: list[str] | None = None) -> int:
     meta, rows, details = run(cfg, uni, px, sec_cache, yh_cache, demo=args.demo, refresh_stats=refresh_stats, partial=partial,
                               stmt_cache=stmt_cache, fx=fx, px_report=px_report)
     write_outputs(rows, meta, cfg, details)
+    try:
+        from . import bars
+
+        bars.write(uni, px, yh_cache, rows, meta["data_date"], cfg["output"]["dir"])
+    except Exception:                             # der Screener selbst bleibt auch ohne neue Chartdaten brauchbar
+        log.exception("Kursdateien für den Online-Chart fehlgeschlagen")
     cand, mail, makro = None, None, None
     if not partial and not args.demo:             # Reiter »Makro«: braucht die ganze Liste, Beispieldaten gibt es dafür nicht
         try:

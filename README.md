@@ -75,7 +75,7 @@ Die Daten der Nutzer liegen bei Firebase, einem Dienst von Google. Der Gratis-Ta
 7. Nach dem nächsten Lauf steht der Knopf *Anmelden* im Dashboard.
 
 Anmelden kann sich jeder mit einem Google-Konto. Damit verarbeitest du personenbezogene Daten anderer (Name,
-E-Mail-Adresse, Watchlists, Trades) und brauchst dafür in der Regel eine Datenschutzerklärung. Ihre Adresse kommt in
+E-Mail-Adresse, Watchlists, Trades, Zeichnungen) und brauchst dafür in der Regel eine Datenschutzerklärung. Ihre Adresse kommt in
 `docs/firebase-config.js` unter `datenschutz`; dann steht der Link im Anmeldefenster.
 
 ## Benutzen
@@ -107,9 +107,13 @@ E-Mail-Adresse, Watchlists, Trades) und brauchst dafür in der Regel eine Datens
   mit aktuellem Kurs, Ergebnisse je Währung (Durchschnittskosten, ohne Steuern und Dividenden) und alle Trades. Eintragen
   geht dort oder mit *Trade* auf der Aktienseite, wo die eigenen Käufe (K) und Verkäufe (V) auch im Kursdiagramm stehen.
   Ein Kauf setzt die Aktie auf „Owned“, ein vollständiger Verkauf nimmt sie herunter. Jeder Nutzer sieht nur seine Trades.
-- **Charting-Tool:** Mit demselben Google-Konto sind Watchlists, „Owned“ und Trades dort und hier gleich. Der Knopf *Insights*
-  im Charting-Tool öffnet die Aktienseite. Danach zeigt sie in diesem Browser den Knopf *Chart* für den Weg zurück. Das
-  Charting-Tool läuft nur auf dem eigenen Rechner und muss dafür gestartet sein.
+- **Chart:** Der Knopf *Chart* auf der Aktienseite öffnet den Kerzenchart (`chart/`), auf jedem Gerät. Er zeigt Tages-,
+  Wochen- und Monatskerzen der letzten zehn Jahre für alle Aktien des Screeners, Stand des täglichen Laufs. Dazu gehören
+  Zeichenwerkzeuge, eigene Pine-Skripte (im Pine-Editor eintippen oder als Datei laden), Watchlists und die eigenen Käufe
+  und Verkäufe. Angemeldet sind Zeichnungen, Skripte und Layout auf jedem Gerät da. *Insights* führt zurück zur Aktienseite.
+- **Charting-Tool auf dem Mac:** Dieselbe Oberfläche mit Minutenkerzen und allen Werten von Yahoo. Mit demselben
+  Google-Konto sind Watchlists, „Owned“ und Trades gleich; Zeichnungen und Skripte bleiben dort auf dem Rechner. Wer von
+  dort über *Insights* kommt, sieht auf der Aktienseite zusätzlich den Knopf *Chart (Mac)*.
 - **Konto** (Knopf *Anmelden* oben rechts, nur wenn [eingerichtet](#anmeldung-mit-google-einrichten)): Mit einem
   Google-Konto sind Watchlists, Trades, gespeicherte Filter und die zuletzt benutzten Filter auf jedem Gerät da. Beim ersten
   Anmelden kommt mit, was schon im Browser liegt. Ohne Verbindung arbeitet die Seite weiter und gleicht später ab.
@@ -660,6 +664,9 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `screener/export_prices.py` | Kurshistorie für den Backtest laden |
 | `screener/candidates.py`, `notify.py` | Kandidaten des Tages und die E-Mail |
 | `docs/index.html`, `docs/logic.js` | das Dashboard |
+| `chart/`, `docs/chart/` | Online-Chart: Quellen (AGPL-3.0, siehe `chart/LICENSE`) und die daraus gebaute Seite |
+| `docs/chartdata.js` | Zeichnungen, Pine-Skripte und Layout des Charts: Prüfen und Abgleichen (ohne DOM, getestet) |
+| `screener/bars.py` | Tageskerzen je Aktie für den Online-Chart (`docs/data/bars`, nur veröffentlicht) |
 | `docs/account.js`, `docs/cloud.js` | Konto: Abgleich zwischen Browser und Konto (ohne DOM, getestet), Verbindung zu Firebase |
 | `docs/firebase-config.js`, `firestore.rules` | Zugang zum Firebase-Projekt (leer = keine Anmeldung) und die Zugriffsregeln der Datenbank |
 | `docs/savedfilters.js` | gespeicherte Filter (ohne DOM, getestet) |

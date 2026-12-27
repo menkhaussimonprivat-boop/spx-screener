@@ -85,6 +85,7 @@
     'konto/zu-gross': 'Deine Watchlists sind zu groß für das Konto. Lösche einige Aktien oder Listen.',
     'konto/zu-viele': 'Browser und Konto haben zusammen zu viele Einträge (höchstens ' + W.MAX_LISTS + ' Watchlists mit je ' + W.MAX_TICKERS + ' Aktien und ' + F.MAX_FILTERS + ' Filter). Lösche hier einige und gleiche noch einmal ab.',
     'konto/trades-zu-gross': 'Das Tagebuch ist zu groß für das Konto. Kürze Texte oder lösche alte Trades.',
+    'konto/chart-zu-gross': 'Zeichnungen und Skripte sind zusammen zu groß für das Konto. Lösche im Chart einige davon.',
     'konto/weg': 'Dieses Konto wurde gelöscht. Deine Listen und Filter bleiben in diesem Browser.'
   };
   function errorText(e) { var c = e && e.code; return TEXTS[c] || 'Das hat nicht geklappt' + (c ? ' (' + c + ')' : '') + '. Versuche es später noch einmal.'; }
