@@ -1,6 +1,6 @@
 {
  "version": "2.1",
- "generated_at": "2026-12-27 17:44 UTC",
+ "generated_at": "2026-12-27 20:27 UTC",
  "data_date": "2026-12-27",
  "demo": false,
  "partial": false,
@@ -68,8 +68,8 @@
   "VAU.AX": "2026-12-01"
  },
  "errors": [],
- "n_with_fundamentals": 7347,
- "n_with_estimates": 6267,
+ "n_with_fundamentals": 7343,
+ "n_with_estimates": 6265,
  "universe": {
   "sp500": 503,
   "etf": 3513,
@@ -94,10 +94,13 @@
    "fehler": 1
   },
   "yahoo": {
-   "fällig": 0,
+   "fällig": 4,
    "ok": 0,
-   "fehler": 0,
-   "abschlüsse": 0
+   "fehler": 4,
+   "abschlüsse": 0,
+   "gründe": {
+    "ohne Kennzahlen": 4
+   }
   }
  },
  "statements": {
@@ -105,9 +108,9 @@
   "tabellen": 0,
   "leer": 19
  },
- "seconds": 699.8,
+ "seconds": 913.9,
  "n_detail": 7372,
- "n_new_signals": 16,
+ "n_new_signals": 0,
  "sample_cols": [
   "ticker",
   "ctry",
@@ -432,12 +435,12 @@
    1667978493952.0,
    12.713,
    13.503,
-   9.3796,
-   0.30716,
+   9.3795,
+   0.30715,
    0.28918,
    43.962,
    83.461,
-   -0.2259,
+   -0.22576,
    4,
    6,
    4,
@@ -662,9 +665,9 @@
    257.88,
    324821057536.0,
    114.11,
-   94.362,
-   72.989,
-   3.2225,
+   94.356,
+   72.984,
+   3.2222,
    3.8967,
    29.283,
    90.234,
@@ -1061,8 +1064,8 @@
    10.43,
    2733723877376.0,
    6.9073,
-   6.5726,
-   6.273,
+   6.5725,
+   6.2729,
    1.3762,
    1.4463,
    4.776,
@@ -1910,8 +1913,8 @@
   ],
   "SA": [
    90,
-   90,
-   74,
+   87,
+   72,
    48
   ],
   "TH": [
@@ -2030,7 +2033,7 @@
   ],
   "QA": [
    21,
-   21,
+   20,
    15,
    6
   ],
@@ -2108,17 +2111,17 @@
   "mit Signal"
  ],
  "fundamentals_source": {
-  "yahoo": 5841,
+  "yahoo": 5837,
   "sec": 1506,
-  "None": 25
+  "None": 29
  },
  "notes": {
-  "Bilanzdaten von Yahoo (höchstens vier Jahre): Kriterien über": 5841,
+  "Bilanzdaten von Yahoo (höchstens vier Jahre): Kriterien über": 5837,
   "Finanzwert: nur Gewinn-Methode, EBIT- und Cashflow-Kennzahle": 1064,
   "PEG: erwartetes Gewinnwachstum null oder negativ": 823,
-  "Investitionsausgaben lückenhaft: Free-Cashflow-Historie unvo": 800,
-  "keine Gewinnschätzungen von Yahoo": 745,
-  "Free Cashflow aktuell von Yahoo (Investitionen fehlen in den": 690,
+  "Investitionsausgaben lückenhaft: Free-Cashflow-Historie unvo": 799,
+  "keine Gewinnschätzungen von Yahoo": 747,
+  "Free Cashflow aktuell von Yahoo (Investitionen fehlen in den": 689,
   "Immobilienwert: nur Methode über den operativen Cashflow": 486,
   "EBIT teils aus Vorsteuergewinn plus Zinsaufwand geschätzt": 470,
   "PEG: Gewinnwachstum nicht bestimmbar (Verlust oder Lücke)": 383,
