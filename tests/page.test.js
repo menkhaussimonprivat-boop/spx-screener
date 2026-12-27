@@ -56,6 +56,24 @@ test('ausgeblendete Ansichten: Code bleibt, alte Links führen zu einer sichtbar
   for (const f of ['combos.js', 'strategies.js']) assert.ok(scripts.includes(f), f);
 });
 
+test('Listen durchblättern: jede Aktienliste nennt ihre Reihe, der Chart liest dieselbe, das Abmelden räumt sie weg', () => {
+  const key = /var SEQ = '([^']+)'/.exec(read('detail.js'))[1], chart = (f) => fs.readFileSync(path.join(DOCS, '..', 'chart', f), 'utf8');
+  assert.ok(chart('list-bar.js').includes(`'${key}'`));
+  assert.ok(chart('app.js').includes(`sessionStorage.removeItem('${key}')`));
+  assert.ok((read('konto.js').match(/A\.forgetSeq\(\)/g) || []).length >= 1);
+  assert.ok(read('app.js').includes('A.seqOf(b)') && read('stocks.js').includes('A.wlStrip('));
+  ['dPrev', 'dNext', 'dSeq'].forEach((a) => assert.ok(read('detail.js').includes(`data-act="${a}"`), a));
+});
+
+test('die Oberfläche ist englisch: keine Umlaute und deutschen Anführungszeichen in den Texten', () => {
+  const chart = path.join(DOCS, '..', 'chart'), KNOWN = /'läuft'|'Übrige'/g;               // Schlüssel, die in alten Links und Zuständen stehen
+  const files = scripts.map((f) => path.join(DOCS, f)).concat(fs.readdirSync(chart).filter((f) => f.endsWith('.js')).map((f) => path.join(chart, f)));
+  const text = (f) => fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[\s;,{(])\/\/.*$/gm, '$1').replace(KNOWN, '');
+  files.forEach((f) => assert.equal((/.{0,40}[äöüßÄÖÜ„].{0,20}/.exec(text(f)) || [''])[0], '', path.basename(f)));
+  assert.match(html, /<html lang="en"/);
+  assert.ok(!/[äöüßÄÖÜ„]/.test(html.replace(/<!--[\s\S]*?-->/g, '')));
+});
+
 test('nur helle Farben, nichts von fremden Servern', () => {
   const css = read('app.css'), all = css + html + read('datenschutz.html') + read('chart/index.html') + read('chart/app.css');
   assert.ok(!/prefers-color-scheme|color-scheme:\s*(dark|light dark)/.test(all));

@@ -19,9 +19,10 @@ Ausführliche Beschreibung für Nutzer: `README.md`. Einstellungen: `config.yaml
 - `store.py`: Zwischenspeicher mit einer Datei je Aktie; `demo.py`: erfundene Beispieldaten (DEMO01 …)
 
 **`docs/`** – das Dashboard, statisches HTML/JS ohne Build-Schritt und ohne Fremdbibliothek (Ausnahmen: Firebase, erst bei der Anmeldung geladen, und `docs/chart/`)
-- `index.html` ist nur das Gerüst mit den Skripten in fester Reihenfolge, die Gestaltung steht in `app.css` (nur hell, Farben als Variablen in `:root`, Umbruch Handy/Rechner bei 900 px)
+- `index.html` ist nur das Gerüst mit den Skripten in fester Reihenfolge, die Gestaltung steht in `app.css` (nur hell, Farben als Variablen in `:root`, Schrift Hanken Grotesk, kleine Radien und Rahmen statt Schatten; bewusst weder iOS noch Material nachgebaut; Umbruch Handy/Rechner bei 900 px)
+- **Alles Sichtbare ist englisch**: Texte, Zahlen (`1,234.56`), Daten (`27 Dec 2026`), auch in der E-Mail, im Chart und in allem, was der Lauf in die JSON-Dateien schreibt. Deutsch bleiben Kommentare, Protokolle und interne Schlüssel (`#ansicht=tagebuch`, `signale`, `gestuetzt`, `kauf`, Speichernamen im Browser), damit alte Links und Daten weiter gelten
 - `app.js` (`ScreenerApp`: Bereiche, Adresse, gemeinsame Zeilen; die Bereiche melden sich in `pages` und `acts` an, Knöpfe tragen `data-act`), `ui.js` (Bögen, Menüs, Rückfragen, Meldungen, Symbole; jede offene Ebene ist ein Eintrag im Verlauf)
-- Bereiche: `stocks.js` (Aktien), `finder.js` (Kandidaten), `netpage.js` (Spinnennetz), `pages.js` (Trading Journal und Makro), `detail.js` (Fenster der Aktienseite), `lists.js` (Watchlists), `konto.js` (Konto), `filterform.js` (Filter-Editor für alle drei Stellen)
+- Bereiche: `stocks.js` (Aktien), `finder.js` (Kandidaten), `netpage.js` (Spinnennetz), `pages.js` (Trading Journal und Makro), `detail.js` (Fenster der Aktienseite, Blättern durch die Liste, aus der sie geöffnet wurde), `lists.js` (Watchlists), `konto.js` (Konto), `filterform.js` (Filter-Editor für alle drei Stellen)
 - Ausgeblendet, aber nicht gelöscht: Backtest, Kombinationen und die Aktien-Ansicht VH-System. Der Schalter dafür ist `HIDDEN` in `app.js`; Code, Daten und Tests bleiben, neue Knöpfe dorthin nur mit `A.shown(…)`
 - ohne DOM: `logic.js` (Kennzahlen `METRICS`, Filter, Sortierung, Kurzschrift der Adresse), `searches.js` (Vorlagen und Auswertung der eigenen Suchen), `net.js` (Spinnennetz: Werte und Reihenfolge, dazu die Zeichnung), `trades.js` (Trading Journal: Regeln und Auswertung), `watchlists.js` (Watchlists im Browser, `localStorage`), `savedfilters.js` (gespeicherte Suchen)
 - Inhalte: `stock.js` und `charts.js` (Aktienseite), `info.js` (Erklärtexte), `strategies.js` (geprüfte Regeln, Backtest), `combos.js` (Kombinationen, Textbausteine aus `docs/data/combos.json`), `macro.js` (Marktlage), `diary.js` (Trading Journal, Formular)
@@ -32,7 +33,7 @@ Ausführliche Beschreibung für Nutzer: `README.md`. Einstellungen: `config.yaml
 
 **`chart/`** – Quellen des Online-Charts (Vela, PineTS; AGPL-3.0), gebaut nach `docs/chart/`. Dieselben Dateien liegen in `charting` unter
 `web-src/` (dort gegen `server/server.py`, `ONLINE` = false); Änderungen immer in beiden Repositorys nachziehen. `online.js` ersetzt online den Server.
-`theme.js` (Farben und Maße für Vela) und `app.css` folgen den Farben in `docs/app.css`, `tests/charttheme.test.js` prüft das. `head.js` ist die Kopfzeile am Handy.
+`theme.js` (Farben und Maße für Vela) und `app.css` folgen den Farben in `docs/app.css`, `tests/charttheme.test.js` prüft das. `head.js` ist die Kopfzeile am Handy, `list-bar.js` die Leiste zum Blättern durch eine Liste.
 - Nach jeder Änderung in `chart/` oder an einer der gemeinsamen `docs/*.js` neu bauen, sonst schlägt `tests/chartbuild.test.js` fehl:
   `npm ci --prefix chart --ignore-scripts && cp chart/app.css docs/chart/ && node chart/build.mjs chart chart docs/chart/app.js docs`
 - Die Pine-Skripte des Nutzers gehören nie in dieses öffentliche Repository.
@@ -66,7 +67,7 @@ Python immer über `.venv/bin/python` aufrufen, nie über `python`, `python3` od
 - **Ein Push startet den Dashboard-Lauf nicht.** Dafür `.github/screener.request` ändern (neue Zeile
   „Anforderung vom JJJJ-MM-TT: Grund“), aber nur, wenn ich das ausdrücklich will. Dasselbe gilt für
   `backtest.request` und `universe.request`.
-- Antworten auf Deutsch.
+- Antworten auf Deutsch. Neue Texte auf der Seite, im Chart und in der E-Mail dagegen auf Englisch.
 - Code-Kommentare wie im bestehenden Code: Deutsch, ganze Sätze, sie erklären das Warum. Modul-Docstring bzw.
   Kopfkommentar je Datei beschreibt kurz, was sie tut.
 - Commit-Nachrichten auf Deutsch im Stil der bisherigen: „Bereich: was sich ändert“, z. B. „Aktienseite: …“, „Lauf: …“.

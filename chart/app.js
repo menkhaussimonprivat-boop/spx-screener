@@ -1,8 +1,7 @@
 import { VelaWorkspace } from '@luxalgo/vela/workspace';
 import { DataUnavailableError } from '@luxalgo/vela';
-import { registerIcon, registerLocale, registerSidePanel, registerWidgetAction } from '@luxalgo/vela/plugin';
+import { registerIcon, registerSidePanel, registerWidgetAction } from '@luxalgo/vela/plugin';
 import { PineWorkerEngine } from '@luxalgo/vela-pinets';
-import de from '@luxalgo/vela/locales/de';
 import { api } from './util.js';
 import { createSearch } from './search.js';
 import { mountStockPanel } from './stock-panel.js';
@@ -14,6 +13,7 @@ import { createAccount } from './account-panel.js';
 import { createDiary } from './diary-sync.js';
 import { takeOver } from './tabs.js';
 import { mountHead } from './head.js';
+import { mountListBar } from './list-bar.js';
 import { brighten, theme } from './theme.js';
 import { directory, layoutOf, scriptsOf, watchStorage } from './online.js';
 
@@ -23,7 +23,6 @@ if (!ONLINE && location.hostname === '127.0.0.1') {
     await new Promise(() => {}); // hier nichts mehr laden
 }
 
-registerLocale(de);
 
 const INTRADAY = ONLINE ? [] : ['1', '5', '15', '30', '60', '240']; // online gibt es nur die Tageskerzen des täglichen Laufs
 const TIMEFRAMES = [...INTRADAY, 'D', 'W', 'M'];
@@ -46,7 +45,7 @@ await takeOver(async () => { flush(); away = true; await Promise.all([...writes,
 function onChartData(before, now) {
     if (!ws) return;
     if (freshLogin && (scriptsOf(before) !== scriptsOf(now) || layoutOf(before) !== layoutOf(now))) { restart(); return; }
-    if (scriptsOf(before) !== scriptsOf(now)) ws.toast('Deine Pine-Skripte haben sich auf einem anderen Gerät geändert. Lade die Seite neu, um sie zu benutzen.', 'info', 8000);
+    if (scriptsOf(before) !== scriptsOf(now)) ws.toast('Your Pine scripts have changed on another device. Reload the page to use them.', 'info', 8000);
     reloadDrawings();
 }
 let freshLogin = false;
@@ -55,12 +54,12 @@ document.addEventListener('cs:account', () => { if (lists?.session.status().sync
 function restart() { away = true; location.reload(); }
 
 lists = await setupLists({ onError: (text) => ws?.toast(text, 'error', 8000), onChartData, onTrades: () => refreshTrades() }).catch((e) => {
-    document.body.textContent = `Die Listen ließen sich nicht laden (${e.message}). ${ONLINE ? 'Bitte lade die Seite neu. Der Browser muss Webseitendaten speichern dürfen.' : 'Nach einem Update das Terminalfenster schließen und start.command neu öffnen.'}`;
+    document.body.textContent = `The lists could not be loaded (${e.message}). ${ONLINE ? 'Please reload the page. The browser has to be allowed to store website data.' : 'After an update, close the terminal window and open start.command again.'}`;
     throw e;
 });
 let [stored, drawingStore, scripts] = await Promise.all([api('state'), api('drawings'), api('scripts')]);
-// Der Chart malt seine Schrift selbst und wartet nicht auf nachgeladene. Fehlt die Systemschrift von Apple, muss Inter vorher da sein.
-if (ONLINE && !/Mac|iP(hone|ad)/.test(navigator.platform)) await Promise.race([document.fonts.load('13px Inter').catch(() => {}), new Promise((r) => { setTimeout(r, 1500); })]);
+// Der Chart malt seine Schrift selbst und wartet nicht auf nachgeladene, sie muss also vorher da sein.
+if (ONLINE) await Promise.race([document.fonts.load('13px "Hanken Grotesk"').catch(() => {}), new Promise((r) => { setTimeout(r, 1500); })]);
 
 // ---------- Datenquelle ----------
 
@@ -151,9 +150,9 @@ const search = createSearch({
         lists.add(hit, list);
     },
 });
-const account = lists.session ? createAccount(lists.session, diary, { onLogin: () => { freshLogin = true; }, onLogout: restart }) : null;
+const account = lists.session ? createAccount(lists.session, diary, { onLogin: () => { freshLogin = true; }, onLogout: () => { try { sessionStorage.removeItem('screener-folge'); } catch { /* gesperrt */ } restart(); } }) : null;
 
-registerWidgetAction({ id: 'cs.search', target: 'topbar', align: 'left', mobile: 'menu', label: 'Aktie suchen', icon: 'cs-search', run: () => search.open() });
+registerWidgetAction({ id: 'cs.search', target: 'topbar', align: 'left', mobile: 'menu', label: 'Search stocks', icon: 'cs-search', run: () => search.open() });
 // Sprung zum Screener und zurück. Mit charts= erfährt er vom Programm auf dem Mac und zeigt auf der Aktienseite auch dafür einen Knopf.
 const SCREENER = ONLINE ? new URL('../', location.href).href : 'https://menkhaussimonprivat-boop.github.io/spx-screener/';
 const PORT = ONLINE ? '' : `&charts=${location.port}`;
@@ -192,12 +191,17 @@ const paintHead = mountHead({
         return last.length > 1 ? last[1][4] / last[0][4] - 1 : null;
     },
 });
-registerSidePanel({
-    id: 'cs.stock', title: 'Watchlist & Float', icon: 'cs-stock', order: 5, width: 300, resizable: true,
-    mount: (ctx, body) => mountStockPanel(ctx, body, { getInfo, infoCache, goTo, openSearch: (list) => search.open('', list), openInsights, openTrade, lists, account, tickerOf }),
+const days = ONLINE ? (await directory()).by : null; // die Tagesveränderung steht online schon im Verzeichnis
+const listBar = mountListBar({
+    all: () => lists.all(), goTo, toChart: (t) => HOME[yahooTicker(t)] ?? yahooTicker(t),
+    change: days ? (t) => { const v = days.get(t)?.[3]; return v == null ? null : v / 100; } : null,
 });
 registerSidePanel({
-    id: 'cs.pine', title: 'Pine-Editor', icon: 'cs-pine', order: 6, width: 460, minWidth: 320, maxWidth: 900, resizable: true, maximizable: true,
+    id: 'cs.stock', title: 'Watchlist & Float', icon: 'cs-stock', order: 5, width: 300, resizable: true,
+    mount: (ctx, body) => mountStockPanel(ctx, body, { getInfo, infoCache, goTo: (t, list) => { if (list) listBar.use(list); goTo(t); }, openSearch: (list) => search.open('', list), openInsights, openTrade, lists, account, tickerOf }),
+});
+registerSidePanel({
+    id: 'cs.pine', title: 'Pine editor', icon: 'cs-pine', order: 6, width: 460, minWidth: 320, maxWidth: 900, resizable: true, maximizable: true,
     mount: (ctx, body) => mountPinePanel(ctx, body, scripts),
 });
 
@@ -207,7 +211,7 @@ const put = (path, text) => {
     if (away) return;
     // keepalive lässt das Speichern beim Schließen des Tabs zu Ende laufen (Browser erlauben dafür bis 64 KB)
     const p = api(path, { method: 'PUT', body: text, keepalive: text.length < 60_000 })
-        .catch((e) => ws?.toast(`Speichern fehlgeschlagen: ${e.message}`, 'error', 8000)).finally(() => writes.delete(p));
+        .catch((e) => ws?.toast(`Saving failed: ${e.message}`, 'error', 8000)).finally(() => writes.delete(p));
     writes.add(p);
 };
 const storage = {
@@ -232,11 +236,11 @@ ws = new VelaWorkspace('#app', {
     theme,
     watermark: false,
     settings: { hidden: ['canvas.theme', 'status-line.logo'] }, // es gibt nur das helle Schema
-    locale: 'de',
+    locale: 'en',
     messages: { // Texte der Bibliothek ohne Mittelpunkte und Großbuchstaben
-        'widget.indicatorPicker.onChart': 'Im Chart: {count}', 'chart.marks.cluster': '{label}, {count}', 'widget.watermark.mark': '{symbol}, {timeframe}',
-        'drawing.measure.headline': '{move} ({percent} %)', 'drawing.position.header': '{direction, select, long {Long} other {Short}}, Chance zu Risiko {ratio}', 'drawing.position.lossSize': 'Verlust {loss}, Größe {size}',
-        'drawing.toolbar.section.elliottWaves': 'Elliott', 'drawing.toolbar.section.harmonics': 'Harmonisch', // ein Wort, siehe .vela-dtb-flyout in app.css
+        'widget.indicatorPicker.onChart': 'In the chart: {count}', 'chart.marks.cluster': '{label}, {count}', 'widget.watermark.mark': '{symbol}, {timeframe}',
+        'drawing.measure.headline': '{move} ({percent}%)', 'drawing.position.header': '{direction, select, long {Long} other {Short}}, risk/reward {ratio}', 'drawing.position.lossSize': 'Loss {loss}, size {size}',
+        'drawing.toolbar.section.elliottWaves': 'Elliott', 'drawing.toolbar.section.harmonics': 'Harmonic', // ein Wort, siehe .vela-dtb-flyout in app.css
         'workspace.alerts.drawerTitle': '{source}: {title}', 'workspace.alerts.row': '{source}, {time}: {title}, {message}',
     },
     live: !ONLINE,
@@ -289,8 +293,8 @@ function wire(cell) {
     };
     for (const ev of ['drawing:created', 'drawing:edited', 'drawing:removed', 'drawing:history']) chart.on(ev, save);
     chart.on('market:changed', ({ symbol }) => {
-        if (chart === ws.active.chart) paintHead(tickerOf(symbol));
         const next = tickerOf(symbol);
+        if (chart === ws.active.chart) { paintHead(next); listBar.show(next); }
         if (next === shown) return; // nur die Zeiteinheit hat gewechselt
         shown = next;
         restore();
@@ -312,7 +316,7 @@ if (ONLINE) watchStorage({ lists: lists.repaint, drawings: reloadDrawings, trade
 
 ws.cells().forEach(wire);
 ws.on('cell:created', () => ws.cells().forEach(wire));
-const showHead = () => paintHead(shownTicker());
+const showHead = () => { paintHead(shownTicker()); listBar.show(shownTicker()); };
 showHead();
 ws.on('cell:active', showHead);
 addEventListener('pagehide', flush);

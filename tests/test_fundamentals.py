@@ -65,12 +65,12 @@ def test_forward_pe_path():
     assert out["fpe1"] == pytest.approx(270 / 8.2) and out["fpe2"] == pytest.approx(270 / 9.0)
     assert out["eps3"] == pytest.approx(9.0 * 1.1) and out["eps5"] == pytest.approx(9.0 * 1.1 ** 3)
     assert out["fpe1"] > out["fpe2"] > out["fpe3"] > out["fpe4"] > out["fpe5"]
-    assert out["eps_g_src"] == "langfristige Analystenschätzung"
+    assert out["eps_g_src"] == "long-term analyst estimate"
     assert out["fc_up"] == 1 and fa.analyse(rec, dict(yh, rev_0y=410e9), px, 270.0, "Information Technology", DEFAULTS)["fc_up"] == 0
     assert fa.analyse(rec, dict(yh, eps_year_ago=None), px, 270.0, "Information Technology", DEFAULTS)["fc_up"] is None
     yh2 = dict(yh, ltg=None)
     out2 = fa.analyse(rec, yh2, px, 270.0, "Information Technology", DEFAULTS)
-    assert out2["eps_g"] == pytest.approx((9.0 / 8.2 - 1) * 100) and out2["eps_g_src"].startswith("Wachstum")
+    assert out2["eps_g"] == pytest.approx((9.0 / 8.2 - 1) * 100) and out2["eps_g_src"].startswith("growth from year")
 
 
 def test_split_adjusted_history_gives_sane_multiples():
@@ -88,13 +88,13 @@ def test_financials_use_earnings_method_only():
     rec, yh, px = _aapl()
     out = fa.analyse(rec, yh, px, 270.0, "Financials", DEFAULTS)
     assert out["fv_n"] == 1 and out["fv"] == out["fv_pe"]
-    assert any("Finanzwert" in n for n in out["notes"])
+    assert any("Financial company" in n for n in out["notes"])
 
 
 def test_missing_data_yields_none_not_guesses():
     out = fa.analyse(None, None, None, 50.0, "Industrials", DEFAULTS)
     assert out["quality"] is None and out["fv"] is None and out["fpe1"] is None and out["upside"] is None
-    assert any("keine Bilanzdaten" in n for n in out["notes"])
+    assert any("No financial statements" in n for n in out["notes"])
     yh = {"eps_0y": 5.0, "eps_1y": 5.5, "marketCap": 5e9}
     out = fa.analyse(None, yh, None, 50.0, "Industrials", DEFAULTS)
     assert out["fpe1"] == pytest.approx(10.0) and out["fpe2"] == pytest.approx(50 / 5.5)
@@ -109,7 +109,7 @@ def test_share_class_scaling():
     for y in rec["years"]:
         y["shares"] = y["shares"] / 1500.0
     out = fa.analyse(rec, yh, px, 270.0, "Information Technology", DEFAULTS)
-    assert any("skaliert" in n for n in out["notes"]) and not any("skaliert" in n for n in base["notes"])
+    assert any("scaled" in n for n in out["notes"]) and not any("scaled" in n for n in base["notes"])
     assert out["pe_med"] == pytest.approx(base["pe_med"], rel=0.05)
     assert out["fv"] == pytest.approx(base["fv"], rel=0.05)
 
@@ -135,7 +135,7 @@ def test_peg_uses_unclamped_growth():
     out = _peg(ltg=0.6)
     assert out["eps_g"] == pytest.approx(30.0)         # die Hochrechnung bleibt begrenzt
     assert out["peg_g"] == pytest.approx(60.0) and out["peg"] == pytest.approx(20 / 60)
-    assert out["eps_g_src"] == "langfristige Analystenschätzung"
+    assert out["eps_g_src"] == "long-term analyst estimate"
     doubled = _peg(eps1=10.0)                          # genau 100 % von Jahr +1 auf +2, noch ohne Warnung
     assert doubled["peg_g"] == pytest.approx(100.0) and doubled["peg"] == pytest.approx(0.2)
     assert not _peg_notes(doubled)
@@ -144,44 +144,44 @@ def test_peg_uses_unclamped_growth():
 def test_peg_flags_growth_above_100_percent():
     out = _peg(eps0=1.0, eps1=4.0)
     assert out["peg_g"] == pytest.approx(300.0) and out["peg"] == pytest.approx(100 / 300)
-    assert _peg_notes(out) == ["PEG: Gewinnwachstum über 100 %, wenig aussagekräftig"]
+    assert _peg_notes(out) == ["PEG: earnings growth above 100%, not very meaningful"]
 
 
 def test_peg_ignores_implausible_long_term_estimate():
     out = _peg(ltg=1.5)                                # unplausibel: es zählt Jahr +1 auf +2
-    assert out["peg_g"] == pytest.approx(20.0) and out["eps_g_src"].startswith("Wachstum")
+    assert out["peg_g"] == pytest.approx(20.0) and out["eps_g_src"].startswith("growth from year")
 
 
 @pytest.mark.parametrize("kw", [{"eps1": 5.0}, {"eps1": 4.0}, {"ltg": 0.0}, {"ltg": -0.05}])
 def test_peg_needs_positive_growth(kw):
     out = _peg(**kw)
     assert out["peg"] is None and out["peg_ttm"] is None
-    assert _peg_notes(out) == ["PEG: erwartetes Gewinnwachstum null oder negativ"]
+    assert _peg_notes(out) == ["PEG: expected earnings growth is zero or negative"]
 
 
 @pytest.mark.parametrize("kw", [{"eps0": -1.0}, {"eps1": -1.0}, {"eps1": None}])
 def test_peg_without_determinable_growth(kw):
     out = _peg(**kw)
     assert out["peg_g"] is None and out["peg"] is None and out["peg_ttm"] is None
-    assert _peg_notes(out) == ["PEG: Gewinnwachstum nicht bestimmbar (Verlust oder Lücke)"]
+    assert _peg_notes(out) == ["PEG: earnings growth cannot be determined (loss or gap)"]
 
 
 def test_peg_without_pe():
     out = _peg(ttm=-2.0)                               # Verlust in den letzten zwölf Monaten
     assert out["peg"] == pytest.approx(1.0) and out["peg_ttm"] is None
-    assert _peg_notes(out) == ["Trailing-PEG: KGV der letzten zwölf Monate fehlt"]
+    assert _peg_notes(out) == ["Trailing PEG: trailing twelve-month P/E missing"]
     out = _peg(eps0=-1.0, ltg=0.1)                     # kein erwartetes KGV, die Trailing-PEG steht trotzdem
     assert out["peg"] is None and out["peg_ttm"] == pytest.approx(2.5)
-    assert _peg_notes(out) == ["Forward-PEG: erwartetes KGV fehlt"]
+    assert _peg_notes(out) == ["Forward PEG: forward P/E missing"]
     out = _peg(eps0=-1.0, ltg=0.1, ttm=-2.0)
     assert out["peg"] is None and out["peg_ttm"] is None
-    assert _peg_notes(out) == ["PEG: KGV fehlt (Verlust oder keine Gewinnangabe)"]
+    assert _peg_notes(out) == ["PEG: P/E missing (loss or no earnings figure)"]
 
 
 def test_peg_without_estimates_adds_no_second_note():
     out = _peg(eps0=None, eps1=None)
     assert out["peg"] is None and out["peg_ttm"] is None and out["peg_g"] is None
-    assert "keine Gewinnschätzungen von Yahoo" in out["notes"] and not _peg_notes(out)
+    assert "No earnings estimates from Yahoo" in out["notes"] and not _peg_notes(out)
 
 
 # ── Yahoos Gewinn je Aktie gegen den Nettogewinn geprüft (Lauf mit Kursen vom 2026-12-03) ──
@@ -198,7 +198,7 @@ def _yahoo_stock(price, trailing_eps, ni_ttm, shares, ni_years, implied=None):
 
 
 def _replaced(out):
-    return any("passt nicht zum Nettogewinn" in n for n in out["notes"])
+    return any("does not match net income" in n for n in out["notes"])
 
 
 @pytest.mark.parametrize("price,trailing,ni_ttm,shares,ni_years", [
@@ -243,7 +243,7 @@ def test_no_fair_value_below_a_pe_of_one(trailing, n_methods):
     assert out["fv_n"] == n_methods
     assert [out[f"fv_{k}"] is None for k in ("pe", "ebit", "ocf", "fcf", "dcf")] == [n_methods == 0] * 5
     assert (out["fv"] is None and out["upside"] is None) == (n_methods == 0)
-    assert any("KGV aktuell unter 1" in n for n in out["notes"]) == (n_methods == 0)
+    assert any("Current P/E below 1" in n for n in out["notes"]) == (n_methods == 0)
 
 
 # ── Faustregeln: Rule of 40 und Magic Number 12 ──

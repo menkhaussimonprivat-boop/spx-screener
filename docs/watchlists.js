@@ -111,33 +111,33 @@
   /* Die Änderungen sind rein: Sie lassen die Eingabe unberührt und geben { data, … } oder { data, error } zurück. */
   function createList(d, name) {
     var n = cleanName(name);
-    if (!n) return fail(d, 'Bitte einen Namen eingeben.');
-    if (countOwn(d) >= MAX_LISTS) return fail(d, 'Mehr als ' + MAX_LISTS + ' Watchlists sind nicht möglich.');
-    if (nameTaken(d, n)) return fail(d, 'Es gibt schon eine Watchlist „' + n + '“.');
+    if (!n) return fail(d, 'Please enter a name.');
+    if (countOwn(d) >= MAX_LISTS) return fail(d, 'More than ' + MAX_LISTS + ' watchlists are not possible.');
+    if (nameTaken(d, n)) return fail(d, 'There is already a watchlist “' + n + '”.');
     var c = clone(d), id = newId(idsOf(c));
     c.lists.push({ id: id, name: n, tickers: [] });
     return { data: c, id: id };
   }
   function renameList(d, id, name) {
     var n = cleanName(name);
-    if (!find(d, id)) return fail(d, 'Diese Watchlist gibt es nicht mehr.');
-    if (id === OWNED) return fail(d, 'Die Liste „' + OWNED_NAME + '“ lässt sich nicht umbenennen.');
-    if (!n) return fail(d, 'Bitte einen Namen eingeben.');
-    if (nameTaken(d, n, id)) return fail(d, 'Es gibt schon eine Watchlist „' + n + '“.');
+    if (!find(d, id)) return fail(d, 'This watchlist no longer exists.');
+    if (id === OWNED) return fail(d, 'The list “' + OWNED_NAME + '” can’t be renamed.');
+    if (!n) return fail(d, 'Please enter a name.');
+    if (nameTaken(d, n, id)) return fail(d, 'There is already a watchlist “' + n + '”.');
     var c = clone(d);
     find(c, id).name = n;
     return { data: c, id: id };
   }
   function deleteList(d, id) {
-    if (!find(d, id)) return fail(d, 'Diese Watchlist gibt es nicht mehr.');
-    if (id === OWNED) return fail(d, 'Die Liste „' + OWNED_NAME + '“ lässt sich nicht löschen.');
+    if (!find(d, id)) return fail(d, 'This watchlist no longer exists.');
+    if (id === OWNED) return fail(d, 'The list “' + OWNED_NAME + '” can’t be deleted.');
     var c = clone(d);
     c.lists = c.lists.filter(function (l) { return l.id !== id; });
     return { data: c };
   }
   /* Rückgabe: added = neu aufgenommen, already = standen schon drin, full = wegen der Obergrenze nicht aufgenommen. */
   function addTickers(d, id, tickers) {
-    if (!find(d, id)) return fail(d, 'Diese Watchlist gibt es nicht mehr.');
+    if (!find(d, id)) return fail(d, 'This watchlist no longer exists.');
     var c = clone(d), l = find(c, id), have = map(), added = [], already = [], full = [];
     l.tickers.forEach(function (t) { have[t] = 1; });
     (tickers || []).forEach(function (raw) {
@@ -150,7 +150,7 @@
     return { data: c, added: added, already: already, full: full };
   }
   function removeTicker(d, id, ticker) {
-    if (!find(d, id)) return fail(d, 'Diese Watchlist gibt es nicht mehr.');
+    if (!find(d, id)) return fail(d, 'This watchlist no longer exists.');
     var t = normTicker(ticker), c = clone(d), l = find(c, id);
     l.tickers = l.tickers.filter(function (x) { return x !== t; });
     return { data: c };
@@ -158,11 +158,11 @@
   /* Schaltet eine Aktie in einer Liste um. on = steht danach drin. */
   function toggleTicker(d, id, ticker) {
     var l = find(d, id), t = normTicker(ticker);
-    if (!l) return fail(d, 'Diese Watchlist gibt es nicht mehr.');
-    if (!t) return fail(d, 'Dieser Ticker ist ungültig.');
+    if (!l) return fail(d, 'This watchlist no longer exists.');
+    if (!t) return fail(d, 'This ticker is invalid.');
     if (l.tickers.indexOf(t) >= 0) { var r = removeTicker(d, id, t); r.on = false; return r; }
     var a = addTickers(d, id, [t]);
-    if (a.full.length) return fail(d, 'Mehr als ' + MAX_TICKERS + ' Aktien je Watchlist sind nicht möglich.');
+    if (a.full.length) return fail(d, 'More than ' + MAX_TICKERS + ' stocks per watchlist are not possible.');
     a.on = true;
     return a;
   }
@@ -177,12 +177,12 @@
   /* Führt eine gesicherte Datei in die vorhandenen Listen ein, ohne etwas zu löschen:
      Listen mit gleichem Namen (ohne Rücksicht auf Groß- und Kleinschreibung) bekommen die fehlenden Aktien dazu, die übrigen kommen neu hinzu. */
   function importMerge(d, text) {
-    if (typeof text !== 'string' || !text.trim()) return fail(d, 'Die Datei ist leer.');
-    if (text.length > MAX_IMPORT) return fail(d, 'Die Datei ist zu groß für eine Watchlist-Sicherung.');
+    if (typeof text !== 'string' || !text.trim()) return fail(d, 'The file is empty.');
+    if (text.length > MAX_IMPORT) return fail(d, 'The file is too large for a watchlist backup.');
     var parsed;
-    try { parsed = JSON.parse(text); } catch (e) { return fail(d, 'Die Datei ist keine Watchlist-Sicherung (kein gültiges JSON).'); }
+    try { parsed = JSON.parse(text); } catch (e) { return fail(d, 'The file is not a watchlist backup (no valid JSON).'); }
     var inc = sanitize(parsed);
-    if (!inc.lists.length) return fail(d, 'In der Datei steht keine Watchlist.');
+    if (!inc.lists.length) return fail(d, 'The file contains no watchlist.');
     var c = clone(d), ids = idsOf(c), made = 0, merged = 0, tickers = 0, skipped = 0;
     inc.lists.forEach(function (l) {
       var low = l.name.toLowerCase(), mine = null;

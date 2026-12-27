@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#F2F2F7">
-<title>Aktien-Screener</title>
+<meta name="theme-color" content="#F2F4F5">
+<title>Stock Screener</title>
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -13,17 +13,17 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<button type="button" class="skip" data-act="skip">Zum Inhalt</button>
-<nav class="side" id="side" aria-label="Bereiche"></nav>
+<button type="button" class="skip" data-act="skip">Skip to content</button>
+<nav class="side" id="side" aria-label="Sections"></nav>
 <main class="main" id="main" tabindex="-1">
   <header class="bar" id="bar"><div class="b1"></div><div class="b2" aria-hidden="true"></div><div class="b3"></div></header>
-  <div class="large" id="large"><h1>Aktien-Screener</h1></div>
+  <div class="large" id="large"><h1>Stock Screener</h1></div>
   <div id="banner"></div>
-  <div class="wait" id="load" role="status"><i class="spin"></i>Aktien werden geladen</div>
+  <div class="wait" id="load" role="status"><i class="spin"></i>Loading stocks</div>
   <div class="out" id="out"></div>
   <footer class="foot" id="foot"></footer>
 </main>
-<nav class="tabbar" id="tabbar" aria-label="Bereiche"></nav>
+<nav class="tabbar" id="tabbar" aria-label="Sections"></nav>
 <dialog id="detail" aria-labelledby="dTitle"></dialog>
 
 <script src="logic.js"></script>

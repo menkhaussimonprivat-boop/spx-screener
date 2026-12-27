@@ -33,7 +33,7 @@
   }
   /* Achse, die einem Punkt am nächsten liegt. */
   function axisAt(x, y) { return C.radarAxis(x - CX, y - CY, N); }
-  function word(v, mode) { return v === null ? 'egal' : mode === 'like' ? String(v) : 'ab ' + v; }
+  function word(v, mode) { return v === null ? 'any' : mode === 'like' ? String(v) : 'from ' + v; }
 
   /* Mittlerer Rang auf den gefragten Achsen, ohne Vorgabe auf allen mit Wert: Danach ordnet die Seite die Treffer. */
   function strength(row, net) {
@@ -59,10 +59,10 @@
 
   /* Fertige Profile zum Anfangen */
   var PRESETS = [
-    { name: 'Rundum stark', net: [50, 50, 50, 50, 50, null] },
-    { name: 'Günstig und solide', net: [75, null, null, 60, 60, null] },
-    { name: 'Wachstum', net: [null, 75, 70, 60, null, null] },
-    { name: 'Hohe Ausschüttung', net: [50, null, null, 50, 50, 80] }
+    { name: 'Strong all round', net: [50, 50, 50, 50, 50, null] },
+    { name: 'Cheap and solid', net: [75, null, null, 60, 60, null] },
+    { name: 'Growth', net: [null, 75, 70, 60, null, null] },
+    { name: 'High payout', net: [50, null, null, 50, 50, 80] }
   ];
 
   /* ── Zeichnung ── */
@@ -92,7 +92,7 @@
       g += '<g class="knob' + (v === null ? ' off' : '') + '" data-knob="' + k + '" transform="translate(' + xy(p) + ')" tabindex="0" role="slider" aria-label="' + L.AXES[k].name + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + (v || 0) + '" aria-valuetext="' + word(v, mode) + '">' +
         '<circle class="hit" r="25"/><circle class="kn" r="14"/><circle class="kd" r="5"/></g>';
     });
-    return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="Spinnennetz. Jeder Griff ist eine Achse, mit den Pfeiltasten verschieben.">' + g + '</svg>';
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="Spider chart. Each handle is an axis, move it with the arrow keys.">' + g + '</svg>';
   }
   function rowsHtml(net, mode) {
     return net.map(function (v, i) {

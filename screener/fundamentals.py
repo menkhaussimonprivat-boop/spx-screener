@@ -133,6 +133,19 @@ def forecast_growth(rev_base: float, rev_path: list[float], eps_base: float, eps
     return 1 if all(_ok(a) and _ok(b) for a, b in steps) else None
 
 
+def forecast_min_growth(rev_base: float, rev_path: list[float], eps_base: float, eps_path: list[float]) -> float:
+    """Die kleinste erwartete Jahresrate (0,10 = 10 %) von Umsatz und Gewinn je Aktie in den nächsten zwei Geschäftsjahren.
+
+    Es zählt jedes der beiden Jahre einzeln, damit ein Sprung im einen Jahr ein schwaches anderes nicht verdeckt. Beide Jahre
+    schätzen Analysten, hier ist nichts fortgeschrieben. NAN, wenn ein Wert fehlt oder das Jahr davor ein Verlust war:
+    Aus einem Verlust heraus gibt es keine Wachstumsrate.
+    """
+    steps = [(a, b) for base, path in ((rev_base, rev_path), (eps_base, eps_path)) for a, b in zip([base, *path[:1]], path[:2])]
+    if len(steps) < 4 or not all(_ok(a) and _ok(b) and a > 0 for a, b in steps):
+        return NAN
+    return min(b / a - 1.0 for a, b in steps)
+
+
 def projections(eps_path: list[float], rev_path: list[float], eps_base: float, ni: list[float], ebit: list[float],
                 ocf: list[float], fcf: list[float], rev: list[float], dps: list[float], shares_now: float,
                 is_fin: bool = False, div_paid: list[float] | None = None) -> dict[str, Any]:
@@ -258,22 +271,22 @@ def peg_ratios(fpe: float | None, pe: float | None, growth: float,
     values: dict[str, float | None] = {"peg": None, "peg_ttm": None}
     if not _ok(growth):
         # Ganz ohne Schätzungen steht der Grund schon in den Notizen.
-        return values, ["PEG: Gewinnwachstum nicht bestimmbar (Verlust oder Lücke)"] if has_estimates else []
+        return values, ["PEG: earnings growth cannot be determined (loss or gap)"] if has_estimates else []
     if growth <= 0:
-        return values, ["PEG: erwartetes Gewinnwachstum null oder negativ"]
+        return values, ["PEG: expected earnings growth is zero or negative"]
     if fpe is None and pe is None:
-        return values, ["PEG: KGV fehlt (Verlust oder keine Gewinnangabe)"]
+        return values, ["PEG: P/E missing (loss or no earnings figure)"]
     notes: list[str] = []
     if fpe is None:
-        notes.append("Forward-PEG: erwartetes KGV fehlt")
+        notes.append("Forward PEG: forward P/E missing")
     else:
         values["peg"] = fpe / (growth * 100.0)
     if pe is None:
-        notes.append("Trailing-PEG: KGV der letzten zwölf Monate fehlt")
+        notes.append("Trailing PEG: trailing twelve-month P/E missing")
     else:
         values["peg_ttm"] = pe / (growth * 100.0)
     if growth > 1.0:                             # meist die Erholung von einem winzigen Ausgangsgewinn
-        notes.append("PEG: Gewinnwachstum über 100 %, wenig aussagekräftig")
+        notes.append("PEG: earnings growth above 100%, not very meaningful")
     return values, notes
 
 
@@ -342,7 +355,7 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
     mcap_now = _f(yh.get("marketCap"))
     if not _ok(mcap_now) and n and _ok(shares_adj[last]) and _ok(price):
         mcap_now = shares_adj[last] * price
-        notes.append("Börsenwert aus Bilanz-Aktienzahl geschätzt")
+        notes.append("Market cap estimated from the share count in the filings")
     shares_now = mcap_now / price if _ok(mcap_now) and _ok(price) and price > 0 else NAN
 
     # Aktienzahl von Yahoo (ganzer Abschluss oder nur die Aktienzahl ergänzt): Basis je Jahr prüfen. Yahoo nennt kein
@@ -355,15 +368,15 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
         shares_adj = [_f(f) if yahoo else s for f, yahoo, s in zip(fixed, from_yahoo, shares_adj)]
         filled = sum(1 for y in years if y.get("shares_src") == "yahoo")
         if filled:
-            notes.append(f"Aktienzahl für {filled} {'Geschäftsjahr' if filled == 1 else 'Geschäftsjahre'} von Yahoo, "
-                         "die SEC-Daten nennen keine")
+            notes.append(f"Share count for {filled} fiscal {'year' if filled == 1 else 'years'} from Yahoo because "
+                         "the SEC data has none")
     # Gewinn je Aktie laut letztem Abschluss, noch mit dessen eigener Aktienzahl (unabhängig vom Börsenwert)
     eps_fy = ni[last] / shares_adj[last] if n and _ok(ni[last]) and _ok(shares_adj[last]) and shares_adj[last] > 0 else NAN
     if n and _ok(shares_now) and _ok(shares_adj[last]) and shares_adj[last] > 0:
         k = shares_now / shares_adj[last]
         if k < 0.75 or k > 1.33:              # z. B. mehrere Aktienklassen: Historie auf heutige Basis skalieren
             shares_adj = [s * k if _ok(s) else s for s in shares_adj]
-            notes.append("Aktienzahl der Historie auf heutige Basis skaliert")
+            notes.append("Historical share counts scaled to today’s basis")
 
     td, tc = _f(yh.get("totalDebt")), _f(yh.get("totalCash"))
     if _ok(td) or _ok(tc):
@@ -406,14 +419,14 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
     p_ocf_med, p_fcf_med = med(p_ocf_h, "p_ocf"), med(p_fcf_h, "p_fcf")
     # Ohne Aktienzahl kein Börsenwert je Geschäftsjahr: Die Bilanzdaten sind da, die Bewertung der Vorjahre aber nicht.
     if n >= min_y and sum(1 for s in shares_adj if _ok(s)) < min_y:
-        notes.append("Aktienzahl früherer Geschäftsjahre fehlt: keine historischen Multiplikatoren, "
-                     "daher kein Fair Value aus Gewinn, EBIT oder Cashflow")
+        notes.append("Share counts of earlier fiscal years missing: no historical multiples "
+                     "and therefore no fair value from earnings, EBIT or cash flow")
 
     # ── Aktuelle Basiswerte ──
     eps_ttm, eps_replaced = check_trailing_eps(_f(yh.get("trailingEps")), _f(yh.get("netIncomeToCommon")), shares_now,
                                                _f(yh.get("impliedSharesOutstanding")), eps_fy)
     if eps_replaced:
-        notes.append("Gewinn je Aktie von Yahoo passt nicht zum Nettogewinn: ersetzt durch Nettogewinn der letzten zwölf Monate je Aktie")
+        notes.append("Yahoo’s EPS does not match net income: replaced by net income of the last twelve months per share")
     if not _ok(eps_ttm) and n and _ok(ni[last]) and _ok(shares_now) and shares_now > 0:
         eps_ttm = ni[last] / shares_now
     ebit_now = ebit[last] if n else NAN
@@ -422,7 +435,7 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
     if not _ok(fcf_now):
         fcf_now = _f(yh.get("freeCashflow"))
         if _ok(fcf_now):
-            notes.append("Free Cashflow aktuell von Yahoo (Investitionen fehlen in den Bilanzdaten)")
+            notes.append("Current free cash flow from Yahoo (capital expenditure is missing from the filings)")
     ni_now = ni[last] if n else NAN
 
     # ── Erwartetes KGV, Jahr +1 bis +5 ──
@@ -432,9 +445,9 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
     g_src = None
     g_raw = NAN                                  # Wachstum, wie es die Quelle meldet (für die PEG)
     if _ok(ltg) and -0.5 < ltg < 1.0:
-        g_raw, g_src = ltg, "langfristige Analystenschätzung"
+        g_raw, g_src = ltg, "long-term analyst estimate"
     elif _ok(eps1) and _ok(eps2) and eps1 > 0 and eps2 > 0:
-        g_raw, g_src = eps2 / eps1 - 1.0, "Wachstum von Jahr +1 auf +2"
+        g_raw, g_src = eps2 / eps1 - 1.0, "growth from year +1 to +2"
     g_eps = _clamp(g_raw, g_lo, g_hi) if _ok(g_raw) else NAN      # begrenzt nur für die Hochrechnung
     eps_path = [eps1, eps2, NAN, NAN, NAN]
     if _ok(eps2) and _ok(g_eps):
@@ -454,7 +467,7 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
     out["eps_g_src"] = g_src
     out["pe_ttm"] = price / eps_ttm if _ok(eps_ttm) and eps_ttm > 0 and _ok(price) else None
     if not _ok(eps1):
-        notes.append("keine Gewinnschätzungen von Yahoo")
+        notes.append("No earnings estimates from Yahoo")
     peg, peg_notes = peg_ratios(out["fpe1"], out["pe_ttm"], g_raw, _ok(eps1))
     out.update(peg)
     out["peg_g"] = g_raw * 100.0 if _ok(g_raw) else None          # Quelle wie bei eps_g (eps_g_src)
@@ -465,6 +478,8 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
     if not _ok(rev_base) and n:
         rev_base = rev[last]
     out["fc_up"] = forecast_growth(rev_base, rev_path, _f(yh.get("eps_year_ago")), eps_path)
+    fc_min = forecast_min_growth(rev_base, rev_path, _f(yh.get("eps_year_ago")), eps_path)
+    out["fc_min"] = fc_min * 100.0 if _ok(fc_min) else None
     rev_fc = cagr(rev_base, _f(yh.get("rev_1y")), 2.0)
     if not _ok(rev_fc):
         rev_fc = cagr(rev_base, _f(yh.get("rev_0y")), 1.0)
@@ -533,7 +548,7 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
             q[7] = roe > 0.15
         else:
             q[7] = ni_now > 0
-            notes.append("negatives Eigenkapital: Eigenkapitalrendite nicht berechenbar, bei Gewinn als erfüllt gewertet")
+            notes.append("Negative equity: return on equity cannot be calculated and counts as met if there is a profit")
 
     roce = NAN
     if n and _ok(ebit_now) and _ok(assets[last]) and _ok(liab_c[last]):
@@ -616,14 +631,14 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
                                       net_debt, shares_now)
     if is_fin:
         fv = {k: v for k, v in fv.items() if k == "pe"}
-        notes.append("Finanzwert: nur Gewinn-Methode, EBIT- und Cashflow-Kennzahlen sind hier nicht aussagekräftig")
+        notes.append("Financial company: earnings method only, EBIT and cash flow metrics are not meaningful here")
     elif is_re:
         fv = {k: v for k, v in fv.items() if k == "ocf"}
-        notes.append("Immobilienwert: nur Methode über den operativen Cashflow")
+        notes.append("Real estate company: operating cash flow method only")
     fv = {k: v for k, v in fv.items() if _ok(v) and v > 0}
     if out["pe_ttm"] is not None and out["pe_ttm"] < MIN_PE_FOR_FV:
         fv = {}
-        notes.append("KGV aktuell unter 1 (Gewinn eines Jahres höher als der Börsenwert): kein Fair Value")
+        notes.append("Current P/E below 1 (one year’s earnings exceed the market cap): no fair value")
     for key in ("pe", "ebit", "ocf", "fcf", "dcf"):
         out[f"fv_{key}"] = fv.get(key)
     fv_all = _median(list(fv.values()))
@@ -727,14 +742,14 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
         *((equity[last], assets[last], liab_c[last], goodwill[last], debt[last]) if n else (NAN,) * 5), tax, is_fin))
 
     if n == 0:
-        notes.append("keine Bilanzdaten")
+        notes.append("No financial statements")
     elif (sec or {}).get("source") == "yahoo":
-        notes.append("Bilanzdaten von Yahoo (höchstens vier Jahre): Kriterien über zehn Jahre nicht berechenbar, Fair Value auf schmaler Basis")
+        notes.append("Financial statements from Yahoo (four years at most): ten-year criteria cannot be calculated, fair value rests on a narrow basis")
     elif span < 9.5:
-        notes.append(f"nur {span:.0f} Jahre Historie: Wachstum über den verfügbaren Zeitraum gerechnet")
+        notes.append(f"Only {span:.0f} years of history: growth calculated over the available period")
     if n and any(y.get("ebit_est") for y in years):
-        notes.append("EBIT teils aus Vorsteuergewinn plus Zinsaufwand geschätzt")
+        notes.append("EBIT partly estimated from pre-tax income plus interest expense")
     if n and sum(1 for x in fcf if _ok(x)) < min(n, 5):
-        notes.append("Investitionsausgaben lückenhaft: Free-Cashflow-Historie unvollständig")
+        notes.append("Capital expenditure has gaps: free cash flow history incomplete")
     out["notes"] = notes
     return out

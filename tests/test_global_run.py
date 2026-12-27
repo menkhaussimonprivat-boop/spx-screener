@@ -142,8 +142,8 @@ def test_failures_right_after_the_price_download_are_retried_not_marked_empty(mo
     assert waits == [45.0]                                                   # eine Pause, sobald drei in Folge scheitern
     assert stats == {"fällig": 12, "ok": 12, "fehler": 0, "wiederholt": 5, "gründe": {"ohne Kennzahlen": 5}}
     assert not any(rec.get("empty") for rec in cache.values()) and len(cache) == 12
-    assert run._refresh_text({"yahoo": stats}) == "Yahoo 12, wiederholt 5"
-    assert run._refresh_text({"yahoo": {"fällig": 40, "ok": 1, "fehler": 25}}) == "Yahoo 1, ohne Ergebnis 25, noch fällig 14"
+    assert run._refresh_text({"yahoo": stats}) == "Yahoo 12, retried 5"
+    assert run._refresh_text({"yahoo": {"fällig": 40, "ok": 1, "fehler": 25}}) == "Yahoo 1, no result 25, still due 14"
 
 
 def test_single_misses_are_marked_empty_with_growing_distance(monkeypatch):
@@ -251,7 +251,7 @@ def test_sec_data_without_share_counts_takes_them_from_yahoo(tmp_path):
     r = rows[0]
     assert not errors and r["src"] == "sec" and r["hist_years"] >= 10
     assert r["pe_med"] is None and r["fv_pe"] is None and r["fv_ebit"] is None       # ohne Aktienzahl keine Multiplikatoren
-    assert any(n.startswith("Aktienzahl früherer Geschäftsjahre fehlt") for n in r["notes"])
+    assert any(n.startswith("Share counts of earlier fiscal years missing") for n in r["notes"])
     # Yahoo nennt die Aktienzahl für die letzten vier Jahre, den Rest des Abschlusses liefert weiter die SEC.
     stmt = {us: {"source": "yahoo", "currency": "USD", "fetched_at": "2026-12-01",
                  "years": [{"end": y["end"], "revenue": 1.0, "net_income": 1.0, "shares": y["shares"]} for y in years[-4:]]}}
@@ -259,8 +259,8 @@ def test_sec_data_without_share_counts_takes_them_from_yahoo(tmp_path):
     r = rows[0]
     assert not errors and r["src"] == "sec" and r["hist_years"] >= 10
     assert r["pe_med"] is not None and r["fv_pe"] is not None and r["fv"] is not None
-    assert "Aktienzahl für 4 Geschäftsjahre von Yahoo, die SEC-Daten nennen keine" in r["notes"]
-    assert not any(n.startswith("Aktienzahl früherer Geschäftsjahre fehlt") for n in r["notes"])
+    assert "Share count for 4 fiscal years from Yahoo because the SEC data has none" in r["notes"]
+    assert not any(n.startswith("Share counts of earlier fiscal years missing") for n in r["notes"])
     fy = details[us]["fy"]
     assert fy["rev"][-1] == pytest.approx(years[-1]["revenue"])                        # Umsatz weiter von der SEC
     assert all(pd.isna(v) for v in fy["sh"][:-4]) and not any(pd.isna(v) for v in fy["sh"][-4:])

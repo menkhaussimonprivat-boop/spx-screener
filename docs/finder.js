@@ -32,43 +32,43 @@
     var by = Object.create(null), out = [];
     function add(row, name) { var x = by[row.ticker]; if (!x) out.push(x = by[row.ticker] = { row: row, from: [] }); x.from.push(name); }
     own().forEach(function (s) { result(s).items.forEach(function (i) { if (i.isNew) add(i.row, s.name); }); });
-    ((CAND && CAND.items) || []).forEach(function (i) { var r = i['new'] && A.BY[W.normTicker(i.ticker)]; if (r) add(r, 'Geprüfte Regeln'); });
+    ((CAND && CAND.items) || []).forEach(function (i) { var r = i['new'] && A.BY[W.normTicker(i.ticker)]; if (r) add(r, 'Tested rules'); });
     return out.sort(function (a, b) { return b.from.length - a.from.length || (b.row.quality || 0) - (a.row.quality || 0) || (b.row.mcap_usd || 0) - (a.row.mcap_usd || 0); });
   }
 
   /* ── Übersicht ── */
   function entry(id, t, name, text, n, neu) {
     return '<button type="button" class="item sitem2" data-act="sOpen" data-id="' + esc(id) + '"' + (!UI.phone.matches && current() === id ? ' aria-current="true"' : '') + '>' + tile(t) + '<span class="im">' + esc(name) + '<small class="two">' + esc(text) + '</small></span>' +
-      '<span class="scount">' + (neu ? '<span class="badge" title="neu seit dem letzten Handelstag">' + A.int(neu) + '<span class="sr"> neu</span></span>' : '') + '<b>' + n + '</b></span>' + icon('weiter', 'chev') + '</button>';
+      '<span class="scount">' + (neu ? '<span class="badge" title="new since the last trading day">' + A.int(neu) + '<span class="sr"> new</span></span>' : '') + '<b>' + n + '</b></span>' + icon('weiter', 'chev') + '</button>';
   }
   function listHtml() {
     var h = '<div class="group">', news = fresh(), c = CAND;
-    h += entry(NEW, ['kandidaten', 'red'], 'Neu heute', 'Frische Treffer aus allen Suchen', '', news.length);
+    h += entry(NEW, ['kandidaten', 'red'], 'New today', 'Fresh hits from all searches', '', news.length);
     own().forEach(function (s) {
       var wait = needsHits(s.filter) && !A.hitsReady, r = wait ? null : result(s);
       h += entry(s.id, look(s.filter), s.name, Q.summary(s.filter, A.NAMES), wait ? '…' : A.int(r.items.length), wait ? 0 : r.nNew);
     });
-    h += entry(Q.STANDARD, ['schild', 'gray'], 'Geprüfte Regeln', 'Für alle gleich, aus dem Backtest', c === undefined ? '…' : c ? A.int((c.items || []).length) : '–', c ? (c.items || []).filter(function (i) { return i['new']; }).length : 0);
-    return h + '<button type="button" class="item blue" data-act="sNew">' + icon('plus') + '<span class="im">Neue Suche</span></button></div>';
+    h += entry(Q.STANDARD, ['schild', 'gray'], 'Tested rules', 'The same for everyone, from the backtest', c === undefined ? '…' : c ? A.int((c.items || []).length) : '–', c ? (c.items || []).filter(function (i) { return i['new']; }).length : 0);
+    return h + '<button type="button" class="item blue" data-act="sNew">' + icon('plus') + '<span class="im">New search</span></button></div>';
   }
   function templatesHtml() {
     var have = own().map(function (s) { return s.state; });
-    return '<h2 class="gh">Vorlagen</h2><div class="rail-x">' + Q.TEMPLATES.map(function (t) {
+    return '<h2 class="gh">Templates</h2><div class="rail-x">' + Q.TEMPLATES.map(function (t) {
       var done = have.indexOf(F.encode(t.filter)) >= 0;
-      return '<article class="tpl">' + tile([t.icon, t.color]) + '<b>' + esc(t.name) + '</b><p>' + esc(t.text) + '</p><button type="button" class="btn" data-act="sTemplate" data-k="' + t.key + '"' + (done ? ' disabled' : '') + '>' + (done ? 'Hinzugefügt' : 'Hinzufügen') + '</button></article>';
-    }).join('') + '</div><p class="gf">Jede Vorlage lässt sich danach ändern. Eigene Suchen siehst nur du.</p>';
+      return '<article class="tpl">' + tile([t.icon, t.color]) + '<b>' + esc(t.name) + '</b><p>' + esc(t.text) + '</p><button type="button" class="btn" data-act="sTemplate" data-k="' + t.key + '"' + (done ? ' disabled' : '') + '>' + (done ? 'Added' : 'Add') + '</button></article>';
+    }).join('') + '</div><p class="gf">You can change every template afterwards. Only you can see your own searches.</p>';
   }
   function marketHtml() {
     var m = CAND && CAND.market;
     if (!m || typeof m.dd_avg !== 'number') return '';
-    return '<div class="group"><button type="button" class="item" data-view="makro">' + tile(['makro', 'gray']) + '<span class="im">Marktlage</span><span class="iv">' + esc(S.marketWord(m)) + '</span>' + icon('weiter', 'chev') + '</button></div><p class="gf">Die Durchschnittsaktie' + (m.basis === 'sp500' ? ' im S&amp;P 500' : '') + ' steht ' + L.fmtPct(Math.abs(m.dd_avg), 0) + ' unter ihrem Jahreshoch. Bis 12 % heißt der Markt hier ruhig, ab 20 % Panik.</p>';
+    return '<div class="group"><button type="button" class="item" data-view="makro">' + tile(['makro', 'gray']) + '<span class="im">Market</span><span class="iv">' + esc(S.marketWord(m)) + '</span>' + icon('weiter', 'chev') + '</button></div><p class="gf">The average stock' + (m.basis === 'sp500' ? ' in the S&amp;P 500' : '') + ' is ' + L.fmtPct(Math.abs(m.dd_avg), 0) + ' below its 52-week high. Up to 12% the market counts as calm here, from 20% as panic.</p>';
   }
   function newRow(x) { return A.row(x.row, { more: '<span class="why">' + esc(x.from.join(', ')) + '</span>' + (A.sigNames ? A.sigNames(x.row, 2) : '') }); }
   function overview() {
     var h = listHtml();
     if (UI.phone.matches) {
       var news = fresh();
-      if (news.length) h += '<h2 class="gh">Neu heute' + (news.length > 5 ? '<button type="button" class="textbtn" data-act="sOpen" data-id="' + NEW + '">Alle ' + news.length + ' zeigen</button>' : '') + '</h2><div class="group">' + news.slice(0, 5).map(newRow).join('') + '</div>';
+      if (news.length) h += '<h2 class="gh">New today' + (news.length > 5 ? '<button type="button" class="textbtn" data-act="sOpen" data-id="' + NEW + '">Show all ' + news.length + '</button>' : '') + '</h2><div class="group">' + news.slice(0, 5).map(newRow).join('') + '</div>';
       h += marketHtml().replace('<div class="group">', '<div class="group mt">');
     } else h += marketHtml();
     return h + templatesHtml();
@@ -79,7 +79,7 @@
     var seen = Object.create(null), parts = [];
     i.hits.forEach(function (h) { if (!seen[h.key]) { seen[h.key] = 1; parts.push(esc(A.NAMES.rule(h.key)) + ' <em>' + esc(S.whenText(h.ago, h.date, h.since)) + '</em>'); } });
     i.signals.forEach(function (s) { parts.push(esc(A.NAMES.signal(s))); });
-    return parts.length ? '<span class="why">' + (i.isNew ? '<span class="new">Neu</span>' : '') + parts.slice(0, 3).join('<br>') + (parts.length > 3 ? '<br><em>und ' + (parts.length - 3) + ' weitere</em>' : '') + '</span>' : '';
+    return parts.length ? '<span class="why">' + (i.isNew ? '<span class="new">New</span>' : '') + parts.slice(0, 3).join('<br>') + (parts.length > 3 ? '<br><em>and ' + (parts.length - 3) + ' more</em>' : '') + '</span>' : '';
   }
   var USUAL = ['quality', 'upside', 'fpe_sel', 'div_yield'];
   function factsHtml(row, f) {
@@ -89,7 +89,7 @@
   }
   function hitRow(f) {
     return function (i) {
-      return A.row(i.row, { more: why(i) + factsHtml(i.row, f), value: i.score === null ? '' : '<span class="num">' + A.price(i.row) + '</span><span class="pill soft">' + Math.round(i.score) + '\u00a0% ähnlich</span>' });
+      return A.row(i.row, { more: why(i) + factsHtml(i.row, f), value: i.score === null ? '' : '<span class="num">' + A.price(i.row) + '</span><span class="pill soft">' + Math.round(i.score) + '% similar</span>' });
     };
   }
   /* Bei manchen Kennzahlen ist der kleinste Wert der beste: Dort beginnt die Sortierung unten. */
@@ -98,24 +98,24 @@
     var keys = L.rangesOf(f).map(function (r) { return r.key; }).concat(['quality', 'upside', 'mcap_usd', 'chg_1d', 'chg_1y', 'rsi_w']);
     return keys.filter(function (k, i) { return keys.indexOf(k) === i && L.METRIC[k]; });
   }
-  function sortLabel(how) { return !how || how === 'standard' ? 'Neues zuerst' : L.METRIC[how.split(':')[0]].name; }
+  function sortLabel(how) { return !how || how === 'standard' ? 'New first' : L.METRIC[how.split(':')[0]].name; }
   A.acts.sSort = function (b) {
     var s = find(current()), now = SORT[s.id] || 'standard';
-    UI.menu(b, [{ label: 'Neues zuerst', on: now === 'standard', act: function () { SORT[s.id] = 'standard'; draw(); } }, '-'].concat(sortKeys(s.filter).map(function (k) {
+    UI.menu(b, [{ label: 'New first', on: now === 'standard', act: function () { SORT[s.id] = 'standard'; draw(); } }, '-'].concat(sortKeys(s.filter).map(function (k) {
       return { label: L.METRIC[k].name, on: now.split(':')[0] === k, act: function () { SORT[s.id] = k + (LOW.test(k) ? ':asc' : ':desc'); draw(); } };
-    })), { right: true, title: 'Sortieren nach' });
+    })), { right: true, title: 'Sort by' });
   };
 
   function ownPage(el, s) {
     var f = s.filter, wait = needsHits(f) && !A.hitsReady;
     var chips = '<div class="tokens">' + Q.conditions(f, A.NAMES).map(function (c) { return '<button type="button" class="chip soft" data-act="sEdit" data-page="' + esc(A.condPage(c.id)) + '">' + esc(c.text) + '</button>'; }).join('') +
-      '<button type="button" class="chip soft blue only-phone" data-act="sEdit">' + icon('bearbeiten') + 'Bearbeiten</button></div>';
+      '<button type="button" class="chip soft blue only-phone" data-act="sEdit">' + icon('bearbeiten') + 'Edit</button></div>';
     if (wait) { el.innerHTML = chips + A.wait(); return; }
     var r = result(s), items = Q.sortItems(r.items, SORT[s.id] || 'standard', f), h = chips, split = (SORT[s.id] || 'standard') === 'standard' && r.dated && r.nNew > 0 && r.nNew < items.length;
-    if (needsHits(f) && !A.INDEX.list.length) h += '<div class="hint">' + icon('info') + '<div>Die Auslöser der Regeln kommen mit dem nächsten täglichen Lauf. Bis dahin findet diese Suche nichts.</div></div>';
-    if (!items.length) { el.innerHTML = h + '<div class="group">' + A.empty('kandidaten', 'Heute passt keine Aktie', 'Lockere eine Bedingung oder warte ab: Die Suche läuft nach jedem Handelstag neu.', '<button type="button" class="btn" data-act="sEdit">Suche bearbeiten</button>') + '</div>'; return; }
-    h += '<div class="tally"><span><b>' + A.int(items.length) + '</b> Treffer' + (r.nNew ? ', ' + A.int(r.nNew) + ' neu' : '') + '</span><button type="button" class="textbtn" data-act="sSort" aria-haspopup="menu" aria-expanded="false"><span>' + esc(sortLabel(SORT[s.id])) + '</span>' + icon('sortieren') + '</button></div>';
-    if (split) h += '<h2 class="gh">Neu</h2><div class="group" data-a></div><h2 class="gh">Weiter dabei</h2>';
+    if (needsHits(f) && !A.INDEX.list.length) h += '<div class="hint">' + icon('info') + '<div>The rule triggers arrive with the next daily run. Until then this search finds nothing.</div></div>';
+    if (!items.length) { el.innerHTML = h + '<div class="group">' + A.empty('kandidaten', 'No stock matches today', 'Loosen a condition or wait: the search runs again after every trading day.', '<button type="button" class="btn" data-act="sEdit">Edit search</button>') + '</div>'; return; }
+    h += '<div class="tally"><span><b>' + A.int(items.length) + '</b> results' + (r.nNew ? ', ' + A.int(r.nNew) + ' new' : '') + '</span><button type="button" class="textbtn" data-act="sSort" aria-haspopup="menu" aria-expanded="false"><span>' + esc(sortLabel(SORT[s.id])) + '</span>' + icon('sortieren') + '</button></div>';
+    if (split) h += '<h2 class="gh">New</h2><div class="group" data-a></div><h2 class="gh">Still active</h2>';
     el.innerHTML = h + '<div class="group" data-b></div>';
     if (split) A.chunks(el.querySelector('[data-a]'), items.filter(function (i) { return i.isNew; }), hitRow(f));
     A.chunks(el.querySelector('[data-b]'), split ? items.filter(function (i) { return !i.isNew; }) : items, hitRow(f));
@@ -123,16 +123,16 @@
   function newPage(el) {
     var news = fresh();
     if (CAND === undefined || !A.hitsReady && own().some(function (s) { return needsHits(s.filter); })) { el.innerHTML = A.wait(); return; }
-    el.innerHTML = news.length ? '<div class="group"></div><p class="gf">Neu ist eine Aktie, deren Auslöser am letzten Handelstag ihrer Börse lag. Suchen, die nur Kennzahlen prüfen, kennen keinen Auslöser und tauchen hier nicht auf.</p>'
-      : '<div class="group">' + A.empty('kandidaten', 'Heute ist nichts dazugekommen', 'Sobald eine Regel oder ein Signal aus deinen Suchen auslöst, steht die Aktie hier.') + '</div>';
+    el.innerHTML = news.length ? '<div class="group"></div><p class="gf">A stock is new if its trigger fell on the last trading day of its exchange. Searches that only check metrics have no trigger and don’t appear here.</p>'
+      : '<div class="group">' + A.empty('kandidaten', 'Nothing new today', 'As soon as a rule or signal from your searches triggers, the stock appears here.') + '</div>';
     if (news.length) A.chunks(el.firstChild, news, newRow);
   }
   function standardPage(el) {
     if (CAND === undefined) { el.innerHTML = A.wait(); return; }
-    el.innerHTML = '<div class="tokens"><button type="button" class="chip soft blue" data-act="sCopyStandard">' + icon('doppelt') + 'Als eigene Suche anpassen</button></div>' +
+    el.innerHTML = '<div class="tokens"><button type="button" class="chip soft blue" data-act="sCopyStandard">' + icon('doppelt') + 'Customize as my own search</button></div>' +
       S.candidatesHtml(CAND, A.META.data_date, function (it, more) { var r = A.BY[W.normTicker(it.ticker)]; return r ? A.row(r, { more: more }) : null; }, !A.shown('backtest'));
   }
-  function nameOf(id) { var s = id === NEW || id === Q.STANDARD ? null : find(id); return id === NEW ? 'Neu heute' : id === Q.STANDARD ? 'Geprüfte Regeln' : s ? s.name : ''; }
+  function nameOf(id) { var s = id === NEW || id === Q.STANDARD ? null : find(id); return id === NEW ? 'New today' : id === Q.STANDARD ? 'Tested rules' : s ? s.name : ''; }
   function fill(el, id) {
     var s = find(id);
     if (id === NEW) newPage(el); else if (id === Q.STANDARD) standardPage(el); else if (s) ownPage(el, s);
@@ -157,7 +157,7 @@
   }
   function actions(id) {
     if (!find(id)) return '';
-    return (UI.phone.matches ? '' : '<button type="button" class="btn" data-act="sEdit">Bearbeiten</button>') + '<button type="button" class="round" data-act="sMore" aria-label="Mehr" aria-haspopup="menu" aria-expanded="false">' + icon('mehr') + '</button>';
+    return (UI.phone.matches ? '' : '<button type="button" class="btn" data-act="sEdit">Edit</button>') + '<button type="button" class="round" data-act="sMore" aria-label="More" aria-haspopup="menu" aria-expanded="false">' + icon('mehr') + '</button>';
   }
   A.pages.kandidaten = {
     key: function () { return 'kandidaten' + (UI.phone.matches ? '-handy' + (OPEN ? '-' + OPEN : '') : '-rechner'); },
@@ -166,10 +166,11 @@
       if (CAND === undefined) A.load('kandidaten').then(function (d) { CAND = d; draw(); if (A.area() === 'kandidaten') A.header(A.pages.kandidaten.head()); });
     },
     update: draw,
+    seqName: function () { return UI.phone.matches && !OPEN ? 'New today' : nameOf(current()); },
     head: function () {
-      var stand = 'Kurse vom ' + A.deDate(A.META.data_date);
-      if (UI.phone.matches && OPEN) return { title: nameOf(OPEN), left: '<button type="button" class="round" data-act="sBack" aria-label="Zurück zu den Kandidaten">' + icon('zurueck') + '</button>', right: actions(OPEN) };
-      return { title: 'Kandidaten', sub: stand, right: '<button type="button" class="round' + (UI.phone.matches ? '' : ' wide') + '" data-act="sNew"' + (UI.phone.matches ? ' aria-label="Neue Suche"' : '') + '>' + icon('plus') + (UI.phone.matches ? '' : 'Neue Suche') + '</button>' };
+      var stand = 'Prices as of ' + A.date(A.META.data_date);
+      if (UI.phone.matches && OPEN) return { title: nameOf(OPEN), left: '<button type="button" class="round" data-act="sBack" aria-label="Back to candidates">' + icon('zurueck') + '</button>', right: actions(OPEN) };
+      return { title: 'Candidates', sub: stand, right: '<button type="button" class="round' + (UI.phone.matches ? '' : ' wide') + '" data-act="sNew"' + (UI.phone.matches ? ' aria-label="New search"' : '') + '>' + icon('plus') + (UI.phone.matches ? '' : 'New search') + '</button>' };
     }
   };
   /* Eine Suche öffnen: am Handy als eigene Seite, die sich mit der Zurück-Geste schließt. */
@@ -198,7 +199,7 @@
     A.render();
     A.scroller().scrollTop = y;
   };
-  function update(fn) { var res = A.FS.update(fn); if (!res.error && A.KONTO) A.KONTO.touch(); if (!res.error && !res.saved) UI.toast('Dieser Browser speichert nichts. Beim Schließen der Seite ist die Suche weg.', { bad: true }); return res; }
+  function update(fn) { var res = A.FS.update(fn); if (!res.error && A.KONTO) A.KONTO.touch(); if (!res.error && !res.saved) UI.toast('This browser doesn’t save anything. The search is gone when you close the page.', { bad: true }); return res; }
   function names() { var n = Object.create(null); A.FS.get().filters.forEach(function (f) { n[f.name.toLowerCase()] = 1; }); return n; }
 
   /* ── Editor ── o = { id (leer = neu), name, filter, page } */
@@ -207,30 +208,30 @@
     function dirty() { return name + '\n' + F.encode(ed.form.get()) !== first && (o.id || L.activeCount(ed.form.get())); }
     function save() {
       var f = ed.form.get(), res;
-      if (!o.id && F.findByName(A.FS.get(), name)) { bad('Den Namen „' + W.cleanName(name) + '“ gibt es schon.'); return; }
+      if (!o.id && F.findByName(A.FS.get(), name)) { bad('The name “' + W.cleanName(name) + '” is already taken.'); return; }
       res = update(function (d) { return o.id ? F.change(d, o.id, name, f) : F.save(d, name, f); });
-      if (res.error) { bad(res.error === 'Es ist kein Filter gesetzt.' ? 'Leg mindestens eine Bedingung fest.' : res.error); return; }
+      if (res.error) { bad(res.error === 'No filter is set.' ? 'Set at least one condition.' : res.error); return; }
       ed.sheet.close(function () {
         A.searchesChanged();
         if (!o.id) show(res.id);
-        UI.toast('„' + F.find(res.data, res.id).name + '“ gesichert');
+        UI.toast('“' + F.find(res.data, res.id).name + '” saved');
       });
     }
     function bad(text) { var p = ed.sheet.el.querySelector('[data-bad]'); if (p) p.textContent = text; UI.toast(text, { bad: true }); }
-    ed = A.filterSheet({ title: o.id ? 'Suche bearbeiten' : 'Neue Suche', left: 'Abbrechen', right: 'Sichern', page: o.page,
+    ed = A.filterSheet({ title: o.id ? 'Edit search' : 'New search', left: 'Cancel', right: 'Save', page: o.page,
       form: { filter: o.filter, rows: function () { return A.ROWS; },
-        head: function () { return '<div class="group"><label class="item"><span class="im sm">Name</span><input type="text" data-sname maxlength="' + W.MAX_NAME + '" value="' + esc(name) + '" placeholder="Name der Suche" autocomplete="off" enterkeyhint="done"></label></div><p class="gf bad" data-bad role="alert"></p>'; } },
+        head: function () { return '<div class="group"><label class="item"><span class="im sm">Name</span><input type="text" data-sname maxlength="' + W.MAX_NAME + '" value="' + esc(name) + '" placeholder="Name of the search" autocomplete="off" enterkeyhint="done"></label></div><p class="gf bad" data-bad role="alert"></p>'; } },
       foot: function (f) {
-        if (!L.activeCount(f)) return '<p class="live">Leg fest, was eine Aktie erfüllen soll.</p>';
-        if (needsHits(f) && !A.hitsReady) return '<p class="live">Auslöser werden geladen</p>';
+        if (!L.activeCount(f)) return '<p class="live">Set at least one condition.</p>';
+        if (needsHits(f) && !A.hitsReady) return '<p class="live">Loading triggers</p>';
         var r = Q.evaluate(A.ROWS, f);
-        return '<p class="live"><b>' + A.int(r.items.length) + '</b> ' + (r.items.length === 1 ? 'Aktie passt' : 'Aktien passen') + ' heute' + (r.nNew ? ', ' + A.int(r.nNew) + ' davon neu' : '') + '</p>';
+        return '<p class="live"><b>' + A.int(r.items.length) + '</b> ' + (r.items.length === 1 ? 'stock matches' : 'stocks match') + ' today' + (r.nNew ? ', ' + A.int(r.nNew) + ' of which new' : '') + '</p>';
       },
       onRight: save,
-      onLost: function () { if (dirty()) UI.toast('Diese Suche ist noch nicht gesichert.', { icon: 'info', act: 'Weiter bearbeiten', run: function () { edit({ id: o.id, name: name, filter: ed.form.get(), was: first }); } }); },
+      onLost: function () { if (dirty()) UI.toast('This search is not saved yet.', { icon: 'info', act: 'Keep editing', run: function () { edit({ id: o.id, name: name, filter: ed.form.get(), was: first }); } }); },
       onDismiss: function () {
         if (!dirty()) { ed.sheet.close(); return; }
-        UI.ask({ title: 'Änderungen verwerfen?', text: o.id ? 'Die Suche bleibt, wie sie war.' : 'Diese Suche ist noch nicht gesichert.', ok: 'Verwerfen', cancel: 'Weiter bearbeiten', danger: true }).then(function (yes) { if (yes) ed.sheet.close(); });
+        UI.ask({ title: 'Discard changes?', text: o.id ? 'The search stays as it was.' : 'This search is not saved yet.', ok: 'Discard', cancel: 'Keep editing', danger: true }).then(function (yes) { if (yes) ed.sheet.close(); });
       }
     });
     if (!o.id && !first) first = name + '\n' + F.encode(o.filter);
@@ -242,13 +243,13 @@
     if (A.area() === 'kandidaten' && !UI.depth()) A.openSearch(id);
     else A.go('kandidaten', function () { if (UI.phone.matches) setTimeout(function () { A.openSearch(id); }, 0); else A.STATE.search = id; });
   }
-  A.acts.sNew = function () { edit({ name: W.uniqueName('Meine Suche', names()), filter: Q.filter() }); };
+  A.acts.sNew = function () { edit({ name: W.uniqueName('My search', names()), filter: Q.filter() }); };
   A.acts.sEdit = function (b) { var s = find(current()); if (s) edit({ id: s.id, name: s.name, filter: s.filter, page: b && b.dataset ? b.dataset.page : '' }); };
-  A.acts.sCopyStandard = function () { edit({ name: W.uniqueName('Geprüfte Regeln, angepasst', names()), filter: Q.standardFilter(CAND) }); };
+  A.acts.sCopyStandard = function () { edit({ name: W.uniqueName('Tested rules, customized', names()), filter: Q.standardFilter(CAND) }); };
   /* Aus der Aktienliste oder dem Spinnennetz: dieselben Bedingungen als Suche */
-  A.newSearch = function (filter, name) { UI.popAll(function () { edit({ name: W.uniqueName(name || 'Meine Suche', names()), filter: filter }); }); };
+  A.newSearch = function (filter, name) { UI.popAll(function () { edit({ name: W.uniqueName(name || 'My search', names()), filter: filter }); }); };
   A.acts.sNewFromFilter = function () {
-    if (!L.activeCount(A.STATE.filter)) { UI.toast('Setz zuerst einen Filter.', { bad: true }); return; }
+    if (!L.activeCount(A.STATE.filter)) { UI.toast('Set a filter first.', { bad: true }); return; }
     A.newSearch(A.STATE.filter);
   };
   A.acts.sTemplate = function (b) {
@@ -258,17 +259,17 @@
     if (res.error) { UI.toast(res.error, { bad: true }); return; }
     A.searchesChanged();
     A.openSearch(res.id);
-    UI.toast('„' + t.name + '“ hinzugefügt');
+    UI.toast('“' + t.name + '” added');
   };
   A.acts.sMore = function (b) {
     var s = find(current());
     if (!s) return;
-    UI.menu(b, [{ label: 'Bearbeiten', icon: 'bearbeiten', act: function () { A.acts.sEdit(); } }, { label: 'Duplizieren', icon: 'doppelt', act: function () { edit({ name: W.uniqueName(s.name, names()), filter: s.filter }); } },
-      { label: 'In „Aktien“ zeigen', icon: 'aktien', act: function () { A.go('aktien', function () { A.STATE.filter = Q.filter(s.filter); delete A.STATE.watch; }); } }, '-',
-      { label: 'Suche löschen', icon: 'loeschen', danger: true, act: function () {
-        UI.ask({ title: '„' + s.name + '“ löschen?', text: 'Die Suche verschwindet auf allen Geräten. Aktien und Listen bleiben unverändert.', ok: 'Löschen', danger: true }).then(function (yes) {
+    UI.menu(b, [{ label: 'Edit', icon: 'bearbeiten', act: function () { A.acts.sEdit(); } }, { label: 'Duplicate', icon: 'doppelt', act: function () { edit({ name: W.uniqueName(s.name, names()), filter: s.filter }); } },
+      { label: 'Show in “Stocks”', icon: 'aktien', act: function () { A.go('aktien', function () { A.STATE.filter = Q.filter(s.filter); delete A.STATE.watch; }); } }, '-',
+      { label: 'Delete search', icon: 'loeschen', danger: true, act: function () {
+        UI.ask({ title: '“' + s.name + '”?', text: 'The search disappears on all devices. Stocks and lists stay unchanged.', ok: 'Delete', danger: true }).then(function (yes) {
           if (!yes) return;
-          function gone() { update(function (d) { return F.remove(d, s.id); }); if (A.STATE.search === s.id) delete A.STATE.search; A.save(true); A.searchesChanged(); UI.toast('„' + s.name + '“ gelöscht', { icon: 'loeschen' }); }
+          function gone() { update(function (d) { return F.remove(d, s.id); }); if (A.STATE.search === s.id) delete A.STATE.search; A.save(true); A.searchesChanged(); UI.toast('“' + s.name + '” deleted', { icon: 'loeschen' }); }
           if (OPEN) UI.pop(gone); else gone();
         });
       } }], { right: true });

@@ -25,14 +25,14 @@ test('Achsenwerte sind rund und schließen die Daten ein', () => {
   const t = C.niceTicks(0.12, 0.31, 4);
   assert.ok(t.min <= 0.12 && t.max >= 0.31 && t.ticks.length >= 3);
   assert.deepStrictEqual(C.niceTicks(5, 5, 4).ticks.length >= 2, true);     // gleiche Grenzen ergeben trotzdem eine Achse
-  assert.strictEqual(C.tickFormat(0.5, 1)(2.5), '2,5');
+  assert.strictEqual(C.tickFormat(0.5, 1)(2.5), '2.5');
   assert.strictEqual(C.tickFormat(1e9, 1e9)(3e9), '3');
 });
 
 test('Einheit richtet sich nach dem größten Betrag', () => {
-  assert.deepStrictEqual(C.unit(3.9e11), { div: 1e9, name: 'Mrd.' });
-  assert.deepStrictEqual(C.unit(2.5e12), { div: 1e12, name: 'Bio.' });
-  assert.deepStrictEqual(C.unit(7.5e7), { div: 1e6, name: 'Mio.' });
+  assert.deepStrictEqual(C.unit(3.9e11), { div: 1e9, name: 'bn' });
+  assert.deepStrictEqual(C.unit(2.5e12), { div: 1e12, name: 'tn' });
+  assert.deepStrictEqual(C.unit(7.5e7), { div: 1e6, name: 'm' });
   assert.deepStrictEqual(C.unit(12), { div: 1, name: '' });
   assert.strictEqual(C.maxAbs([[1, -9, null], [4]]), 9);
 });
@@ -61,9 +61,9 @@ test('Zeitachse: Jahre bei langen, Monate bei kurzen Spannen', () => {
   const years = C.timeTicks(day('2016-12-02'), day('2026-11-20'), 6).map((t) => t.label);
   assert.deepStrictEqual(years, ['2018', '2020', '2022', '2024', '2026']);
   const months = C.timeTicks(day('2025-11-24'), day('2026-11-20'), 6);
-  assert.deepStrictEqual(months.map((t) => t.label), ['Jän', 'Mär', 'Mai', 'Jul', 'Sep', 'Nov'].map((m, i) => (i === 0 ? '2026' : m)));
+  assert.deepStrictEqual(months.map((t) => t.label), ['Jan', 'Mar', 'May', 'Jul', 'Sep', 'Nov'].map((m, i) => (i === 0 ? '2026' : m)));
   assert.strictEqual(months[0].v, day('2026-01-01'));
-  assert.strictEqual(C.dateLabel(day('2026-03-09')), '09.03.2026');
+  assert.strictEqual(C.dateLabel(day('2026-03-09')), '9 Mar 2026');
 });
 
 test('logarithmische Achse: runde Marken innerhalb der Spanne', () => {
@@ -72,7 +72,7 @@ test('logarithmische Achse: runde Marken innerhalb der Spanne', () => {
   assert.deepStrictEqual(C.logTicks(90, 310, 5), [100, 150, 200, 300]);
   const narrow = C.logTicks(101, 118, 4);                       // schmale Spanne: gewöhnliche runde Werte
   assert.ok(narrow.length >= 3 && narrow.every((v) => v >= 101 && v <= 118));
-  assert.strictEqual(C.logLabel(1.5), '1,5');
+  assert.strictEqual(C.logLabel(1.5), '1.5');
   assert.strictEqual(C.logLabel(200), '200');
 });
 
@@ -93,9 +93,9 @@ test('Linie mit Lücken beginnt nach jeder Lücke neu', () => {
 });
 
 test('Rang in Worten', () => {
-  assert.strictEqual(C.rankWord(94), 'oberstes Fünftel');
-  assert.strictEqual(C.rankWord(50), 'Mittelfeld');
-  assert.strictEqual(C.rankWord(3), 'unterstes Fünftel');
+  assert.strictEqual(C.rankWord(94), 'top fifth');
+  assert.strictEqual(C.rankWord(50), 'middle');
+  assert.strictEqual(C.rankWord(3), 'bottom fifth');
   assert.strictEqual(C.rankWord(null), '');
 });
 
@@ -145,19 +145,19 @@ test('Vergleichszeilen: nur was vorkommt, steht in der Legende; Zeilen ohne heut
     { name: 'ROIC', label: 'ROIC<button>i</button>', marks: { now: 12, past: 6, peer: 14, all: null }, text: '<b>12 %</b>', aria: 'ROIC: 12 %' },
     { name: 'ROCE', marks: { now: null, past: 5, peer: 9 } },
     { name: 'Marge <roh>', marks: { now: -4, peer: 3 } }
-  ], { labels: { past: 'Vor drei Jahren' } });
+  ], { labels: { past: 'Three years ago' } });
   assert.strictEqual((html.match(/class="trow"/g) || []).length, 2);
   assert.ok(html.includes('ROIC<button>i</button>') && html.includes('Marge &lt;roh&gt;'));       // fertige Bezeichnung bleibt, Rohtext wird maskiert
   assert.ok(html.includes('aria-label="ROIC: 12 %"'));
   const legend = html.slice(0, html.indexOf('class="trow"'));
-  assert.ok(legend.includes('Heute') && legend.includes('Vor drei Jahren') && legend.includes('Branche (Median)') && !legend.includes('Alle Aktien'));
+  assert.ok(legend.includes('Today') && legend.includes('Three years ago') && legend.includes('Industry (median)') && !legend.includes('All stocks'));
   assert.ok(/class="lk" style="left:[\d.]+%;width:[\d.]+%"/.test(html));                           // Verbindung von früher zu heute
   assert.ok(html.includes('class="z"'));                                                           // Nullmarke, wenn Werte beiderseits liegen
   assert.strictEqual(C.tracks([{ name: 'x', marks: {} }]), '');
 });
 
 test('Rangliste: Marke der Vergleichsgruppe und fertige Bezeichnung', () => {
-  const html = C.meters([{ name: 'Bewertung', label: 'Bewertung<button>i</button>', detail: 'Fair Value +14 %', rank: 73, peer: 55 }, { name: 'Bilanz', rank: null }]);
-  assert.ok(html.includes('Bewertung<button>i</button>') && html.includes('<u style="left:55%"></u>') && html.includes('Rang 73 von 100, Vergleichsgruppe 55'));
-  assert.ok(html.includes('Bilanz: nicht berechenbar') && (html.match(/<u /g) || []).length === 1);
+  const html = C.meters([{ name: 'Valuation', label: 'Valuation<button>i</button>', detail: 'Fair value +14%', rank: 73, peer: 55 }, { name: 'Balance sheet', rank: null }]);
+  assert.ok(html.includes('Valuation<button>i</button>') && html.includes('<u style="left:55%"></u>') && html.includes('Valuation: rank 73 of 100, peer group 55'));
+  assert.ok(html.includes('Balance sheet: not available') && (html.match(/<u /g) || []).length === 1);
 });

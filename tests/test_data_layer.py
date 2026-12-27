@@ -157,7 +157,7 @@ def test_universe_merges_sp500_and_etf_holdings():
     assert by["AAPL"].idx == "SW" and by["AOS"].idx == "S" and by["7203.T"].idx == "W"
     assert by["AAPL"].weight == 4.7 and by["AAPL"].name == "Apple Inc." and by["AAPL"].isin == "US0378331005"
     assert by["SAP.DE"].country == "DE" and pd.isna(by["SAP.DE"].cik) and by["BRK-B"].cik == 1067983
-    assert universe.REGION_OF["JP"] == "Japan" and universe.REGION_OF["DE"] == "Europa"
+    assert universe.REGION_OF["JP"] == "Japan" and universe.REGION_OF["DE"] == "Europe"
     only_etf = universe.merge(None, etf)
     assert only_etf["ticker"].tolist() == ["AAPL", "BRK-B", "SAP.DE", "7203.T"] and set(only_etf["idx"]) == {"W"}
 
@@ -303,8 +303,8 @@ def test_missing_stocks_are_listed_with_their_reason():
     uni = pd.DataFrame({"symbol": ["BRK.B", "NEW", "HALT", "DEAD"], "ticker": ["BRK-B", "NEW", "HALT", "DEAD"]})
     px = {"HALT": pd.DataFrame({"Close": 1.0}, index=pd.bdate_range("2024-01-01", periods=300))}
     why = run.missing_reasons(uni, px, ["BRK.B", "NEW", "HALT", "DEAD"], cfg, {"too_short": ["NEW"], "no_data": ["BRK-B", "DEAD"]})
-    assert why == {"keine Kurse von Yahoo erhalten": ["BRK.B", "DEAD"], "zu kurze Kurshistorie (unter 120 Handelstagen)": ["NEW"],
-                   "kein Kurs seit über 10 Tagen": ["HALT"]}
+    assert why == {"no prices received from Yahoo": ["BRK.B", "DEAD"], "price history too short (under 120 trading days)": ["NEW"],
+                   "no price for more than 10 days": ["HALT"]}
     assert run.missing_last(uni, px, ["BRK.B", "NEW", "HALT", "DEAD"]) == {"HALT": str(px["HALT"].index[-1].date())}
 
 

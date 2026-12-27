@@ -24,7 +24,7 @@ from . import export_prices, strategies
 
 log = logging.getLogger("screener.candidates")
 MARKET_MIN = 50                                   # ab so vielen S&P-500-Aktien in der Liste zählt für die Marktlage nur der S&P 500
-KIND_LABEL = {"swing": "Swing", "lang": "Langfristig"}
+KIND_LABEL = {"swing": "Swing", "lang": "Long-term"}
 HIT_WINDOW = 30                                   # so viele Handelstage reichen die Auslöser in hits.json zurück, also höchstens das Zeitfenster einer eigenen Suche
 
 
@@ -140,12 +140,12 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
     out: dict[str, Any] = {"v": 1, "date": None, "window": window, "market": None, "setups": [_setup_meta(s) for s in setups],
                            "items": [], "near": [], "n_new": 0, "n_active": 0, "min_quality": None, "below_quality": {"n": 0, "no_score": 0},
                            "min_mcap_musd": None, "below_mcap": {"n": 0, "unknown": 0},
-                           "forecast_growth": False, "below_growth": {"n": 0, "unknown": 0}}
+                           "forecast_growth": False, "min_growth": None, "below_growth": {"n": 0, "unknown": 0}}
     if not report:
-        out["note"] = "Der Backtest-Bericht fehlt. Ohne ihn werden keine Kandidaten ausgewählt."
+        out["note"] = "The backtest report is missing. No candidates are selected without it."
         return out
     if not setups:
-        out["note"] = "Keine Regel hat den Backtest bestanden. Es gibt deshalb keine Kandidaten."
+        out["note"] = "No rule passed the backtest, so there are no candidates."
         return out
     sv = base_of or survey(cfg, uni, px, sec_cache, yh_cache, asof, with_vh=any(s.get("vh") for s in setups), with_ew=any(s.get("ew") for s in setups))
     if sv is None:
@@ -220,15 +220,19 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
     def big(sym: str) -> bool:
         return min_mcap <= 0 or (mcap_of(sym) or 0.0) >= min_mcap * 1e6
 
-    # Und das Wachstum laut Prognose (fundamentals.forecast_growth). Fehlt eine Schätzung, ist es nicht belegt, und die Aktie
-    # bleibt draußen.
-    need_growth = bool(cc.get("forecast_growth"))
+    # Und das Wachstum laut Prognose: drei Jahre in Folge (fundamentals.forecast_growth) und in jedem der nächsten zwei Jahre
+    # stark genug (fundamentals.forecast_min_growth). Fehlt eine Schätzung, ist es nicht belegt, und die Aktie bleibt draußen.
+    need_growth, min_growth = bool(cc.get("forecast_growth")), _num(cc.get("min_growth")) or 0.0
 
-    def growth_of(sym: str) -> float | None:
-        return _num((row_of.get(sym) or {}).get("fc_up"))
+    def growth_of(sym: str) -> tuple[bool | None, bool | None]:
+        """Die beiden Bedingungen einzeln: erfüllt, nicht erfüllt oder (None) nicht zu beurteilen."""
+        row = row_of.get(sym) or {}
+        up, least = _num(row.get("fc_up")), _num(row.get("fc_min"))
+        return (True if not need_growth else None if up is None else up == 1,
+                True if min_growth <= 0 else None if least is None else least >= min_growth)
 
     def grows(sym: str) -> bool:
-        return not need_growth or growth_of(sym) == 1
+        return all(growth_of(sym))
 
     below = [it for it in items.values() if not good(it.get("quality"))]
     items = {k: it for k, it in items.items() if good(it.get("quality"))}
@@ -241,7 +245,8 @@ def find(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: d
     out["min_mcap_musd"] = min_mcap if min_mcap > 0 else None
     out["below_mcap"] = {"n": len(small), "unknown": sum(1 for k in small if mcap_of(k) is None)}
     out["forecast_growth"] = need_growth
-    out["below_growth"] = {"n": len(shrinking), "unknown": sum(1 for k in shrinking if growth_of(k) is None)}
+    out["min_growth"] = min_growth if min_growth > 0 else None
+    out["below_growth"] = {"n": len(shrinking), "unknown": sum(1 for k in shrinking if False not in growth_of(k))}
     for it in items.values():
         it["setups"].sort(key=lambda s: s["days_ago"])
         it["days_ago"], it["date"], it["since"] = it["setups"][0]["days_ago"], it["setups"][0]["date"], it["setups"][0]["since"]

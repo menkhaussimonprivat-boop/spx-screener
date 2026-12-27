@@ -45,7 +45,7 @@ test('eine Suche ändern: Name und Filter, ohne eine andere zu überschreiben', 
   const c = F.change(b.data, a.id, ' Eins neu ', filter({ rules: ['lt_any50'], growth: true }));
   assert.deepEqual(c.data.filters.map((f) => f.name), ['Eins neu', 'Zwei']);
   assert.deepEqual(F.decode(F.find(c.data, a.id).state), filter({ rules: ['lt_any50'], growth: true }));
-  assert.match(F.change(b.data, a.id, 'zwei', filter({ minQuality: 5 })).error, /gibt es schon/);
+  assert.match(F.change(b.data, a.id, 'zwei', filter({ minQuality: 5 })).error, /already taken/);
   assert.ok(F.change(b.data, a.id, '', filter({ minQuality: 5 })).error);
   assert.ok(F.change(b.data, a.id, 'Eins', filter({})).error);
   assert.equal(F.change(b.data, a.id, 'EINS', filter({ minQuality: 5 })).error, undefined);          // nur die Schreibweise geändert

@@ -29,27 +29,31 @@
     };
   }
 
-  function plain(x) { return x.toLocaleString('de-DE', { maximumFractionDigits: 2 }); }
-  function unitOf(m) { return m.unit ? '\u00a0' + m.unit : ''; }
+  function plain(x) { return x.toLocaleString('en-US', { maximumFractionDigits: 2 }); }
+  function unitOf(m) { return !m.unit ? '' : /^[%$]/.test(m.unit) ? m.unit : '\u00a0' + m.unit; }
 
   /* Eine Grenze in Worten: „Qualitätsscore ab 7“, „30 % unter 200-Wochen-Schnitt“, „KGV aktuell 5 bis 15“. */
   function rangeText(f, key, lo, hi) {
     var m = L.METRIC[key], u = unitOf(m), name = m.name;
     if (key === 'fpe_sel') name += ' +' + f.peYear;
-    if (m.under && lo === null && hi <= 0) return hi === 0 ? 'Kurs unter ' + m.under : plain(-hi) + u + ' unter ' + m.under;
+    if (m.under && lo === null && hi <= 0) return hi === 0 ? 'Price below ' + m.under : plain(-hi) + u + ' below ' + m.under;
     if (key === 'upside') {
       var by = f.fvMethod === 'fv' ? '' : ' (' + L.FV_METHODS.filter(function (x) { return x[0] === f.fvMethod; })[0][1] + ')';
-      if (hi === null && lo >= 0) return lo === 0 ? 'Kurs unter Fair Value' + by : plain(lo) + u + ' unter Fair Value' + by;
+      if (hi === null && lo >= 0) return lo === 0 ? 'Price below fair value' + by : 'Fair value' + by + ' at least ' + plain(lo) + u + ' above the price';
       name += by;
     }
-    if (m.unit === 'Jahre') u = (hi === null ? lo : hi) === 1 ? '\u00a0Jahr' : '\u00a0Jahren';       /* „ab 5 Jahren“ */
-    return name + (lo !== null && hi !== null ? ' ' + plain(lo) + ' bis ' + plain(hi) : lo !== null ? ' ab ' + plain(lo) : ' bis ' + plain(hi)) + u;
+    if (m.unit === 'years') u = (hi === null ? lo : hi) === 1 ? '\u00a0year' : '\u00a0years';       /* „ab 5 Jahren“ */
+    if (u.charAt(0) === '$') {                                                          /* $1bn: das Zeichen steht vor der Zahl */
+      var cash = function (x) { return '$' + plain(x) + u.slice(1); };
+      return name + (lo !== null && hi !== null ? ' ' + cash(lo) + ' to ' + cash(hi) : lo !== null ? ' from ' + cash(lo) : ' up to ' + cash(hi));
+    }
+    return name + (lo !== null && hi !== null ? ' ' + plain(lo) + ' to ' + plain(hi) : lo !== null ? ' from ' + plain(lo) : ' up to ' + plain(hi)) + u;
   }
   function netText(f) {
     var parts = [], first = f.net[0];
-    if (f.netMode === 'min' && f.net.every(function (v) { return v === first; })) return 'Spinnennetz: auf allen Achsen ab ' + first;
-    L.AXES.forEach(function (a, i) { if (f.net[i] !== null) parts.push(a.name + (f.netMode === 'like' ? ' ' : ' ab ') + f.net[i]); });
-    return (f.netMode === 'like' ? 'Profil zu ' + f.netCut + '\u00a0% wie ' : 'Spinnennetz: ') + parts.join(', ');
+    if (f.netMode === 'min' && f.net.every(function (v) { return v === first; })) return 'Spider chart: on all axes from ' + first;
+    L.AXES.forEach(function (a, i) { if (f.net[i] !== null) parts.push(a.name + (f.netMode === 'like' ? ' ' : ' from ') + f.net[i]); });
+    return (f.netMode === 'like' ? 'Profile ' + f.netCut + '% like ' : 'Spider chart: ') + parts.join(', ');
   }
   var LISTS = { S: 'S&P 500', W: 'FTSE All-World', A: 'FTSE Global All Cap' };
 
@@ -59,13 +63,13 @@
     function add(id, text, kind) { out.push({ id: id, text: text, kind: kind || 'wert' }); }
     f.rules.forEach(function (k) { add('regel:' + k, n.rule(k), 'ausloeser'); });
     f.signals.forEach(function (c) { add('sig:' + c, n.signal(c), 'ausloeser'); });
-    if (f.onlyNew) add('neu', 'Neues Signal seit dem letzten Lauf', 'ausloeser');
-    if (f.minSig !== null) add('minSig', 'Mindestens ' + plain(f.minSig) + (f.minSig === 1 ? ' Signal' : ' Signale'), 'ausloeser');
-    if (f.q) add('q', '„' + f.q + '“');
+    if (f.onlyNew) add('neu', 'New signal since the last run', 'ausloeser');
+    if (f.minSig !== null) add('minSig', 'At least ' + plain(f.minSig) + (f.minSig === 1 ? ' signal' : ' signals'), 'ausloeser');
+    if (f.q) add('q', '“' + f.q + '”');
     L.rangesOf(f).forEach(function (r) { add('wert:' + r.key, rangeText(f, r.key, r.lo, r.hi)); });
-    if (f.growth) add('prognose', 'Wachstum laut Prognose');
+    if (f.growth) add('prognose', 'Forecast growth');
     if (L.netSet(f.net)) add('netz', netText(f), 'netz');
-    if (f.completeOnly) add('voll', 'Vollständige Daten');
+    if (f.completeOnly) add('voll', 'Complete data');
     if (f.liste) add('liste', LISTS[f.liste]);
     if (f.region) add('region', f.region);
     if (f.land) add('land', L.countryName(f.land));
@@ -87,15 +91,15 @@
     return f;
   }
   function either(list, all, max) {
-    if (list.length > max) return list.slice(0, max - 1).join(', ') + (all ? ' und ' : ' oder ') + (list.length - max + 1) + ' weitere';
-    return list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + (all ? ' und ' : ' oder ') + list[list.length - 1];
+    if (list.length > max) return list.slice(0, max - 1).join(', ') + (all ? ' and ' : ' or ') + (list.length - max + 1) + ' more';
+    return list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + (all ? ' and ' : ' or ') + list[list.length - 1];
   }
   /* Der ganze Filter in ein, zwei Sätzen, wie er unter dem Namen der Suche steht. */
   function summary(f, n) {
     var parts = [], rest = conditions(f, n).filter(function (c) { return c.kind !== 'ausloeser' || c.id === 'neu' || c.id === 'minSig'; }).map(function (c) { return c.text; });
-    if (f.rules.length) parts.push(either(f.rules.map(n.rule), f.ruleMode === 'all', 2) + (f.days === 1 ? ' am letzten Handelstag' : ' in den letzten ' + f.days + ' Handelstagen'));
+    if (f.rules.length) parts.push(either(f.rules.map(n.rule), f.ruleMode === 'all', 2) + (f.days === 1 ? ' on the last trading day' : ' in the last ' + f.days + ' trading days'));
     if (f.signals.length) parts.push(either(f.signals.map(n.signal), f.sigMode === 'all', 2));
-    if (rest.length) parts.push(rest.slice(0, 5).join(', ') + (rest.length > 5 ? ' und ' + (rest.length - 5) + ' weitere' : ''));
+    if (rest.length) parts.push(rest.slice(0, 5).join(', ') + (rest.length > 5 ? ' and ' + (rest.length - 5) + ' more' : ''));
     return parts.join('. ');
   }
 
@@ -104,14 +108,14 @@
     var m = L.METRIC[key], v = L.value(row, key, f);
     if (typeof v !== 'number' || !isFinite(v)) return '–';
     if (key === 'quality') return v + '/10';
-    if (key === 'mcap_usd') return L.fmtBig(v) + '\u00a0$';
-    if (m.unit === '%') return L.fmtPct(v, Math.abs(v) < 10 ? 1 : 0, /_dist$|^chg_|^upside$|_upside$|^rev_|^ebit_cagr$|^eps_fc$|^div_cagr5$|^sh_chg5$/.test(key));
-    if (m.unit === 'Jahre') return v + (v === 1 ? '\u00a0Jahr' : '\u00a0Jahre');
+    if (key === 'mcap_usd') return L.money(L.fmtBig(v), '$');
+    if (m.unit === '%') return L.fmtPct(v, Math.abs(v) < 10 ? 1 : 0, /_dist$|^chg_|^upside$|_upside$|^rev_|^ebit_cagr$|^eps_fc$|^fc_min$|^div_cagr5$|^sh_chg5$/.test(key));
+    if (m.unit === 'years') return v + (v === 1 ? '\u00a0year' : '\u00a0years');
     return L.fmt(v, key === 'peg' ? 2 : /^rsi_/.test(key) ? 0 : 1);
   }
   /* Die Werte, nach denen eine Suche fragt, für eine Aktie: [[Name, Wert], …]. So steht bei jedem Treffer, warum er da ist. */
   function facts(row, f, max) {
-    return L.rangesOf(f).slice(0, max || 4).map(function (r) { return [r.key === 'fpe_sel' ? 'KGV +' + f.peYear : L.METRIC[r.key].name, metricText(row, r.key, f)]; });
+    return L.rangesOf(f).slice(0, max || 4).map(function (r) { return [r.key === 'fpe_sel' ? 'P/E +' + f.peYear : L.METRIC[r.key].name, metricText(row, r.key, f)]; });
   }
 
   /* Wendet eine Suche an. Neu ist ein Treffer, dessen Auslöser am letzten Handelstag seiner Börse lag oder dessen Signal seit dem letzten Lauf dazukam.
@@ -145,21 +149,22 @@
   function standardFilter(c) {
     var f = filter({ rules: ((c && c.setups) || []).map(function (s) { return s.key; }), days: (c && c.window) || 10, growth: !!(c && c.forecast_growth) });
     if (c && c.min_quality) f.minQuality = c.min_quality;
+    if (c && c.min_growth) L.setRange(f, 'fc_min', c.min_growth, null);
     if (c && c.min_mcap_musd) L.setRange(f, 'mcap_usd', c.min_mcap_musd / 1000, null);
     return f;
   }
 
   /* Vorlagen: ein Anfang, den jeder ändern kann. Grenzen aus der Verteilung über alle Aktien gewählt, sodass jede einige Dutzend Treffer liefert. */
   var TEMPLATES = [
-    { key: 'quali', name: 'Günstige Qualität', text: 'Solide Firmen, deren Kurs weit unter dem errechneten Fair Value liegt.', icon: 'tag', color: 'blue',
+    { key: 'quali', name: 'Undervalued quality', text: 'Solid companies priced far below their calculated fair value.', icon: 'tag', color: 'blue',
       filter: filter({ minQuality: 8, minUpside: 25, growth: true, ranges: { mcap_usd: [1, null] } }) },
-    { key: 'dividende', name: 'Solide Dividende', text: 'Ab 3 % Rendite, seit Jahren steigend und vom Gewinn gedeckt.', icon: 'coins', color: 'green',
+    { key: 'dividende', name: 'Solid dividend', text: 'Yield from 3%, rising for years and covered by earnings.', icon: 'coins', color: 'green',
       filter: filter({ minQuality: 5, ranges: { div_yield: [3, null], payout: [null, 70], div_streak: [5, null], mcap_usd: [1, null] } }) },
-    { key: 'wachstum', name: 'Wachstum zum fairen Preis', text: 'Hohe Kapitalrendite, wachsender Gewinn und ein PEG unter 1.', icon: 'trend', color: 'purple',
+    { key: 'wachstum', name: 'Growth at a fair price', text: 'High return on capital, growing earnings and a PEG below 1.', icon: 'trend', color: 'purple',
       filter: filter({ minQuality: 7, maxPeg: 1, growth: true, ranges: { eps_fc: [10, null], roce: [15, null], mcap_usd: [1, null] } }) },
-    { key: 'ausverkauf', name: 'Im Ausverkauf', text: 'Gute Firmen, die gerade überverkauft sind.', icon: 'down', color: 'orange',
+    { key: 'ausverkauf', name: 'Sold off', text: 'Good companies that are currently oversold.', icon: 'down', color: 'orange',
       filter: filter({ minQuality: 6, maxRsiW: 35, ranges: { hi52_dist: [null, -25], mcap_usd: [1, null] } }) },
-    { key: 'rundum', name: 'Rundum stark', text: 'Bei Preis, Wachstum, Rentabilität und Bilanz besser als die Mitte aller Aktien.', icon: 'web', color: 'teal',
+    { key: 'rundum', name: 'Strong all round', text: 'Better than the middle of all stocks on price, growth, profitability and balance sheet.', icon: 'web', color: 'teal',
       filter: filter({ net: [50, 50, 50, 50, 50, null] }) }
   ];
 

@@ -27,16 +27,16 @@
      Der Wert ist die Ansicht, zu der alte Links und Lesezeichen so lange führen. */
   var HIDDEN = { vh: 'signale', backtest: 'makro', kombinationen: 'makro' };
   A.shown = function (view) { return !HIDDEN[view]; };
-  var ANALYSE = { makro: { label: 'Makro', icon: 'makro' }, backtest: { label: 'Backtest', icon: 'backtest' }, kombinationen: { label: 'Kombinationen', icon: 'kombinationen' } };
+  var ANALYSE = { makro: { label: 'Macro', icon: 'makro' }, backtest: { label: 'Backtest', icon: 'backtest' }, kombinationen: { label: 'Combinations', icon: 'kombinationen' } };
   /* Ist nur eine Auswertung zu sehen, heißt der Bereich wie sie und braucht keine Umschaltung. Bei mehreren heißt er „Analyse“. */
   var EVAL = Object.keys(ANALYSE).filter(A.shown), ONLY = EVAL.length === 1 ? ANALYSE[EVAL[0]] : null;
   A.ANALYSE = ANALYSE; A.EVAL = EVAL;
   var AREAS = [
-    { key: 'kandidaten', label: 'Kandidaten', icon: 'kandidaten', views: ['kandidaten'] },
-    { key: 'aktien', label: 'Aktien', icon: 'aktien', views: ['signale', 'bewertung', 'qualitaet', 'vh', 'technik'] },
-    { key: 'netz', label: 'Spinnennetz', icon: 'netz', views: ['netz'] },
+    { key: 'kandidaten', label: 'Candidates', icon: 'kandidaten', views: ['kandidaten'] },
+    { key: 'aktien', label: 'Stocks', icon: 'aktien', views: ['signale', 'bewertung', 'qualitaet', 'vh', 'technik'] },
+    { key: 'netz', label: 'Spider chart', icon: 'netz', views: ['netz'] },
     { key: 'tagebuch', label: 'Trading Journal', prefix: 'Trading ', icon: 'tagebuch', views: ['tagebuch'] },
-    { key: 'analyse', label: ONLY ? ONLY.label : 'Analyse', icon: ONLY ? ONLY.icon : 'analyse', views: ['makro', 'backtest', 'kombinationen'] }
+    { key: 'analyse', label: ONLY ? ONLY.label : 'Analysis', icon: ONLY ? ONLY.icon : 'analyse', views: ['makro', 'backtest', 'kombinationen'] }
   ];
   function areaOf(view) { return AREAS.filter(function (a) { return a.views.indexOf(view) >= 0; })[0] || null; }
   A.area = function () { return areaOf(A.STATE.view).key; };
@@ -103,20 +103,20 @@
   };
 
   /* ── Text und Zahlen ── */
-  A.deDate = function (iso, short) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '.' + m[2] + '.' + (short ? '' : m[1]) : (iso || '–'); };
-  function deStamp(s) {
+  A.date = function (iso, short) { return L.fmtDate(iso, short) || iso || '–'; };
+  function stamp(s) {
     var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}) UTC$/.exec(String(s || ''));
     if (!m) return s || '';
     var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
-    return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' um ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' at ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   }
-  A.int = function (n) { return n.toLocaleString('de-DE'); };
+  A.int = function (n) { return n.toLocaleString('en-US'); };
   A.plural = function (n, one, many) { return A.int(n) + ' ' + (n === 1 ? one : many); };
   function cc(r) { var c = L.ctryOf(r); return c === 'US' ? '' : '<span class="cc" title="' + esc(L.countryName(c)) + '">' + esc(c) + '</span>'; }
   A.cc = cc;
   function dir(v) { return v === null || v === undefined || Math.abs(v) < 0.05 ? '' : v > 0 ? ' up' : ' down'; }
   A.pill = function (v, d) { return '<span class="pill' + dir(v) + '">' + L.fmtPct(v, d === undefined ? 1 : d, true) + '</span>'; };
-  A.price = function (r) { return L.fmtPrice(r.price) + (L.curOf(r) ? '\u00a0' + L.curOf(r) : ''); };
+  A.price = function (r) { return L.money(L.fmtPrice(r.price), L.curOf(r)); };
   /* Kursverlauf eines Jahres: 30 Zeichen aus latest.json (signals.spark), jedes eine Höhe von 0 bis 63. */
   var SPARK = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
   A.spark = function (r, w, h) {
@@ -137,7 +137,7 @@
      o = { step, first: so viele gleich, root: scrollendes Element, after: Element, hinter dem der Knopf steht }. Rückgabe: aufhören. */
   A.chunks = function (box, list, draw, o) {
     o = typeof o === 'number' ? { step: o } : o || {};
-    var step = o.step || 40, at = 0, spy = null, btn = UI.node('<button type="button" class="btn big morebtn">Weitere zeigen</button>');
+    var step = o.step || 40, at = 0, spy = null, btn = UI.node('<button type="button" class="btn big morebtn">Show more</button>');
     function add() {
       var n = at ? step : o.first || step;
       box.insertAdjacentHTML('beforeend', list.slice(at, at + n).map(function (x) { return draw(x); }).join(''));
@@ -145,6 +145,7 @@
       if (at >= list.length) { btn.remove(); if (spy) spy.disconnect(); }
       else if (spy) { spy.unobserve(btn); spy.observe(btn); }                                    /* neu ansetzen: Der Beobachter meldet nur Wechsel */
     }
+    box._list = list; box.dataset.seq = '';                                                      /* für A.seqOf: Blättern geht auch über das noch nicht Gezeichnete */
     add();
     if (at < list.length) {
       (o.after || box).insertAdjacentElement('afterend', btn);
@@ -153,8 +154,19 @@
     }
     return function () { if (spy) spy.disconnect(); };
   };
+  /* Die Reihe, aus der eine Aktie geöffnet wird: alle Aktien der sichtbaren Liste in ihrer Reihenfolge. Auf der Aktienseite blättert man darin weiter. */
+  A.seqOf = function (b) {
+    var from = b.closest('.mhits, #out'), P = A.pages[A.area()], seen = Object.create(null), list = [];
+    if (!from) return null;
+    function add(t) { if (t && !seen[t]) { seen[t] = 1; list.push(t); } }
+    Array.prototype.forEach.call(from.querySelectorAll('[data-seq], [data-t]'), function (e) {
+      if (e._list) e._list.forEach(function (x) { add((x.row || x).ticker); });
+      else if (!e.closest('[data-seq]')) add(e.dataset.t);
+    });
+    return list.length > 1 ? { name: P.seqName ? P.seqName() : P.head().title, list: list } : null;
+  };
   A.empty = function (ic, title, text, btn) { return '<div class="empty">' + icon(ic) + '<b>' + esc(title) + '</b>' + (text ? '<p>' + esc(text) + '</p>' : '') + (btn || '') + '</div>'; };
-  A.wait = function () { return '<div class="wait" role="status"><i class="spin"></i>Wird geladen</div>'; };
+  A.wait = function () { return '<div class="wait" role="status"><i class="spin"></i>Loading</div>'; };
 
   /* Ticker, wie ihn der Nutzer tippt, zum Ticker der Daten: BRK-B findet BRK.B. */
   A.resolve = function (t) {
@@ -196,8 +208,9 @@
     bar.querySelector('.b1').innerHTML = h.left || '';
     bar.querySelector('.b2').textContent = h.title;
     bar.querySelector('.b3').innerHTML = (h.right || '') + (h.left ? '' : A.avatar ? '<span class="only-phone">' + A.avatar() + '</span>' : '');
+    big.classList.toggle('in', !!h.left);                                                       /* Platz für den Zurück-Knopf links */
     big.innerHTML = '<h1 tabindex="-1">' + (h.act ? '<button type="button" data-act="' + h.act + '" aria-haspopup="menu" aria-expanded="false"><span>' + esc(h.title) + '</span>' + icon('runter') + '</button>' : esc(h.title)) + '</h1>' + (h.sub ? '<p>' + h.sub + '</p>' : '');
-    doc.title = h.title + ' – Aktien-Screener';
+    doc.title = h.title + ' – Stock Screener';
     if (watcher) watcher.disconnect();
     if (!root.IntersectionObserver) return;
     watcher = new root.IntersectionObserver(function (es) { bar.classList.toggle('on', !es[es.length - 1].isIntersecting); }, { root: UI.phone.matches ? null : $('main'), rootMargin: (UI.phone.matches ? '-54px' : '-26px') + ' 0px 0px 0px' });        /* am Rechner steht der Titel auf Höhe der Leiste */
@@ -215,10 +228,10 @@
   }
   function sideHtml() {
     function b(attr, ic, label) { return '<button type="button" class="sitem" ' + attr + '>' + icon(ic) + '<span>' + esc(label) + '</span><em></em></button>'; }
-    return '<div class="brand"><img src="icons/icon.svg" width="28" height="28" alt="">Aktien-Screener</div>' +
-      '<div class="find"><label class="search">' + icon('suche') + '<input id="find" type="search" placeholder="Aktie suchen" aria-label="Aktie suchen" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="found" aria-autocomplete="list"><button type="button" class="clear" data-act="findClear" aria-label="Suche leeren" tabindex="-1"><i>' + icon('kreuz') + '</i></button></label></div>' +
+    return '<div class="brand"><img src="icons/icon.svg" width="28" height="28" alt="">Stock Screener</div>' +
+      '<div class="find"><label class="search">' + icon('suche') + '<input id="find" type="search" placeholder="Search stocks" aria-label="Search stocks" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="found" aria-autocomplete="list"><button type="button" class="clear" data-act="findClear" aria-label="Clear search" tabindex="-1"><i>' + icon('kreuz') + '</i></button></label></div>' +
       '<div class="side-sc"><div class="sgroup">' + AREAS.slice(0, ONLY ? 5 : 4).map(function (a) { return b('data-area="' + a.key + '"', a.icon, a.label); }).join('') + '</div>' +
-      (ONLY ? '' : '<p class="sl0">Analyse</p><div class="sgroup">' + EVAL.map(function (k) { return b('data-view="' + k + '"', ANALYSE[k].icon, ANALYSE[k].label); }).join('') + '</div>') + '<p class="sl0">Listen<button type="button" data-act="wlNew" aria-label="Neue Liste">' + icon('plus') + '</button></p><div class="sgroup" id="sideLists"></div></div><div class="side-foot" id="sideFoot"></div>';
+      (ONLY ? '' : '<p class="sl0">Analysis</p><div class="sgroup">' + EVAL.map(function (k) { return b('data-view="' + k + '"', ANALYSE[k].icon, ANALYSE[k].label); }).join('') + '</div>') + '<p class="sl0">Lists<button type="button" data-act="wlNew" aria-label="New list">' + icon('plus') + '</button></p><div class="sgroup" id="sideLists"></div></div><div class="side-foot" id="sideFoot"></div>';
   }
   function mark() {
     var v = A.STATE.view, area = A.area();
@@ -265,18 +278,18 @@
   /* Baut die Seite neu auf, auch wenn sich der Bereich nicht geändert hat. */
   A.rebuild = function () { $('out').dataset.key = ''; A.render(); };
   function foot(extra) {
-    var m = A.META, uni = m.universe || {}, scope = uni.allcap ? 'S&amp;P 500, Vanguard FTSE All-World und Vanguard FTSE Global All Cap' : uni.etf ? 'S&amp;P 500 und Vanguard FTSE All-World' : 'S&amp;P 500';
-    $('foot').innerHTML = extra + '<p>Kurse vom ' + esc(A.deDate(m.data_date)) + ', berechnet am ' + esc(deStamp(m.generated_at)) + (m.demo || !A.ROWS.length ? '' : ', ' + A.int(A.ROWS.length) + ' Aktien aus ' + scope) + '. ' + esc(m.sources || '') +
-      ' Signale und Kennzahlen sind Rechenergebnisse aus diesen Daten und können Fehler enthalten. Keine Anlageberatung.</p>';
+    var m = A.META, uni = m.universe || {}, scope = uni.allcap ? 'S&amp;P 500, Vanguard FTSE All-World and Vanguard FTSE Global All Cap' : uni.etf ? 'S&amp;P 500 and Vanguard FTSE All-World' : 'S&amp;P 500';
+    $('foot').innerHTML = extra + '<p>Prices as of ' + esc(A.date(m.data_date)) + ', calculated on ' + esc(stamp(m.generated_at)) + (m.demo || !A.ROWS.length ? '' : ', ' + A.int(A.ROWS.length) + ' stocks from ' + scope) + '. ' + esc(m.sources || '') +
+      ' Signals and metrics are calculated from this data and may contain errors. Not investment advice.</p>';
   }
 
   /* Hinweise über dem Inhalt: Beispieldaten, Testlauf, alte Kurse, unbekannte Aktie */
   function notes() {
     var m = A.META, list = [], n = A.ROWS.length, age = m.demo || !m.data_date ? 0 : Math.floor((Date.now() - new Date(m.data_date + 'T00:00:00Z').getTime()) / 864e5);
-    if (m.demo) list.push('<b>Beispieldaten.</b> Die Aktien DEMO01 bis DEMO40 sind erfunden. Nach dem ersten echten Lauf stehen hier die echten Aktien.');
-    if (m.partial) list.push('<b>Testlauf.</b> Diese Daten enthalten nur ' + n + ' ausgewählte Aktien. Der nächste volle Lauf zeigt wieder alle.');
-    if (age > 5) list.push('<b>Die Kurse sind ' + age + ' Tage alt.</b> Der tägliche Lauf ist vermutlich ausgefallen. Im Repository unter „Actions“ steht, woran es lag.');
-    if (n && m.n_with_fundamentals !== undefined && m.n_with_fundamentals < n * 0.8) list.push('Bilanzdaten liegen erst für ' + A.int(m.n_with_fundamentals) + ' von ' + A.int(n) + ' Aktien vor. Der Rest folgt mit den nächsten Läufen.');
+    if (m.demo) list.push('<b>Sample data.</b> The stocks DEMO01 to DEMO40 are made up. After the first real run you will see real stocks here.');
+    if (m.partial) list.push('<b>Test run.</b> This data only contains ' + n + ' selected stocks. The next full run shows all of them again.');
+    if (age > 5) list.push('<b>Prices are ' + age + ' days old.</b> The daily run probably failed. The repository shows why under “Actions”.');
+    if (n && m.n_with_fundamentals !== undefined && m.n_with_fundamentals < n * 0.8) list.push('Fundamentals are available for ' + A.int(m.n_with_fundamentals) + ' of ' + A.int(n) + ' stocks so far. The rest will follow with the next runs.');
     $('banner').innerHTML = list.map(function (t) { return '<div class="hint">' + icon('achtung') + '<div>' + t + '</div></div>'; }).join('');
   }
   A.notes = notes;
@@ -289,11 +302,11 @@
     found = A.lookup(q, 8); at = found.length ? 0 : -1;
     inp.setAttribute('aria-expanded', !!q);
     if (!q) { inp.removeAttribute('aria-activedescendant'); return; }
-    box = UI.node('<div class="found" id="found" role="listbox" aria-label="Treffer"></div>');
+    box = UI.node('<div class="found" id="found" role="listbox" aria-label="Results"></div>');
     box.innerHTML = (found.length ? found.map(function (r, i) {
       return '<button type="button" role="option" id="f' + i + '" tabindex="-1" data-t="' + esc(r.ticker) + '" aria-selected="' + (i === at) + '">' + A.finger(r, 32) + '<span><b>' + esc(r.ticker) + cc(r) + '</b><small>' + esc(r.name) + '</small></span><span class="num">' + A.price(r) + '</span></button>';
-    }).join('') : '<p>Keine Aktie gefunden. Der Screener enthält Aktien aus dem S&amp;P 500 und zwei Vanguard-Fonds.</p>') +
-      (found.length ? '<button type="button" class="all" data-act="findList" tabindex="-1">Alle Treffer in der Liste zeigen</button>' : '');
+    }).join('') : '<p>No stock found. The screener covers stocks from the S&amp;P 500 and two Vanguard funds.</p>') +
+      (found.length ? '<button type="button" class="all" data-act="findList" tabindex="-1">Show all results in the list</button>' : '');
     inp.closest('.find').appendChild(box);
     findMark();
   }
@@ -316,7 +329,7 @@
     if ((b = t.closest('[data-act]'))) { if (A.acts[b.dataset.act]) A.acts[b.dataset.act](b, ev); return; }
     if ((b = t.closest('[data-area]'))) { if (b.dataset.area === A.area() && !UI.depth() && !(A.STATE.watch && b.closest('#side'))) A.toTop(true); else A.go(b.dataset.area, b.closest('#side') && b.dataset.area === 'aktien' ? function () { delete A.STATE.watch; } : null); return; }
     if ((b = t.closest('[data-view]'))) { A.go(b.dataset.view); return; }
-    if ((b = t.closest('[data-t]'))) { if ($('find').value) { findHide(); $('find').value = ''; } A.open(b.dataset.t); }
+    if ((b = t.closest('[data-t]'))) { if ($('find').value) { findHide(); $('find').value = ''; } A.open(b.dataset.t, b.closest('dialog') ? false : A.seqOf(b)); }
   });
   function bindFind() {
     var inp = $('find');
@@ -360,7 +373,7 @@
     if (!stock) return;
     known = A.resolve(stock.toUpperCase());
     if (known) { A.open(A.BY[known].ticker); return; }
-    var old = $('fehlt'), note = UI.node('<div class="hint" id="fehlt">' + icon('info') + '<div><b>' + esc(stock.slice(0, 32)) + ' ist nicht im Screener.</b> Er enthält Aktien aus dem S&amp;P 500 und zwei Vanguard-Fonds, aber keine Indizes, Währungen und ETFs. Bei Aktien mit mehreren Börsen steht nur die Hauptbörse drin.</div></div>');
+    var old = $('fehlt'), note = UI.node('<div class="hint" id="fehlt">' + icon('info') + '<div><b>' + esc(stock.slice(0, 32)) + ' is not in the screener.</b> It covers stocks from the S&amp;P 500 and two Vanguard funds, but no indices, currencies or ETFs. Stocks listed on several exchanges appear only with their main listing.</div></div>');
     if (old) old.remove();
     $('banner').prepend(note);
     A.toTop();

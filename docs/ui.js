@@ -152,7 +152,7 @@
       ask: function () { if (o.onDismiss) o.onDismiss(); else api.close(); }
     };
     function button(b, side) {
-      if (b === true) return '<button type="button" class="round" data-sheet="' + side + '" aria-label="Schließen">' + UI.icon('kreuz') + '</button>';
+      if (b === true) return '<button type="button" class="round" data-sheet="' + side + '" aria-label="Close">' + UI.icon('kreuz') + '</button>';
       return '<button type="button" class="textbtn' + (side === 'right' ? ' strong' : '') + '" data-sheet="' + side + '"' + (b.off ? ' disabled' : '') + '>' + (b.icon ? UI.icon(b.icon) : '') + esc(b.label || b) + '</button>';
     }
     api.buttons(o.left, o.right);
@@ -251,7 +251,7 @@
   UI.ask = function (o) {
     return new Promise(function (resolve) {
       var d = node('<dialog class="alert" role="alertdialog" aria-labelledby="fragT" aria-describedby="fragB"><h2 id="fragT">' + esc(o.title) + '</h2><p id="fragB">' + esc(o.text || '') + '</p><div class="alert-b">' +
-        (o.only ? '' : '<button type="button" data-a="0">' + esc(o.cancel || 'Abbrechen') + '</button>') + '<button type="button" class="' + (o.danger ? 'danger' : 'strong') + '" data-a="1">' + esc(o.ok || 'OK') + '</button></div></dialog>');
+        (o.only ? '' : '<button type="button" data-a="0">' + esc(o.cancel || 'Cancel') + '</button>') + '<button type="button" class="' + (o.danger ? 'danger' : 'strong') + '" data-a="1">' + esc(o.ok || 'OK') + '</button></div></dialog>');
       function end(yes) { ALERT = null; d._ending = 1; UI.hide(d, false, function () { d.remove(); }); resolve(yes); }
       d.addEventListener('click', function (ev) { var b = ev.target.closest('[data-a]'); if (b) end(b.dataset.a === '1'); });
       UI.guard(d, function () { if (ALERT) end(false); });
@@ -295,12 +295,14 @@
     });
     fit(el);
   };
-  /* Umschalter mit verschieden breiten Feldern (Klasse auto): Die weiße Fläche nimmt Platz und Breite des gewählten Felds an. */
+  /* Umschalter mit verschieden breiten Feldern (Klasse auto): Die gefüllte Fläche nimmt Platz und Breite des gewählten Felds an. */
   function fit(el) {
     var on = el.closest('.auto') && el.querySelector('[aria-checked=true]');
     if (on) { el.style.setProperty('--x', on.offsetLeft + 'px'); el.style.setProperty('--w', on.offsetWidth + 'px'); }
   }
-  root.addEventListener('resize', function () { Array.prototype.forEach.call(doc.querySelectorAll('.auto .seg'), fit); });
+  function fitAll() { Array.prototype.forEach.call(doc.querySelectorAll('.auto .seg'), fit); }
+  root.addEventListener('resize', fitAll);
+  if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(fitAll);                               /* mit der nachgeladenen Schrift sind die Felder anders breit */
   /* Pfeiltasten im Umschalter: weiter zum nächsten Feld und gleich auswählen, wie es Vorleseprogramme erwarten. */
   doc.addEventListener('keydown', function (ev) {
     var g = (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') && ev.target.closest && ev.target.closest('.seg[role=radiogroup]');
@@ -309,6 +311,23 @@
     var n = g.children.length, i = Array.prototype.indexOf.call(g.children, ev.target), b = g.children[(i + (ev.key === 'ArrowRight' ? 1 : n - 1)) % n];
     b.focus(); b.click();
   });
+
+  /* Waagerecht wischen: run(1) nach links, also weiter, run(-1) nach rechts. Am Bildschirmrand beginnt die Zurück-Geste des Handys, und was selbst
+     seitlich scrollt oder gezogen wird, behält seine Geste (skip: Auswahl solcher Stellen). */
+  UI.swipe = function (el, skip, run) {
+    var x0 = 0, y0 = 0, t0 = 0, on = false;
+    el.addEventListener('touchstart', function (ev) {
+      var t = ev.touches[0];
+      on = ev.touches.length === 1 && t.clientX > 32 && t.clientX < root.innerWidth - 32 && !ev.target.closest(skip);
+      x0 = t.clientX; y0 = t.clientY; t0 = ev.timeStamp;
+    }, { passive: true });
+    el.addEventListener('touchend', function (ev) {
+      var t = ev.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      if (on && Math.abs(dx) > 64 && Math.abs(dx) > 2.2 * Math.abs(dy) && ev.timeStamp - t0 < 700) run(dx < 0 ? 1 : -1);
+      on = false;
+    }, { passive: true });
+    el.addEventListener('touchcancel', function () { on = false; }, { passive: true });
+  };
 
   UI.toggle = function (attrs, on, label) { return '<input type="checkbox" role="switch" class="switch" ' + attrs + (on ? ' checked' : '') + ' aria-label="' + esc(label) + '">'; };
   UI.save = function (name, text, type) {

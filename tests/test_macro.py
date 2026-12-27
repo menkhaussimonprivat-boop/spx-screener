@@ -129,7 +129,7 @@ def test_all_indicators_from_fixed_data():
     b = items["buffett"]
     gdp = fake_data()["fred_GDP"]["value"]
     assert b["estimated"] and b["value"] == pytest.approx(100 * 82_500 * 1.1 / gdp.iloc[-1], rel=1e-3)
-    assert b["facts"][0].startswith("Letzter amtlicher Stand, Q2 2026: ") and b["date"] == "2026-11-27" and b["pctl"] == 100
+    assert b["facts"][0].startswith("Latest official figure, Q2 2026: ") and b["date"] == "2026-11-27" and b["pctl"] == 100
 
     assert items["cape"]["value"] == 40 and items["cape"]["pctl"] == 100 and items["cape"]["since"] == 1950
     assert items["cape"]["charts"][0]["log"] is True
@@ -139,22 +139,22 @@ def test_all_indicators_from_fixed_data():
     assert items["ecy"]["value"] == pytest.approx(2.5 - (5 - inflation), abs=1e-3)
 
     assert items["rsp"]["value"] == pytest.approx(100 * (500 / 100) / (700 / fake_data()["yahoo_SPY"]["close"].loc["2003-05-02"]), rel=1e-3)
-    assert items["breadth"]["value"] == 60 and [s["name"] for s in items["breadth"]["charts"][0]["series"]] == ["S&P 500", "alle Aktien des Screeners"]
+    assert items["breadth"]["value"] == 60 and [s["name"] for s in items["breadth"]["charts"][0]["series"]] == ["S&P 500", "all stocks in the screener"]
     assert items["top10"]["value"] == 38 and items["top10"]["pctl"] is None and items["top10"]["charts"] == []
 
     sec = items["sectors"]
-    assert len(sec["table"]["rows"]) == 11 and len(sec["small"]) == 11 and sec["table"]["cols"][2:] == ["1 Monat", "3 Monate", "1 Jahr", "5 Jahre"]
+    assert len(sec["table"]["rows"]) == 11 and len(sec["small"]) == 11 and sec["table"]["cols"][2:] == ["1 month", "3 months", "1 year", "5 years"]
     yearly = [r[4] for r in sec["table"]["rows"]]
     assert yearly == sorted(yearly, reverse=True)
 
     # Margin Debt: 1,5 Bio. am 31.10. gegen den Börsenwert von Q2, bis dahin mit dem (unveränderten) Index fortgeschrieben
     m = items["margin"]
-    assert m["value"] == pytest.approx(100 * 1_500_000 / 82_500_000, rel=1e-3) and m["facts"][0].startswith("Margin Debt: 1.500 Mrd. Dollar, +")
+    assert m["value"] == pytest.approx(100 * 1_500_000 / 82_500_000, rel=1e-3) and m["facts"][0].startswith("Margin debt: $1,500bn, +")
     assert [c["log"] for c in m["charts"]] == [False, True, False]
 
     assert items["m2"]["value"] == pytest.approx((1.005 ** 12 - 1) * 100, abs=1e-3)
-    assert items["curve"]["value"] == -0.3 and items["curve"]["word"].startswith("invertiert")
-    assert items["sahm"]["word"] == "unter der Schwelle von 0,5" and items["sahm"]["pctl"] is None
+    assert items["curve"]["value"] == -0.3 and items["curve"]["word"].startswith("inverted")
+    assert items["sahm"]["word"] == "below the threshold of 0.5" and items["sahm"]["pctl"] is None
     assert items["vix"]["value"] == 30 and items["vix"]["pctl"] == 100 and items["real"]["since"] == 2003
     assert items["credit"]["value"] == 1.5 and items["credit"]["pctl"] == 0 and len(items["credit"]["charts"]) == 2
 
@@ -171,13 +171,13 @@ def test_charts_share_one_time_axis_in_days_since_1970():
 
 def test_failed_source_keeps_the_last_value_and_says_so():
     items = by_key(macro.compute(fake_data(), {"fred_VIXCLS": "Abruf fehlgeschlagen"}, TODAY))
-    assert items["vix"]["stale"] and items["vix"]["value"] == 30 and "VIXCLS" in items["vix"]["note"] and "letzte Stand" in items["vix"]["note"]
+    assert items["vix"]["stale"] and items["vix"]["value"] == 30 and "VIXCLS" in items["vix"]["note"] and "latest stored values" in items["vix"]["note"]
     assert not items["cape"]["stale"]
 
 
 def test_old_data_is_flagged_but_normal_publication_lag_is_not():
     items = by_key(macro.compute(fake_data(), {}, dt.date(2027, 3, 1)))
-    assert items["vix"]["stale"] and "ungewöhnlich alt" in items["vix"]["note"]
+    assert items["vix"]["stale"] and "Unusually old" in items["vix"]["note"]
     assert items["buffett"]["stale"]
     fresh = by_key(macro.compute(fake_data(), {}, TODAY))
     assert not fresh["buffett"]["stale"] and not fresh["m2"]["stale"]       # Z.1 und M2 hinken immer Monate nach
@@ -188,8 +188,8 @@ def test_missing_source_leaves_the_other_indicators_alone():
     data["shiller"] = {}
     del data["top10"]
     items = by_key(macro.compute(data, {"shiller": "Antwort ohne Werte"}, TODAY))
-    assert items["cape"]["value"] is None and "Noch keine Daten" in items["cape"]["note"] and items["ecy"]["value"] is None
-    assert items["top10"]["value"] is None and "vollen Lauf" in items["top10"]["note"]
+    assert items["cape"]["value"] is None and "No data yet" in items["cape"]["note"] and items["ecy"]["value"] is None
+    assert items["top10"]["value"] is None and "next full run" in items["top10"]["note"]
     assert items["buffett"]["value"] is not None
 
 

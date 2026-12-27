@@ -43,8 +43,8 @@ START = "2006-01-01"
 FUND_START = "2013-01-01"   # ab hier liegen für fast alle Firmen genug gemeldete Jahre vor
 SPLIT = "2016-01-01"        # Auswahl vor, Bestätigung nach diesem Tag
 SPLIT_FUND = "2020-01-01"   # mit Bilanzdaten (ab 2013) bliebe vor 2016 zu wenig übrig
-HORIZONS = {"1 Woche": 5, "2 Wochen": 10, "1 Monat": 21, "2 Monate": 42, "3 Monate": 63, "6 Monate": 126, "12 Monate": 252, "24 Monate": 504}
-KEY_HORIZONS = ("6 Monate", "12 Monate")        # die Haltedauer des Nutzers: sechs Monate oder länger
+HORIZONS = {"1 week": 5, "2 weeks": 10, "1 month": 21, "2 months": 42, "3 months": 63, "6 months": 126, "12 months": 252, "24 months": 504}
+KEY_HORIZONS = ("6 months", "12 months")        # die Haltedauer des Nutzers: sechs Monate oder länger
 SMA_LEVELS = (50.0, 30.0)   # »so viele Prozent unter dem Durchschnitt«; 50 wie gewünscht, 30 als breitere Fassung mit mehr Fällen
 QUALITY_MIN = 6             # von 7 historischen Kriterien (mindestens 5 davon beurteilbar)
 FV_PCT = 30.0               # Kurs höchstens so viele Prozent unter dem Fair Value
@@ -100,46 +100,46 @@ def build_atoms(D: bt.Data, F: dict[str, np.ndarray]) -> list[Atom]:
     """Die Bausteine für Einzelsignale und Kombinationen. Reihenfolge = Reihenfolge im Bericht."""
     up, down = trend_masks(F)
     A: list[Atom] = []
-    for tf, word in (("d", "Tag"), ("w", "Woche")):
-        A.append(Atom(f"div_{tf}", f"RSI-Divergenz ({word})", f"rsi_{tf}", "event", F[f"rsi_div_{tf}"]))
-    for tf, word, names in (("d", "Tage", ("sma50d_dist", "sma100d_dist", "sma200d_dist")), ("w", "Wochen", ("sma50w_dist", "sma100w_dist", "sma200w_dist"))):
+    for tf, word in (("d", "daily"), ("w", "weekly")):
+        A.append(Atom(f"div_{tf}", f"RSI divergence ({word})", f"rsi_{tf}", "event", F[f"rsi_div_{tf}"]))
+    for tf, word, names in (("d", "day", ("sma50d_dist", "sma100d_dist", "sma200d_dist")), ("w", "week", ("sma50w_dist", "sma100w_dist", "sma200w_dist"))):
         for pct in SMA_LEVELS:
             mat = below(F[names[0]], pct) | below(F[names[1]], pct) | below(F[names[2]], pct)
-            A.append(Atom(f"sma_{tf}{int(pct)}", f"≥ {pct:g} % unter SMA 50, 100 oder 200 {word}", f"sma_{tf}", "state", mat))
-    for tf, word in (("d", "Tag"), ("w", "Woche")):
-        A.append(Atom(f"hole_{tf}", f"Volume Hole entsteht ({word})", f"hole_{tf}", "event", F[f"hole_{tf}"]))
-        A.append(Atom(f"s1_{tf}", f"Hole im fallenden blauen Band, S1 ({word})", f"hole_{tf}", "event", F[f"vh_s1_{tf}"]))
-    A.append(Atom("fv30", f"≥ {FV_PCT:g} % unter Fair Value", "fv", "state", fair_value_gap(D, F, FV_PCT), fund=True))
-    A.append(Atom("q6", f"Qualitätsscore ≥ {QUALITY_MIN} von 7", "quality", "state", quality_at_least(F, QUALITY_MIN), fund=True))
-    for tf, word in (("d", "Tag"), ("w", "Woche")):
+            A.append(Atom(f"sma_{tf}{int(pct)}", f"≥ {pct:g}% below the 50, 100 or 200-{word} SMA", f"sma_{tf}", "state", mat))
+    for tf, word in (("d", "daily"), ("w", "weekly")):
+        A.append(Atom(f"hole_{tf}", f"Volume hole forms ({word})", f"hole_{tf}", "event", F[f"hole_{tf}"]))
+        A.append(Atom(f"s1_{tf}", f"Hole in the falling blue band, S1 ({word})", f"hole_{tf}", "event", F[f"vh_s1_{tf}"]))
+    A.append(Atom("fv30", f"≥ {FV_PCT:g}% below fair value", "fv", "state", fair_value_gap(D, F, FV_PCT), fund=True))
+    A.append(Atom("q6", f"Quality score ≥ {QUALITY_MIN} of 7", "quality", "state", quality_at_least(F, QUALITY_MIN), fund=True))
+    for tf, word in (("d", "daily"), ("w", "weekly")):
         sw = F[f"sweep_{tf}"]
         red = np.nan_to_num(F[f"band_red_{tf}"], nan=-1.0)
-        A += [Atom(f"sweep_{tf}", f"Liquidity Sweep ({word})", f"sweep_{tf}", "event", sw),
-              Atom(f"sweep_{tf}_down", f"Sweep im Abwärtstrend ({word})", f"sweep_{tf}", "event", sw & down),
-              Atom(f"sweep_{tf}_up", f"Sweep im Aufwärtstrend ({word})", f"sweep_{tf}", "event", sw & up),
-              Atom(f"sweep_{tf}_blue", f"Sweep im blauen Band ({word})", f"sweep_{tf}", "event", sw & (red == 0.0)),
-              Atom(f"sweep_{tf}_red", f"Sweep im roten Band ({word})", f"sweep_{tf}", "event", sw & (red == 1.0))]
-    for tf, word in (("d", "Tag"), ("w", "Woche")):
+        A += [Atom(f"sweep_{tf}", f"Liquidity sweep ({word})", f"sweep_{tf}", "event", sw),
+              Atom(f"sweep_{tf}_down", f"Sweep in a downtrend ({word})", f"sweep_{tf}", "event", sw & down),
+              Atom(f"sweep_{tf}_up", f"Sweep in an uptrend ({word})", f"sweep_{tf}", "event", sw & up),
+              Atom(f"sweep_{tf}_blue", f"Sweep in the blue band ({word})", f"sweep_{tf}", "event", sw & (red == 0.0)),
+              Atom(f"sweep_{tf}_red", f"Sweep in the red band ({word})", f"sweep_{tf}", "event", sw & (red == 1.0))]
+    for tf, word in (("d", "daily"), ("w", "weekly")):
         with np.errstate(invalid="ignore"):
-            A.append(Atom(f"whale_{tf}", f"Rote Balken unter der Hälfte ({word})", f"whale_{tf}", "state", F[f"whale_{tf}"] < WHALE_MAX))
+            A.append(Atom(f"whale_{tf}", f"Red bars below half ({word})", f"whale_{tf}", "state", F[f"whale_{tf}"] < WHALE_MAX))
     return A
 
 
 def build_ladders(D: bt.Data, F: dict[str, np.ndarray]) -> list[Atom]:
     """Einzelsignale mit gestaffelter Schwelle: zeigen, ab wo eine Schwelle etwas ändert."""
     L: list[Atom] = []
-    for name, key, tf in (("SMA 50 Tage", "sma50d_dist", "d"), ("SMA 100 Tage", "sma100d_dist", "d"), ("SMA 200 Tage", "sma200d_dist", "d"),
-                          ("SMA 50 Wochen", "sma50w_dist", "w"), ("SMA 100 Wochen", "sma100w_dist", "w"), ("SMA 200 Wochen", "sma200w_dist", "w")):
+    for name, key, tf in (("50-day SMA", "sma50d_dist", "d"), ("100-day SMA", "sma100d_dist", "d"), ("200-day SMA", "sma200d_dist", "d"),
+                          ("50-week SMA", "sma50w_dist", "w"), ("100-week SMA", "sma100w_dist", "w"), ("200-week SMA", "sma200w_dist", "w")):
         for pct in (20, 30, 40, 50):
-            L.append(Atom(f"l_{key[:-5]}_{pct}", f"≥ {pct} % unter {name}", f"l_sma_{tf}", "state", below(F[key], pct), ladder=True))
+            L.append(Atom(f"l_{key[:-5]}_{pct}", f"≥ {pct}% below the {name}", f"l_sma_{tf}", "state", below(F[key], pct), ladder=True))
     for pct in (20, 30, 40, 50):
-        L.append(Atom(f"l_fv_{pct}", f"≥ {pct} % unter Fair Value", "l_fv", "state", fair_value_gap(D, F, pct), fund=True, ladder=True))
+        L.append(Atom(f"l_fv_{pct}", f"≥ {pct}% below fair value", "l_fv", "state", fair_value_gap(D, F, pct), fund=True, ladder=True))
     for n in (5, 6, 7):
-        L.append(Atom(f"l_q_{n}", f"Qualitätsscore ≥ {n} von 7", "l_q", "state", quality_at_least(F, n), fund=True, ladder=True))
-    for tf, word in (("d", "Tag"), ("w", "Woche")):
+        L.append(Atom(f"l_q_{n}", f"Quality score ≥ {n} of 7", "l_q", "state", quality_at_least(F, n), fund=True, ladder=True))
+    for tf, word in (("d", "daily"), ("w", "weekly")):
         for lim in (50, 30, 20, 10):
             with np.errstate(invalid="ignore"):
-                L.append(Atom(f"l_whale_{tf}_{lim}", f"Rote Balken unter {lim} % ({word})", f"l_whale_{tf}", "state", F[f"whale_{tf}"] < lim, ladder=True))
+                L.append(Atom(f"l_whale_{tf}_{lim}", f"Red bars below {lim}% ({word})", f"l_whale_{tf}", "state", F[f"whale_{tf}"] < lim, ladder=True))
     return L
 
 
@@ -562,22 +562,22 @@ def web_report(report: dict[str, Any], top: int = WEB_TOP) -> dict[str, Any]:
 def summary_markdown(report: dict[str, Any]) -> str:
     """Kurzfassung für die Zusammenfassung des Laufs auf GitHub."""
     m, nl = report["meta"], report.get("null") or {}
-    lines = [f"## Kombinationsstudie {m.get('generated_at', '')}", "",
-             f"- Aktien: **{m.get('n_tickers')}**, Auslöser: Einzelsignale, Paare und Dreier aus {m.get('n_atoms')} Bausteinen, {m.get('n_rows')} Zeilen",
-             "- Maßstab: die Durchschnittsaktie über dieselben Tage. Punkte = Rendite minus Durchschnittsaktie. Zeitpunkt = Punkte minus dieselben Aktien an Zufallstagen.", ""]
+    lines = [f"## Combination study {m.get('generated_at', '')}", "",
+             f"- Stocks: **{m.get('n_tickers')}**, triggers: single signals, pairs and triples from {m.get('n_atoms')} building blocks, {m.get('n_rows')} rows",
+             "- Benchmark: the average stock over the same days. Points = return minus average stock. Timing = points minus the same stocks on random days.", ""]
     for label in KEY_HORIZONS:
         n = (nl.get("tested") or {}).get(label)
         if n:
-            lines.append(f"- {label}: {nl['real_hits'][label]} von {n} Zeilen mit z ≥ {Z_MIN:g}; bei reinem Zufall im Mittel {nl['null_hits'][label]:.1f}")
-    lines += ["", "Einzelsignale und Kombinationen mit Vorsprung (n ≥ 40, t ≥ 3, z ≥ 3, alpha > 0, in jedem Zeitabschnitt und nach 2016 bzw. 2020 positiv).",
-              "»Mehrwert« = jeder Baustein bringt mit ihm mehr als ohne ihn.", "",
-              "| Signal | Haltedauer | Fälle | Punkte | Zeitpunkt | t-Wert | Mehrwert |", "|---|---|---|---|---|---|---|"]
+            lines.append(f"- {label}: {nl['real_hits'][label]} of {n} rows with z ≥ {Z_MIN:g}; by pure chance {nl['null_hits'][label]:.1f} on average")
+    lines += ["", "Single signals and combinations with an edge (n ≥ 40, t ≥ 3, z ≥ 3, alpha > 0, positive in every period and after 2016 or 2020).",
+              "“Adds value” = every building block does better with it than without it.", "",
+              "| Signal | Holding period | Cases | Points | Timing | t-value | Adds value |", "|---|---|---|---|---|---|---|"]
     for label in KEY_HORIZONS:
         best = sorted((r for r in report["rows"] if r["robust"].get(label)), key=lambda r: -r["h"][label]["z"])[:12]
         for r in best:
             h = r["h"][label]
             lines.append(f"| {r['label']} | {label} | {h['n']} | {h['excess']:+.1f} | {h['timing']:+.1f} | {h['t']:.1f} | "
-                         f"{'–' if r['size'] == 1 else ('ja' if r['adds'].get(label) else 'nein')} |")
+                         f"{'–' if r['size'] == 1 else ('yes' if r['adds'].get(label) else 'no')} |")
     return "\n".join(lines) + "\n"
 
 
@@ -615,7 +615,7 @@ def main(argv: list[str] | None = None) -> int:
     report["meta"] = {"generated_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "from": str(D.dates[0]), "to": str(D.dates[-1]),
                       "n_tickers": len(D.tickers), "n_atoms": len(report["atoms"]), "n_rows": len(report["rows"]), "window": WINDOW, "gap": GAP,
                       "horizons": HORIZONS, "key_horizons": list(KEY_HORIZONS), "min_n": MIN_N, "t_min": T_MIN, "split": SPLIT, "split_fund": SPLIT_FUND,
-                      "start": START, "fund_start": FUND_START, "periods": [p[0] for p in bt.PERIODS], "cost_note": "Renditen ohne Handelskosten"}
+                      "start": START, "fund_start": FUND_START, "periods": [p[0] for p in bt.PERIODS], "cost_note": "Returns before trading costs"}
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as fh:
         json.dump(bt.clean(report), fh, ensure_ascii=False, separators=(",", ":"))

@@ -1,26 +1,26 @@
 // Farbschema des Charts: hell und in denselben Farben wie der Aktien-Screener (docs/app.css).
 // Ohne Abhängigkeiten, damit die Umstellung alter Layouts ohne Browser testbar bleibt.
 
-const FONT = '-apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif';
-export const UP = '#1C8238';
-export const DOWN = '#DE241A';
+const FONT = '"Hanken Grotesk", system-ui, sans-serif';
+export const UP = '#1F7A45';
+export const DOWN = '#C0392B';
 
 export const theme = {
-    background: '#FFFFFF', textColor: '#66666B', gridColor: '#F0F0F3', borderColor: '#E3E3E8', upColor: UP, downColor: DOWN, fontFamily: FONT,
+    background: '#FFFFFF', textColor: '#56636D', gridColor: '#EEF1F3', borderColor: '#DDE2E6', upColor: UP, downColor: DOWN, fontFamily: FONT,
     ui: {
-        accent: '#0071E3',
+        accent: '#12475E',
         tokens: {
-            fg: '#1D1D1F', 'fg-muted': '#66666B', 'fg-faint': '#8E8E93', 'fg-bright': '#000000',
-            'surface-elev': '#F2F2F7', 'surface-overlay': '#E3E3E8', 'surface-sunken': '#F2F2F7',
-            'border-strong': '#D1D1D6', 'border-faint': '#EFEFF2',
-            hover: 'rgba(118, 118, 128, .12)', active: 'rgba(118, 118, 128, .18)', 'hover-strong': 'rgba(118, 118, 128, .2)',
-            focus: 'rgba(0, 113, 227, .55)', 'focus-soft': 'rgba(0, 113, 227, .22)', scroll: '#C7C7CC',
-            'accent-bright': '#0062C4', highlight: '#C27400', 'selected-bg': '#0071E3', 'selected-fg': '#FFFFFF',
-            up: '#15762F', down: '#CC0014', profit: '#15762F', loss: '#CC0014', danger: '#CC0014',
-            shadow: '0 10px 40px rgba(0, 0, 0, .16), 0 0 0 .5px rgba(0, 0, 0, .08)', 'shadow-dialog': '0 24px 80px rgba(0, 0, 0, .22), 0 0 0 .5px rgba(0, 0, 0, .08)', backdrop: 'rgba(0, 0, 0, .28)',
-            'radius-sm': '8px', 'radius-md': '11px', 'radius-lg': '26px',
+            fg: '#15222B', 'fg-muted': '#56636D', 'fg-faint': '#87929A', 'fg-bright': '#15222B',
+            'surface-elev': '#F2F4F5', 'surface-overlay': '#DDE2E6', 'surface-sunken': '#F2F4F5',
+            'border-strong': '#C5CED4', 'border-faint': '#E9EDF0',
+            hover: 'rgba(18, 71, 94, .06)', active: 'rgba(18, 71, 94, .12)', 'hover-strong': 'rgba(18, 71, 94, .14)',
+            focus: 'rgba(15, 90, 124, .5)', 'focus-soft': 'rgba(15, 90, 124, .2)', scroll: '#C3CAD0',
+            'accent-bright': '#0F5A7C', highlight: '#C07A14', 'selected-bg': '#12475E', 'selected-fg': '#FFFFFF',
+            up: '#1B6E3C', down: '#B3261E', profit: '#1B6E3C', loss: '#B3261E', danger: '#B3261E',
+            shadow: '0 10px 30px rgba(21, 34, 43, .16), 0 0 0 1px rgba(21, 34, 43, .1)', 'shadow-dialog': '0 20px 60px rgba(21, 34, 43, .28)', backdrop: 'rgba(21, 34, 43, .38)',
+            'radius-sm': '4px', 'radius-md': '6px', 'radius-lg': '12px',
             'font-size-sm': '12px', 'font-size-md': '13px', 'font-size-lg': '15px',
-            ease: 'cubic-bezier(.32, .72, 0, 1)', 'dur-fast': '140ms', 'dur-med': '260ms',
+            ease: 'cubic-bezier(.3, .7, .2, 1)', 'dur-fast': '140ms', 'dur-med': '220ms',
         },
     },
 };
@@ -36,16 +36,22 @@ function lightness(color) {
 const OLD_UP = /^(#089981|rgba\(8, ?153, ?129)/i;
 const OLD_DOWN = /^(#f23645|rgba\(242, ?54, ?69)/i;
 
+// Farben und Schrift des ersten hellen Schemas. Auch sie stehen in jedem gespeicherten Layout und verdeckten sonst das heutige.
+const BEFORE = /^(#1C8238|#DE241A|#66666B|#F0F0F3|#E3E3E8|rgba\((28, ?130, ?56|222, ?36, ?26), ?0?\.5\)|-apple-system, BlinkMacSystemFont, Inter\b.*)$/i;
+const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const renew = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => !(typeof v === 'string' && BEFORE.test(v))).map(([k, v]) => [k, isMap(v) ? renew(v) : v]));
+
 /**
- * Ein gespeichertes Layout für das helle Schema. Jedes Layout trägt seine Farben in sich, ein dunkles bliebe also dunkel.
+ * Ein gespeichertes Layout für das heutige Schema. Jedes Layout trägt seine Farben in sich, ein dunkles bliebe also dunkel.
  * Entfernt werden die Farben der Fläche und die unveränderten Kerzenfarben, dafür gelten dann die des Schemas. Selbst gewählte
- * Kerzenfarben bleiben. Helle Layouts gehen unverändert durch.
+ * Farben bleiben. Aus hellen Layouts fallen nur die Vorgaben des vorigen hellen Schemas weg.
  */
 export function brighten(state) {
     if (!state || !Array.isArray(state.charts)) return state;
     const charts = state.charts.map((chart) => {
         const c = chart?.rendererConfig;
-        if (!c || !((lightness(c.layout?.background) ?? 1) < 0.5)) return chart;
+        if (!c) return chart;
+        if (!((lightness(c.layout?.background) ?? 1) < 0.5)) return { ...chart, rendererConfig: renew(c) };
         const { background, textColor, fontFamily, ...layout } = c.layout;
         const line = ({ color, ...rest } = {}) => rest;
         const config = { ...c, layout, grid: { vertLines: line(c.grid?.vertLines), horzLines: line(c.grid?.horzLines) } };

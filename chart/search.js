@@ -1,7 +1,7 @@
 import { api, el, icon } from './util.js';
 
-const TYPES = { ETF: 'ETF', INDEX: 'Index', CURRENCY: 'Währung', CRYPTOCURRENCY: 'Krypto', FUTURE: 'Future', MUTUALFUND: 'Fonds' }; // Aktien brauchen keinen Zusatz
-const START = 'Tippe einen Namen, ein Kürzel oder eine ISIN.';
+const TYPES = { ETF: 'ETF', INDEX: 'Index', CURRENCY: 'Currency', CRYPTOCURRENCY: 'Crypto', FUTURE: 'Future', MUTUALFUND: 'Fund' }; // Aktien brauchen keinen Zusatz
+const START = 'Type a name, a ticker or an ISIN.';
 
 export function createSearch({ onPick }) {
     let hits = [];
@@ -10,16 +10,16 @@ export function createSearch({ onPick }) {
     let run = 0;
     let target; // Liste, in die der Treffer soll
 
-    const input = el('input', { type: 'text', placeholder: 'Aktie suchen', autocomplete: 'off', spellcheck: false, enterKeyHint: 'search', 'aria-label': 'Aktie suchen: Name, Kürzel oder ISIN' });
-    const list = el('div', { className: 'cs-hits', role: 'listbox', 'aria-label': 'Treffer' });
-    const dialog = el('dialog', { className: 'cs-search', 'aria-label': 'Aktie suchen' },
-        el('div', { className: 'cs-find' }, icon('suche'), input, el('button', { type: 'button', className: 'cs-link', onclick: () => dialog.close() }, 'Abbrechen')), list);
+    const input = el('input', { type: 'text', placeholder: 'Search stocks', autocomplete: 'off', spellcheck: false, enterKeyHint: 'search', 'aria-label': 'Search stocks: name, ticker or ISIN' });
+    const list = el('div', { className: 'cs-hits', role: 'listbox', 'aria-label': 'Results' });
+    const dialog = el('dialog', { className: 'cs-search', 'aria-label': 'Search stocks' },
+        el('div', { className: 'cs-find' }, icon('suche'), input, el('button', { type: 'button', className: 'cs-link', onclick: () => dialog.close() }, 'Cancel')), list);
     document.body.append(dialog);
 
     const note = (text) => list.replaceChildren(el('p', { className: 'cs-note' }, text));
     const pick = (hit) => { dialog.close(); onPick(hit, target); };
     const paint = () => {
-        if (!hits.length) return note(ONLINE ? 'Nichts gefunden. Online gibt es die Aktien des Screeners, je Unternehmen an der Hauptbörse.' : 'Nichts gefunden. Kürzel an Xetra enden auf .DE, in Wien auf .VI, in Amsterdam auf .AS, in Paris auf .PA.');
+        if (!hits.length) return note(ONLINE ? 'Nothing found. Online you will find the screener’s stocks, one main listing per company.' : 'Nothing found. Tickers end in .DE on Xetra, .VI in Vienna, .AS in Amsterdam and .PA in Paris.');
         list.replaceChildren(...hits.map((h, i) => el('button', { type: 'button', role: 'option', className: i === active ? 'on' : '', 'aria-selected': String(i === active), onclick: () => pick(h) },
             el('span', { className: 'cs-two' }, el('b', {}, h.symbol), el('span', {}, h.name)), el('small', {}, [TYPES[h.type], h.exchange].filter(Boolean).join(', ')))));
         list.children[active]?.scrollIntoView({ block: 'nearest' });
@@ -35,7 +35,7 @@ export function createSearch({ onPick }) {
             active = 0;
             paint();
         } catch (e) {
-            if (mine === run) { hits = []; note(`Suche fehlgeschlagen: ${e.message}`); }
+            if (mine === run) { hits = []; note(`Search failed: ${e.message}`); }
         }
     };
 

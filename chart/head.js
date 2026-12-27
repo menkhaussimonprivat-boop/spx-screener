@@ -7,9 +7,9 @@ export function mountHead({ back, openSearch, getInfo, change }) {
     const name = el('span', {});
     const move = el('span', { className: 'cs-chg' });
     const node = el('header', { className: 'cs-top' },
-        el('button', { type: 'button', className: 'cs-round', 'aria-label': 'Zurück zu den Insights', onclick: back }, icon('zurueck')),
-        el('button', { type: 'button', className: 'cs-title', 'aria-label': 'Andere Aktie suchen', onclick: openSearch }, el('span', { className: 'cs-two' }, symbol, name), move),
-        el('button', { type: 'button', className: 'cs-round', 'aria-label': 'Aktie suchen', onclick: openSearch }, icon('suche')));
+        el('button', { type: 'button', className: 'cs-round', 'aria-label': 'Back to insights', onclick: back }, icon('zurueck')),
+        el('button', { type: 'button', className: 'cs-title', 'aria-label': 'Search another stock', onclick: openSearch }, el('span', { className: 'cs-two' }, symbol, name), move),
+        el('button', { type: 'button', className: 'cs-round', 'aria-label': 'Search stocks', onclick: openSearch }, icon('suche')));
     document.body.prepend(node);
     let shown = '';
     return async (ticker) => {

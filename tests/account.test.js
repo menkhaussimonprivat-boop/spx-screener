@@ -158,7 +158,7 @@ test('offline geändert: bleibt im Browser, meldet es und folgt später', async 
   d.page.lists.push(list('a', 'Unterwegs', 'AMD'));
   assert.equal(await d.s.sync(), false);
   assert.equal(d.s.status().sync, 'fehler');
-  assert.match(d.s.status().message, /Keine Verbindung/);
+  assert.match(d.s.status().message, /No connection/);
   assert.equal(await d.s.signOut(), 'offen');                                 // erst nachfragen
   assert.deepEqual(names(d), ['Unterwegs']);
   srv.fail = null;
@@ -208,7 +208,7 @@ test('Konto löschen: Daten und Anmeldung weg, Browser behält alles; andere Ger
   await handy.s.sync();
   assert.equal(srv.docs.has('u1'), false);
   assert.equal(handy.s.status().user, null);
-  assert.match(handy.s.status().message, /gelöscht/);
+  assert.match(handy.s.status().message, /was deleted/);
   assert.deepEqual(names(handy), ['Tech']);
 });
 
@@ -218,10 +218,10 @@ test('Anmeldung scheitert: verständliche Meldung, der Browser bleibt unberührt
   await d.s.load();
   srv.fail = { code: 'auth/popup-blocked' };
   assert.equal(await d.s.signIn(), false);
-  assert.match(d.s.status().message, /Pop-ups/);
+  assert.match(d.s.status().message, /pop-ups/);
   srv.fail = { code: 'permission-denied' };
   assert.match(A.errorText(srv.fail), /firestore\.rules/);
-  assert.match(A.errorText(new Error('x')), /nicht geklappt/);
+  assert.match(A.errorText(new Error('x')), /didn’t work/);
   assert.deepEqual(names(d), ['A']);
 });
 
@@ -271,7 +271,7 @@ test('Trades: fehlen die Datenbankregeln, laufen die Watchlists weiter und nicht
   const srv = server(), d = device(srv, true);
   srv.noTrades = true; buy(d, 1); d.page = data([list('a', 'A')]);
   await d.login('anna');
-  assert.match(d.s.status().message, /^Trading Journal: .*Regeln/);
+  assert.match(d.s.status().message, /^Trading Journal: .*rules/);
   assert.match(srv.docs.get('anna'), /"A"/);
   assert.equal(await d.s.signOut(), 'offen');                                 // erst nachfragen: Die Trades stehen noch nirgends sonst
   assert.deepEqual(amounts(d), [1]);

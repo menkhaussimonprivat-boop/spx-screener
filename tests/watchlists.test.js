@@ -49,14 +49,14 @@ test('Liste anlegen, umbenennen, löschen: Namen sind eindeutig, die Eingabe ble
   assert.match(a.id, /^[a-z0-9]+$/);
   assert.ok(W.createList(a.data, 'tech werte').error);                      // gleicher Name, egal wie geschrieben
   assert.ok(W.createList(a.data, '   ').error);
-  const b = W.createList(a.data, 'Dividenden');
-  assert.deepEqual(names(b.data), ['Tech Werte', 'Dividenden']);
+  const b = W.createList(a.data, 'Dividends');
+  assert.deepEqual(names(b.data), ['Tech Werte', 'Dividends']);
   assert.notEqual(a.id, b.id);
   assert.ok(W.renameList(b.data, b.id, 'TECH WERTE').error);                 // gehört schon der anderen Liste
-  assert.deepEqual(names(W.renameList(b.data, b.id, 'Dividenden').data), ['Tech Werte', 'Dividenden']);   // der eigene Name ist kein Konflikt
+  assert.deepEqual(names(W.renameList(b.data, b.id, 'Dividends').data), ['Tech Werte', 'Dividends']);   // der eigene Name ist kein Konflikt
   assert.deepEqual(names(W.renameList(b.data, b.id, 'Ertrag').data), ['Tech Werte', 'Ertrag']);
   assert.ok(W.renameList(b.data, 'gibtsnicht', 'X').error);
-  assert.deepEqual(names(W.deleteList(b.data, a.id).data), ['Dividenden']);
+  assert.deepEqual(names(W.deleteList(b.data, a.id).data), ['Dividends']);
   assert.ok(W.deleteList(b.data, 'gibtsnicht').error);
   assert.equal(W.createList(W.empty(), 'x'.repeat(100)).data.lists[0].name.length, W.MAX_NAME);
 });
@@ -169,16 +169,16 @@ test('Speicher gesperrt oder voll: die Seite arbeitet weiter und meldet es', () 
 test('Sichern und Laden: Hin und zurück, Zusammenführen ohne Verlust', () => {
   let d = W.createList(W.empty(), 'Tech'); const t = d.id;
   d = W.addTickers(d.data, t, ['NVDA', 'AMD']).data;
-  d = W.createList(d, 'Dividenden').data;
+  d = W.createList(d, 'Dividends').data;
   const json = W.exportJson(d);
-  assert.deepEqual(JSON.parse(json).lists.map((l) => l.name), ['Tech', 'Dividenden']);
+  assert.deepEqual(JSON.parse(json).lists.map((l) => l.name), ['Tech', 'Dividends']);
   assert.deepEqual(W.importMerge(W.empty(), json).data, d);                   // auf ein leeres Gerät: gleiche Listen, gleiche Kennungen
 
   let other = W.createList(W.empty(), 'tech'); const o = other.id;            // anderes Gerät: Liste „tech“ mit anderer Aktie, dazu eine eigene
   other = W.addTickers(other.data, o, ['TSM', 'AMD']).data;
   other = W.createList(other, 'Nur hier').data;
   const m = W.importMerge(other, json);
-  assert.deepEqual(names(m.data), ['tech', 'Nur hier', 'Dividenden']);
+  assert.deepEqual(names(m.data), ['tech', 'Nur hier', 'Dividends']);
   assert.deepEqual(m.data.lists[0].tickers, ['TSM', 'AMD', 'NVDA']);          // AMD nicht doppelt, nichts gelöscht
   assert.deepEqual([m.made, m.merged, m.tickers], [1, 1, 1]);
   assert.equal(other.lists[0].tickers.length, 2);                              // Eingabe unverändert

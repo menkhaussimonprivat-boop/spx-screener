@@ -9,10 +9,10 @@ const GREEN = '#4CAF50';
 const RED = '#F23645';
 const HIDDEN = '#2962FF00';
 const SOURCES = {
-    low: ['Tief', (b) => b.low],
-    high: ['Hoch', (b) => b.high],
-    close: ['Schluss', (b) => b.close],
-    open: ['Eröffnung', (b) => b.open],
+    low: ['Low', (b) => b.low],
+    high: ['High', (b) => b.high],
+    close: ['Close', (b) => b.close],
+    open: ['Open', (b) => b.open],
     hl2: ['(H+T)/2', (b) => (b.high + b.low) / 2],
     hlc3: ['(H+T+S)/3', (b) => (b.high + b.low + b.close) / 3],
     ohlc4: ['(E+H+T+S)/4', (b) => (b.open + b.high + b.low + b.close) / 4],
@@ -131,7 +131,7 @@ class SourceVwap extends VelaVwap {
         return {
             ...s,
             fields: [
-                { path: 'vwap.source', label: 'Quelle', kind: 'select', options: Object.entries(SOURCES).map(([value, [label]]) => ({ value, label })), group: 'behavior' },
+                { path: 'vwap.source', label: 'Source', kind: 'select', options: Object.entries(SOURCES).map(([value, [label]]) => ({ value, label })), group: 'behavior' },
                 ...s.fields,
             ],
         };
@@ -153,5 +153,5 @@ const tool = (type, label, color, Tool) => registerDrawingType({
     defaultStyle: { lineColor: color, lineWidth: 1, lineStyle: 'solid' },
     create: (init) => new Tool(init),
 });
-tool('anchoredvwap', 'Anchored VWAP Low (grün)', GREEN, SourceVwap);
-tool('cs-vwap-high', 'Anchored VWAP High (rot)', RED, HighVwap);
+tool('anchoredvwap', 'Anchored VWAP Low (green)', GREEN, SourceVwap);
+tool('cs-vwap-high', 'Anchored VWAP High (red)', RED, HighVwap);

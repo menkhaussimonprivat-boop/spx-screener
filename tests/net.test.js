@@ -24,7 +24,7 @@ test('jeder Griff zeigt dorthin, wo sein Wert liegt', () => {
   }
 });
 
-test('Werte rasten in Fünferschritten ein, Unsinn wird zu „egal“', () => {
+test('Werte rasten in Fünferschritten ein, Unsinn wird zu „any“', () => {
   assert.deepEqual([72, 73, 101, 0, -5, NaN, null, undefined, '50'].map((v) => N.clean(v, 'like')), [70, 75, 100, 0, null, null, null, null, null]);
   assert.equal(N.clean(0, 'min'), null);                                       // mindestens 0 ist keine Bedingung
   assert.equal(N.clean(2, 'min'), null);
@@ -33,7 +33,7 @@ test('Werte rasten in Fünferschritten ein, Unsinn wird zu „egal“', () => {
 });
 
 test('Wörter an den Achsen', () => {
-  assert.deepEqual([N.word(null, 'min'), N.word(60, 'min'), N.word(60, 'like'), N.word(0, 'like')], ['egal', 'ab 60', '60', '0']);
+  assert.deepEqual([N.word(null, 'min'), N.word(60, 'min'), N.word(60, 'like'), N.word(0, 'like')], ['any', 'from 60', '60', '0']);
 });
 
 test('die Vorlagen passen auf die Achsen und sind echte Bedingungen', () => {
@@ -48,18 +48,18 @@ test('Zeichnung: ein Griff je Achse, mit Namen und Wert für Vorleseprogramme', 
   const svg = N.svg(N.norm(NET, 'min'), 'min');
   assert.equal(svg.match(/role="slider"/g).length, N.N);
   L.AXES.forEach((a) => assert.ok(svg.includes(`aria-label="${a.name}"`), a.name));
-  assert.equal(svg.match(/aria-valuetext="egal"/g).length, 2);
-  assert.ok(svg.includes('aria-valuenow="75" aria-valuetext="ab 75"'));
+  assert.equal(svg.match(/aria-valuetext="any"/g).length, 2);
+  assert.ok(svg.includes('aria-valuenow="75" aria-valuetext="from 75"'));
   assert.equal(svg.match(/class="knob off"/g).length, 2);
   assert.ok(!/NaN|undefined/.test(svg));
   assert.ok(N.svg(N.blank(), 'like').includes('<path class="area" d=""/>'));   // ohne Vorgabe keine Fläche
 });
 
-test('Regler: im Ähnlich-Modus liegt „egal“ links von 0', () => {
+test('Regler: im Ähnlich-Modus liegt „any“ links von 0', () => {
   const like = N.rowsHtml(N.norm([0], 'like'), 'like'), min = N.rowsHtml(N.norm(NET, 'min'), 'min');
   assert.equal(like.match(/type="range"/g).length, N.N);
-  assert.ok(like.includes('min="-5" max="100" step="5" value="0" aria-valuetext="0"') && like.includes('value="-5" aria-valuetext="egal"'));
-  assert.ok(min.includes('min="0" max="100" step="5" value="75" aria-valuetext="ab 75"'));
+  assert.ok(like.includes('min="-5" max="100" step="5" value="0" aria-valuetext="0"') && like.includes('value="-5" aria-valuetext="any"'));
+  assert.ok(min.includes('min="0" max="100" step="5" value="75" aria-valuetext="from 75"'));
 });
 
 test('Reihenfolge der Treffer: „Mindestens“ nach dem mittleren Rang der gefragten Achsen, „Ähnlich“ nach der Nähe', () => {

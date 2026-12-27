@@ -29,7 +29,7 @@ export async function setupLists({ onError, onChartData, onTrades }) {
     async function save() {
         while (dirty) {
             dirty = false;
-            try { await api('konto', { method: 'PUT', body: JSON.stringify(file) }); } catch (e) { onError(`Listen nicht gespeichert: ${e.message}`); }
+            try { await api('konto', { method: 'PUT', body: JSON.stringify(file) }); } catch (e) { onError(`Lists not saved: ${e.message}`); }
         }
         saving = null;
     }
@@ -117,7 +117,7 @@ export async function setupLists({ onError, onChartData, onTrades }) {
         add(item, id) {
             remember(item);
             change((d) => {
-                if (id) return W.find(d, id) ? plus(d, id, item.symbol) : { data: d, error: 'Diese Liste gibt es nicht mehr.' };
+                if (id) return W.find(d, id) ? plus(d, id, item.symbol) : { data: d, error: 'This list no longer exists.' };
                 if (d.lists.some((l) => l.tickers.some((t) => toYahoo(t) === item.symbol))) return { data: d };
                 const c = withDefault(d);
                 return plus(c, defaultOf(c).id, item.symbol);
@@ -129,7 +129,7 @@ export async function setupLists({ onError, onChartData, onTrades }) {
             if (!W.find(d, id)) return { data: d };
             const c = id === OWNED ? withDefault(d) : d;
             const added = plus(c, id === OWNED ? defaultOf(c).id : OWNED, symbol);
-            return added.error || added.full?.length ? { data: d, error: added.error ?? 'Die Liste ist voll.' } : minus(added.data, id, symbol);
+            return added.error || added.full?.length ? { data: d, error: added.error ?? 'The list is full.' } : minus(added.data, id, symbol);
         }),
         /** Ein neuer Tab übernimmt: offene Änderungen noch schreiben, danach nichts mehr. */
         async stop() { await saving; stopped = true; },

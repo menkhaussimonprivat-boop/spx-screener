@@ -1,5 +1,6 @@
 import { registerNativeIndicator } from '@luxalgo/vela/plugin';
 import { api } from './util.js';
+import L from './screener/logic.js';
 import T from './screener/trades.js';
 
 // Käufe und Verkäufe aus dem Trading Diary (daten/trades.json) als Marken an den Kerzen.
@@ -8,11 +9,11 @@ import T from './screener/trades.js';
 const TYPE = 'cs-trades';
 const REFRESH = 60_000;
 const SIDE = {
-    kauf: { one: 'Kauf', short: 'K', style: 'label_up', yloc: 'belowbar', color: '#0071E3' },
-    verkauf: { one: 'Verkauf', short: 'V', style: 'label_down', yloc: 'abovebar', color: '#AF52DE' },
+    kauf: { one: 'Buy', short: 'B', style: 'label_up', yloc: 'belowbar', color: '#1E60A4' },
+    verkauf: { one: 'Sell', short: 'S', style: 'label_down', yloc: 'abovebar', color: '#7B52AB' },
 };
-const REASONS = [['technicals', 'Technicals'], ['fundamentals', 'Fundamentals'], ['hypothese', 'Hypothese'], ['invalidation', 'Invalidation']];
-const num = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 8 });
+const REASONS = [['technicals', 'Technicals'], ['fundamentals', 'Fundamentals'], ['hypothese', 'Hypothesis'], ['invalidation', 'Invalidation']];
+const num = new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 });
 
 let trades = [];
 let seen = '';
@@ -33,7 +34,7 @@ export async function refresh() {
 }
 
 const describe = (t) => [
-    `${SIDE[t.seite].one} ${num.format(t.menge)} zu ${num.format(t.preis)} ${t.waehrung}, ${t.datum.split('-').reverse().join('.')}${t.zeit ? ` ${t.zeit}` : ''}`,
+    `${SIDE[t.seite].one} ${num.format(t.menge)} at ${num.format(t.preis)} ${t.waehrung}, ${L.fmtDate(t.datum)}${t.zeit ? ` ${t.zeit}` : ''}`,
     ...REASONS.filter(([k]) => t[k]).map(([k, label]) => `${label}: ${t[k]}`),
 ].join('\n');
 
@@ -65,7 +66,7 @@ export function barOf(trade, bars, dayOf, intraday, live = true) {
 export function setupTrades({ getInfo, tickerOf, changed }) {
     onChange = changed;
     registerNativeIndicator({
-        type: TYPE, title: 'Trades aus dem Trading Journal', paneHint: 'price', overlay: true, legend: false, catalog: false,
+        type: TYPE, title: 'Trades from the trading journal', paneHint: 'price', overlay: true, legend: false, catalog: false,
         inputsSchema: () => [],
         defaultInputs: () => ({}),
         create() {

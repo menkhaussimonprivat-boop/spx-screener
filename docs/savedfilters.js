@@ -33,12 +33,12 @@
   /* Speichert unter dem Namen. Gibt es ihn schon, wird der Filter ersetzt; nachfragen muss vorher die Oberfläche. */
   function save(d, name, filter) {
     var n = W.cleanName(name), state = encode(filter);
-    if (!n) return { data: d, error: 'Bitte einen Namen eingeben.' };
-    if (!state) return { data: d, error: 'Es ist kein Filter gesetzt.' };
-    if (state.length > MAX_STATE) return { data: d, error: 'Dieser Filter ist zu lang zum Speichern.' };
+    if (!n) return { data: d, error: 'Please enter a name.' };
+    if (!state) return { data: d, error: 'No filter is set.' };
+    if (state.length > MAX_STATE) return { data: d, error: 'This filter is too long to save.' };
     var c = JSON.parse(JSON.stringify(d)), old = findByName(c, n);
     if (old) { old.name = n; old.state = state; return { data: c, id: old.id }; }
-    if (c.filters.length >= MAX_FILTERS) return { data: d, error: 'Mehr als ' + MAX_FILTERS + ' gespeicherte Filter sind nicht möglich.' };
+    if (c.filters.length >= MAX_FILTERS) return { data: d, error: 'More than ' + MAX_FILTERS + ' saved filters are not possible.' };
     var ids = Object.create(null);
     c.filters.forEach(function (f) { ids[f.id] = 1; });
     var id = W.newId(ids);
@@ -48,10 +48,10 @@
   /* Ändert Name und Filter einer vorhandenen Suche. Anders als bei save darf der Name dabei nicht schon einer anderen gehören. */
   function change(d, id, name, filter) {
     var n = W.cleanName(name), state = encode(filter), twin = findByName(d, n);
-    if (!n) return { data: d, error: 'Bitte einen Namen eingeben.' };
-    if (!state) return { data: d, error: 'Es ist kein Filter gesetzt.' };
-    if (state.length > MAX_STATE) return { data: d, error: 'Dieser Filter ist zu lang zum Speichern.' };
-    if (twin && twin.id !== id) return { data: d, error: 'Den Namen „' + twin.name + '“ gibt es schon.' };
+    if (!n) return { data: d, error: 'Please enter a name.' };
+    if (!state) return { data: d, error: 'No filter is set.' };
+    if (state.length > MAX_STATE) return { data: d, error: 'This filter is too long to save.' };
+    if (twin && twin.id !== id) return { data: d, error: 'The name “' + twin.name + '” is already taken.' };
     var c = JSON.parse(JSON.stringify(d)), f = find(c, id);
     if (!f) return save(d, n, filter);                      /* inzwischen auf einem anderen Gerät gelöscht: lieber neu anlegen als verlieren */
     f.name = n; f.state = state;

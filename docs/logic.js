@@ -17,52 +17,53 @@
      Lesezeichen und gespeicherte Filter gültig. pos: Ein negativer Wert ist hier nicht günstig, sondern ein Verlust, und erfüllt keine Grenze.
      under: Name des Durchschnitts für „30 % unter …“, scale: Die Daten führen den Wert in dieser Größenordnung. */
   var METRICS = [
-    ['quality', 'Qualitätsscore', 'Qualität', '', 1, 7, null, { lo: 'minQuality' }],
-    ['exp_ret', 'Renditeerwartung', 'Qualität', '%', 1, 10, null],
-    ['upside', 'Abstand zum Fair Value', 'Bewertung', '%', 5, 20, null, { lo: 'minUpside' }],
-    ['fpe_sel', 'Erwartetes KGV', 'Bewertung', '', 1, null, 15, { hi: 'maxPe', pos: 1 }],
-    ['pe_ttm', 'KGV aktuell', 'Bewertung', '', 1, null, 15, { pos: 1 }],
-    ['peg', 'PEG-Verhältnis', 'Bewertung', '', 0.1, null, 1, { lo: 'minPeg', hi: 'maxPeg' }],
-    ['ev_ebit', 'EV/EBIT', 'Bewertung', '', 1, null, 12, { pos: 1 }],
-    ['p_ocf', 'Kurs zu operativem Cashflow', 'Bewertung', '', 1, null, 10, { pos: 1 }],
-    ['p_fcf', 'Kurs zu Free Cashflow', 'Bewertung', '', 1, null, 15, { pos: 1 }],
-    ['fcf_yield', 'Cashflow-Rendite', 'Bewertung', '%', 0.5, 6, null],
-    ['tgt_upside', 'Abstand zum Kursziel', 'Bewertung', '%', 5, 20, null],
-    ['rev_fc', 'Umsatzwachstum erwartet', 'Wachstum', '%', 1, 8, null],
-    ['eps_fc', 'Gewinnwachstum erwartet', 'Wachstum', '%', 1, 10, null],
-    ['rev_cagr', 'Umsatzwachstum bisher', 'Wachstum', '%', 1, 8, null],
-    ['ebit_cagr', 'EBIT-Wachstum bisher', 'Wachstum', '%', 1, 8, null],
-    ['rule40', 'Rule of 40', 'Wachstum', '', 5, 40, null, { lo: 'minRule40' }],
-    ['roce', 'ROCE', 'Rentabilität', '%', 1, 15, null],
-    ['roe', 'Eigenkapitalrendite', 'Rentabilität', '%', 1, 15, null],
-    ['roic', 'ROIC', 'Rentabilität', '%', 1, 12, null],
-    ['roa', 'Gesamtkapitalrendite', 'Rentabilität', '%', 1, 6, null],
-    ['m_ebit', 'EBIT-Marge', 'Rentabilität', '%', 1, 15, null],
-    ['m_ni', 'Nettomarge', 'Rentabilität', '%', 1, 10, null],
-    ['m_fcf', 'Free-Cashflow-Marge', 'Rentabilität', '%', 1, 10, null],
-    ['nd_ebit', 'Nettoschulden zu EBIT', 'Bilanz', '', 0.5, null, 2],
-    ['debt_eq', 'Verschuldungsgrad', 'Bilanz', '%', 10, null, 100],
-    ['eq_ratio', 'Eigenkapitalquote', 'Bilanz', '%', 5, 40, null],
-    ['div_yield', 'Dividendenrendite', 'Ausschüttung', '%', 0.5, 3, null],
-    ['payout', 'Ausschüttungsquote', 'Ausschüttung', '%', 5, null, 70],
-    ['div_cagr5', 'Dividendenwachstum', 'Ausschüttung', '%', 1, 5, null],
-    ['div_streak', 'Erhöhungen in Folge', 'Ausschüttung', 'Jahre', 1, 5, null],
-    ['bb_yield', 'Rückkaufrendite', 'Ausschüttung', '%', 0.5, 2, null],
-    ['pay_yield', 'Ausschüttungsrendite', 'Ausschüttung', '%', 0.5, 4, null],
-    ['magic12', 'Magic Number 12', 'Ausschüttung', '', 1, 12, null, { lo: 'minMagic12' }],
-    ['sh_chg5', 'Veränderung der Aktienzahl', 'Ausschüttung', '%', 1, null, 0],
-    ['rsi_w', 'RSI auf Wochenbasis', 'Kurs und Technik', '', 1, null, 30, { hi: 'maxRsiW' }],
-    ['rsi_d', 'RSI auf Tagesbasis', 'Kurs und Technik', '', 1, null, 30],
-    ['sma200w_dist', 'Abstand zum 200-Wochen-Schnitt', 'Kurs und Technik', '%', 5, null, -20, { hi: 'below200', under: '200-Wochen-Schnitt' }],
-    ['sma50w_dist', 'Abstand zum 50-Wochen-Schnitt', 'Kurs und Technik', '%', 5, null, -20, { hi: 'below50', under: '50-Wochen-Schnitt' }],
-    ['sma100d_dist', 'Abstand zum 100-Tage-Schnitt', 'Kurs und Technik', '%', 5, null, -20, { hi: 'below100', under: '100-Tage-Schnitt' }],
-    ['hi52_dist', 'Abstand zum 52-Wochen-Hoch', 'Kurs und Technik', '%', 5, null, -30, { under: '52-Wochen-Hoch' }],
-    ['lo52_dist', 'Abstand zum 52-Wochen-Tief', 'Kurs und Technik', '%', 5, null, 10],
-    ['chg_1d', 'Veränderung zum Vortag', 'Kurs und Technik', '%', 1, null, -5],
-    ['chg_1m', 'Veränderung in einem Monat', 'Kurs und Technik', '%', 5, null, -15],
-    ['chg_1y', 'Veränderung in einem Jahr', 'Kurs und Technik', '%', 5, null, -30],
-    ['mcap_usd', 'Börsenwert', 'Größe', 'Mrd. $', 1, 1, null, { scale: 1e9 }],
-    ['rec_mean', 'Empfehlung der Analysten', 'Größe', '', 0.1, null, 2]
+    ['quality', 'Quality score', 'Quality', '', 1, 7, null, { lo: 'minQuality' }],
+    ['exp_ret', 'Expected return', 'Quality', '%', 1, 10, null],
+    ['upside', 'Distance to fair value', 'Valuation', '%', 5, 20, null, { lo: 'minUpside' }],
+    ['fpe_sel', 'Forward P/E', 'Valuation', '', 1, null, 15, { hi: 'maxPe', pos: 1 }],
+    ['pe_ttm', 'Trailing P/E', 'Valuation', '', 1, null, 15, { pos: 1 }],
+    ['peg', 'PEG ratio', 'Valuation', '', 0.1, null, 1, { lo: 'minPeg', hi: 'maxPeg' }],
+    ['ev_ebit', 'EV/EBIT', 'Valuation', '', 1, null, 12, { pos: 1 }],
+    ['p_ocf', 'Price to operating cash flow', 'Valuation', '', 1, null, 10, { pos: 1 }],
+    ['p_fcf', 'Price to free cash flow', 'Valuation', '', 1, null, 15, { pos: 1 }],
+    ['fcf_yield', 'Cash flow yield', 'Valuation', '%', 0.5, 6, null],
+    ['tgt_upside', 'Distance to price target', 'Valuation', '%', 5, 20, null],
+    ['rev_fc', 'Expected revenue growth', 'Growth', '%', 1, 8, null],
+    ['eps_fc', 'Expected EPS growth', 'Growth', '%', 1, 10, null],
+    ['fc_min', 'Expected growth, weakest year', 'Growth', '%', 1, 10, null],
+    ['rev_cagr', 'Past revenue growth', 'Growth', '%', 1, 8, null],
+    ['ebit_cagr', 'Past EBIT growth', 'Growth', '%', 1, 8, null],
+    ['rule40', 'Rule of 40', 'Growth', '', 5, 40, null, { lo: 'minRule40' }],
+    ['roce', 'ROCE', 'Profitability', '%', 1, 15, null],
+    ['roe', 'Return on equity', 'Profitability', '%', 1, 15, null],
+    ['roic', 'ROIC', 'Profitability', '%', 1, 12, null],
+    ['roa', 'Return on assets', 'Profitability', '%', 1, 6, null],
+    ['m_ebit', 'EBIT margin', 'Profitability', '%', 1, 15, null],
+    ['m_ni', 'Net margin', 'Profitability', '%', 1, 10, null],
+    ['m_fcf', 'Free cash flow margin', 'Profitability', '%', 1, 10, null],
+    ['nd_ebit', 'Net debt to EBIT', 'Balance sheet', '', 0.5, null, 2],
+    ['debt_eq', 'Debt-to-equity ratio', 'Balance sheet', '%', 10, null, 100],
+    ['eq_ratio', 'Equity ratio', 'Balance sheet', '%', 5, 40, null],
+    ['div_yield', 'Dividend yield', 'Payout', '%', 0.5, 3, null],
+    ['payout', 'Payout ratio', 'Payout', '%', 5, null, 70],
+    ['div_cagr5', 'Dividend growth', 'Payout', '%', 1, 5, null],
+    ['div_streak', 'Consecutive increases', 'Payout', 'years', 1, 5, null],
+    ['bb_yield', 'Buyback yield', 'Payout', '%', 0.5, 2, null],
+    ['pay_yield', 'Shareholder yield', 'Payout', '%', 0.5, 4, null],
+    ['magic12', 'Magic Number 12', 'Payout', '', 1, 12, null, { lo: 'minMagic12' }],
+    ['sh_chg5', 'Change in share count', 'Payout', '%', 1, null, 0],
+    ['rsi_w', 'Weekly RSI', 'Price and technicals', '', 1, null, 30, { hi: 'maxRsiW' }],
+    ['rsi_d', 'Daily RSI', 'Price and technicals', '', 1, null, 30],
+    ['sma200w_dist', 'Distance to the 200-week average', 'Price and technicals', '%', 5, null, -20, { hi: 'below200', under: '200-week average' }],
+    ['sma50w_dist', 'Distance to the 50-week average', 'Price and technicals', '%', 5, null, -20, { hi: 'below50', under: '50-week average' }],
+    ['sma100d_dist', 'Distance to the 100-day average', 'Price and technicals', '%', 5, null, -20, { hi: 'below100', under: '100-day average' }],
+    ['hi52_dist', 'Distance to the 52-week high', 'Price and technicals', '%', 5, null, -30, { under: '52-week high' }],
+    ['lo52_dist', 'Distance to the 52-week low', 'Price and technicals', '%', 5, null, 10],
+    ['chg_1d', 'Change from the previous day', 'Price and technicals', '%', 1, null, -5],
+    ['chg_1m', 'Change over one month', 'Price and technicals', '%', 5, null, -15],
+    ['chg_1y', 'Change over one year', 'Price and technicals', '%', 5, null, -30],
+    ['mcap_usd', 'Market cap', 'Size', '$bn', 1, 1, null, { scale: 1e9 }],
+    ['rec_mean', 'Analyst recommendation', 'Size', '', 0.1, null, 2]
   ].map(function (m) {
     var x = m[7] || {};
     return { key: m[0], name: m[1], group: m[2], unit: m[3], step: m[4], start: [m[5], m[6]], lo: x.lo || '', hi: x.hi || '', pos: !!x.pos, under: x.under || '', scale: x.scale || 1 };
@@ -71,32 +72,35 @@
   METRICS.forEach(function (m) { METRIC[m.key] = m; });
 
   var FV_METHODS = [
-    ['fv', 'Median aller Methoden'], ['fv_pe', 'Gewinn'], ['fv_ebit', 'EBIT'],
-    ['fv_ocf', 'Operativer Cashflow'], ['fv_fcf', 'Free Cashflow'], ['fv_dcf', 'DCF']
+    ['fv', 'Median of all methods'], ['fv_pe', 'Net income'], ['fv_ebit', 'EBIT'],
+    ['fv_ocf', 'Operating cash flow'], ['fv_fcf', 'Free cash flow'], ['fv_dcf', 'DCF']
   ];
 
   /* Regionen und Länder der Börse (ISO-Kürzel), wie sie die Aktienliste führt. */
   var REGIONS = [
-    ['Nordamerika', ['US', 'CA']],
-    ['Europa', ['GB', 'FR', 'DE', 'CH', 'NL', 'SE', 'DK', 'ES', 'IT', 'FI', 'NO', 'BE', 'AT', 'IE', 'PT', 'PL', 'GR', 'HU', 'CZ', 'RO', 'IS', 'LU']],
+    ['North America', ['US', 'CA']],
+    ['Europe', ['GB', 'FR', 'DE', 'CH', 'NL', 'SE', 'DK', 'ES', 'IT', 'FI', 'NO', 'BE', 'AT', 'IE', 'PT', 'PL', 'GR', 'HU', 'CZ', 'RO', 'IS', 'LU']],
     ['Japan', ['JP']],
-    ['China und Hongkong', ['CN', 'HK']],
-    ['Asien-Pazifik', ['IN', 'KR', 'TW', 'AU', 'SG', 'MY', 'TH', 'ID', 'PH', 'NZ', 'VN', 'PK']],
-    ['Lateinamerika', ['BR', 'MX', 'CL', 'CO']],
-    ['Naher Osten und Afrika', ['SA', 'AE', 'QA', 'KW', 'IL', 'TR', 'ZA', 'EG']]
+    ['China and Hong Kong', ['CN', 'HK']],
+    ['Asia-Pacific', ['IN', 'KR', 'TW', 'AU', 'SG', 'MY', 'TH', 'ID', 'PH', 'NZ', 'VN', 'PK']],
+    ['Latin America', ['BR', 'MX', 'CL', 'CO']],
+    ['Middle East and Africa', ['SA', 'AE', 'QA', 'KW', 'IL', 'TR', 'ZA', 'EG']]
   ];
   var COUNTRY = {
-    US: 'USA', CA: 'Kanada', GB: 'Großbritannien', FR: 'Frankreich', DE: 'Deutschland', CH: 'Schweiz', NL: 'Niederlande', SE: 'Schweden',
-    DK: 'Dänemark', ES: 'Spanien', IT: 'Italien', FI: 'Finnland', NO: 'Norwegen', BE: 'Belgien', AT: 'Österreich', IE: 'Irland', PT: 'Portugal',
-    PL: 'Polen', GR: 'Griechenland', HU: 'Ungarn', CZ: 'Tschechien', RO: 'Rumänien', IS: 'Island', LU: 'Luxemburg', JP: 'Japan', CN: 'China',
-    HK: 'Hongkong', IN: 'Indien', KR: 'Südkorea', TW: 'Taiwan', AU: 'Australien', SG: 'Singapur', MY: 'Malaysia', TH: 'Thailand', ID: 'Indonesien',
-    PH: 'Philippinen', NZ: 'Neuseeland', VN: 'Vietnam', PK: 'Pakistan', BR: 'Brasilien', MX: 'Mexiko', CL: 'Chile', CO: 'Kolumbien',
-    SA: 'Saudi-Arabien', AE: 'Vereinigte Arabische Emirate', QA: 'Katar', KW: 'Kuwait', IL: 'Israel', TR: 'Türkei', ZA: 'Südafrika', EG: 'Ägypten'
+    US: 'USA', CA: 'Canada', GB: 'United Kingdom', FR: 'France', DE: 'Germany', CH: 'Switzerland', NL: 'Netherlands', SE: 'Sweden',
+    DK: 'Denmark', ES: 'Spain', IT: 'Italy', FI: 'Finland', NO: 'Norway', BE: 'Belgium', AT: 'Austria', IE: 'Ireland', PT: 'Portugal',
+    PL: 'Poland', GR: 'Greece', HU: 'Hungary', CZ: 'Czechia', RO: 'Romania', IS: 'Iceland', LU: 'Luxembourg', JP: 'Japan', CN: 'China',
+    HK: 'Hong Kong', IN: 'India', KR: 'South Korea', TW: 'Taiwan', AU: 'Australia', SG: 'Singapore', MY: 'Malaysia', TH: 'Thailand', ID: 'Indonesia',
+    PH: 'Philippines', NZ: 'New Zealand', VN: 'Vietnam', PK: 'Pakistan', BR: 'Brazil', MX: 'Mexico', CL: 'Chile', CO: 'Colombia',
+    SA: 'Saudi Arabia', AE: 'United Arab Emirates', QA: 'Qatar', KW: 'Kuwait', IL: 'Israel', TR: 'Turkey', ZA: 'South Africa', EG: 'Egypt'
   };
+  /* So hießen die Regionen, bevor das Dashboard englisch wurde: Alte Links und gespeicherte Suchen gelten weiter. */
+  var OLD_REGION = { Nordamerika: 'North America', Europa: 'Europe', 'China und Hongkong': 'China and Hong Kong', 'Asien-Pazifik': 'Asia-Pacific',
+    Lateinamerika: 'Latin America', 'Naher Osten und Afrika': 'Middle East and Africa', 'Übrige': 'Other' };
   var REGION_OF = {};
   REGIONS.forEach(function (r) { r[1].forEach(function (c) { REGION_OF[c] = r[0]; }); });
   function ctryOf(row) { return row.ctry || 'US'; }
-  function regionOf(row) { return REGION_OF[ctryOf(row)] || 'Übrige'; }
+  function regionOf(row) { return REGION_OF[ctryOf(row)] || 'Other'; }
   function countryName(code) { return COUNTRY[code] || code || ''; }
 
   /* Währung: Zeichen für die geläufigen, sonst das Kürzel. Londoner Kurse stehen in Pence. */
@@ -108,8 +112,8 @@
     return curSym(code);
   }
   /* Ausgeschrieben für Bildunterschriften: »in Pence« liest sich besser als »in p«. */
-  var CUR_WORD = { GBp: 'Pence', GBX: 'Pence', ZAc: 'Rand-Cent', ZAC: 'Rand-Cent', ILA: 'Agorot', KWF: 'Fils' };
-  function curWord(row) { return CUR_WORD[row.cur] || curOf(row) || 'Kurswährung'; }
+  var CUR_WORD = { GBp: 'pence', GBX: 'pence', ZAc: 'rand cents', ZAC: 'rand cents', ILA: 'agorot', KWF: 'fils' };
+  function curWord(row) { return CUR_WORD[row.cur] || curOf(row) || 'price currency'; }
 
   /* latest.json führt die Zeilen als Tabelle (Spaltennamen einmal, dann Werte); ältere Stände als Liste von Objekten. */
   function unpack(data) {
@@ -344,7 +348,7 @@
       try { v = decodeURIComponent(i < 0 ? '' : part.slice(i + 1)); } catch (e) { return; }
       if (k === 'q') f.q = v;
       else if (k === 'liste') { if (v === 'S' || v === 'W' || v === 'A') f.liste = v; }
-      else if (k === 'region') f.region = v;
+      else if (k === 'region') f.region = OLD_REGION[v] || v;
       else if (k === 'land') f.land = v;
       else if (k === 'sector') f.sector = v;
       else if (k === 'sig') f.signals = v.split(',').filter(Boolean);
@@ -384,18 +388,18 @@
     return { old: old.join('&'), ext: ext.join('&') };
   }
 
-  /* Zahlen im deutschen Format. Fehlende Werte als Halbgeviertstrich. */
+  /* Zahlen im englischen Format. Fehlende Werte als Halbgeviertstrich. */
   function fmt(x, digits) {
     var v = num(x);
     if (v === null) return '–';
     var d = digits === undefined ? 1 : digits;
-    return v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+    return v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
   }
   function fmtPct(x, digits, signed) {
     var v = num(x);
     if (v === null) return '–';
     var s = fmt(v, digits === undefined ? 1 : digits);
-    return (signed && v > 0 ? '+' : '') + s + '\u00a0%';        // geschütztes Leerzeichen: das Prozentzeichen rutscht nie allein in die nächste Zeile
+    return (signed && v > 0 ? '+' : '') + s + '%';
   }
   function fmtPrice(x) {
     var v = num(x);
@@ -406,15 +410,28 @@
     var v = num(x);
     if (v === null) return '–';
     var a = Math.abs(v);
-    if (a >= 1e12) return fmt(v / 1e12, 2) + ' Bio.';
-    if (a >= 1e9) return fmt(v / 1e9, 1) + ' Mrd.';
-    if (a >= 1e6) return fmt(v / 1e6, 0) + ' Mio.';
+    if (a >= 1e12) return fmt(v / 1e12, 2) + 'tn';
+    if (a >= 1e9) return fmt(v / 1e9, 1) + 'bn';
+    if (a >= 1e6) return fmt(v / 1e6, 0) + 'm';
     return fmt(v, 0);
+  }
+  /* Betrag mit Währung: Zeichen stehen davor ($187.50), Kürzel und Pence dahinter (1,250 CHF, 843 p). */
+  function money(text, cur) {
+    if (!cur || text === '–') return text;
+    return /^[$€£¥]$/.test(cur) ? text.replace(/^[-−]?/, function (sign) { return sign + cur; }) : text + '\u00a0' + cur;
+  }
+  /* Einheit einer Achse: „$bn“, „bn CHF“ */
+  function moneyUnit(name, cur) { return /^[$€£¥]$/.test(cur) ? cur + name : name + (name && cur ? ' ' : '') + cur; }
+  /* 2026-12-27 → 27 Dec 2026: Der ausgeschriebene Monat ist in jedem Land eindeutig. */
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function fmtDate(iso, short) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+    return m && MONTHS[m[2] - 1] ? Number(m[3]) + ' ' + MONTHS[m[2] - 1] + (short ? '' : ' ' + m[1]) : '';
   }
   function ageText(age, weekly) {
     if (age === null || age === undefined) return '';
-    if (weekly) return age === 0 ? 'in der laufenden Woche' : age === 1 ? 'in der Vorwoche' : 'vor ' + age + ' Wochen';
-    return age === 0 ? 'am letzten Handelstag' : age === 1 ? 'vor 1 Handelstag' : 'vor ' + age + ' Handelstagen';
+    if (weekly) return age === 0 ? 'in the current week' : age === 1 ? 'in the previous week' : age + ' weeks ago';
+    return age === 0 ? 'on the last trading day' : age === 1 ? '1 trading day ago' : age + ' trading days ago';
   }
 
   /* ── Vergleichsgruppe: Aktien derselben Branche, bei zu wenigen der Sektor ── */
@@ -432,9 +449,9 @@
   function peersOf(row, rows) {
     function withData(list) { return list.filter(function (r) { return r.hist_years > 0; }).length; }
     var own = row.peer ? rows.filter(function (r) { return r !== row && r.peer === row.peer; }) : [];
-    if (withData(own) >= PEER_MIN) return { basis: 'Branche', name: row.peer, rows: own };
+    if (withData(own) >= PEER_MIN) return { basis: 'Industry', name: row.peer, rows: own };
     var sec = row.sector ? rows.filter(function (r) { return r !== row && r.sector === row.sector; }) : [];
-    if (withData(sec) >= PEER_MIN) return { basis: 'Sektor', name: row.sector, rows: sec };
+    if (withData(sec) >= PEER_MIN) return { basis: 'Sector', name: row.sector, rows: sec };
     return { basis: null, name: '', rows: [] };
   }
   /* Die größten Aktien der Gruppe nach Gewicht im ETF; ohne Gewicht (nur im S&P 500) nach Börsenwert hintenan. */
@@ -448,12 +465,12 @@
   /* Rang der Rentabilität: ROCE, ersatzweise Eigenkapitalrendite (Banken haben kein ROCE). */
   function profitRank(r) { return num(r.rk_roce) !== null ? r.rk_roce : num(r.rk_roe); }
   var AXES = [
-    { key: 'ax_val', name: 'Bewertung', rank: function (r) { return num(r.rk_val); } },
-    { key: 'ax_grf', name: 'Wachstum erwartet', lines: ['Wachstum', 'erwartet'], rank: function (r) { return num(r.rk_grf); } },
-    { key: 'ax_gr', name: 'Wachstum bisher', lines: ['Wachstum', 'bisher'], rank: function (r) { return num(r.rk_gr); } },
-    { key: 'ax_prof', name: 'Rentabilität', rank: profitRank },
-    { key: 'ax_bal', name: 'Bilanz', rank: function (r) { return num(r.rk_bal); } },
-    { key: 'ax_pay', name: 'Ausschüttung', lines: ['Aus-', 'schüttung'], rank: function (r) { return num(r.rk_pay); } }
+    { key: 'ax_val', name: 'Valuation', rank: function (r) { return num(r.rk_val); } },
+    { key: 'ax_grf', name: 'Expected growth', lines: ['Expected', 'growth'], rank: function (r) { return num(r.rk_grf); } },
+    { key: 'ax_gr', name: 'Past growth', lines: ['Past', 'growth'], rank: function (r) { return num(r.rk_gr); } },
+    { key: 'ax_prof', name: 'Profitability', rank: profitRank },
+    { key: 'ax_bal', name: 'Balance sheet', lines: ['Balance', 'sheet'], rank: function (r) { return num(r.rk_bal); } },
+    { key: 'ax_pay', name: 'Payout', rank: function (r) { return num(r.rk_pay); } }
   ];
   function radarValues(row) { return AXES.map(function (a) { return a.rank(row); }); }
   function radarMedian(rows) { return AXES.map(function (a) { var m = medianOf(rows, a.rank, 5); return m === null ? null : Math.round(m); }); }
@@ -463,37 +480,37 @@
     var plus = [], minus = [], fin = r.sector === 'Financials';
     function p(v, d) { return fmtPct(v, d === undefined ? 0 : d); }
     var up = num(r.upside), g = num(r.eps_fc), nd = num(r.nd_ebit), q = num(r.quality), ret = fin ? num(r.roe) : (num(r.roce) !== null ? num(r.roce) : num(r.roe));
-    var retName = fin || num(r.roce) === null ? 'Eigenkapitalrendite' : 'ROCE', pm = peer || {};
+    var retName = fin || num(r.roce) === null ? 'Return on equity' : 'ROCE', pm = peer || {};
     if (up !== null && (r.fv_n || 0) >= 2) {
-      if (up >= 20) plus.push('Kurs ' + p(up) + ' unter dem Fair Value (Median aus ' + r.fv_n + ' Methoden)');
-      else if (up <= -20) minus.push('Kurs ' + p(-up) + ' über dem Fair Value (Median aus ' + r.fv_n + ' Methoden)');
+      if (up >= 20) plus.push('Fair value ' + p(up) + ' above the price (median of ' + r.fv_n + ' methods)');
+      else if (up <= -20) minus.push('Fair value ' + p(-up) + ' below the price (median of ' + r.fv_n + ' methods)');
     }
     if (g !== null) {
-      if (g >= 10) plus.push('Gewinn je Aktie soll laut Schätzungen um ' + p(g) + ' pro Jahr wachsen');
-      else if (g < 0) minus.push('Gewinn je Aktie soll laut Schätzungen sinken (' + fmtPct(g, 0, true) + ' pro Jahr)');
+      if (g >= 10) plus.push('Earnings per share expected to grow by ' + p(g) + ' per year');
+      else if (g < 0) minus.push('Earnings per share expected to shrink (' + fmtPct(g, 0, true) + ' per year)');
     }
     if (ret !== null) {
-      var branch = num(pm[retName === 'ROCE' ? 'roce' : 'roe']) !== null ? ', Branche ' + p(pm[retName === 'ROCE' ? 'roce' : 'roe']) : '';
+      var branch = num(pm[retName === 'ROCE' ? 'roce' : 'roe']) !== null ? ', industry ' + p(pm[retName === 'ROCE' ? 'roce' : 'roe']) : '';
       if (ret >= 15) plus.push(retName + ' ' + p(ret) + branch);
-      else if (ret < 8) minus.push('Niedrige Kapitalrendite: ' + retName + ' ' + p(ret) + branch);
+      else if (ret < 8) minus.push('Low return on capital: ' + retName + ' ' + p(ret) + branch);
     }
     if (nd !== null && !fin) {
-      if (nd <= 0) plus.push('Mehr Liquidität als Schulden');
-      else if (nd <= 1) plus.push('Kaum Schulden: Nettoschulden beim ' + fmt(nd) + '-Fachen des EBIT');
-      else if (nd > 4) minus.push('Hohe Schulden: Nettoschulden beim ' + fmt(nd) + '-Fachen des EBIT');
+      if (nd <= 0) plus.push('More cash than debt');
+      else if (nd <= 1) plus.push('Hardly any debt: net debt is ' + fmt(nd) + ' times EBIT');
+      else if (nd > 4) minus.push('High debt: net debt is ' + fmt(nd) + ' times EBIT');
     }
     if (q !== null) {
-      if (q >= 7) plus.push('Qualitätsscore ' + q + ' von 10');
-      else if (q <= 3 && (r.q_n || 0) >= 8) minus.push('Qualitätsscore nur ' + q + ' von 10');
+      if (q >= 7) plus.push('Quality score ' + q + ' of 10');
+      else if (q <= 3 && (r.q_n || 0) >= 8) minus.push('Quality score only ' + q + ' of 10');
     }
-    if (num(r.div_streak) !== null && r.div_streak >= 5) plus.push('Dividende ' + r.div_streak + ' Jahre in Folge erhöht');
-    if (num(r.payout) !== null && r.payout > 100) minus.push('Dividende höher als der Gewinn (Ausschüttungsquote ' + p(r.payout) + ')');
+    if (num(r.div_streak) !== null && r.div_streak >= 5) plus.push('Dividend raised ' + r.div_streak + ' years in a row');
+    if (num(r.payout) !== null && r.payout > 100) minus.push('Dividend higher than earnings (payout ratio ' + p(r.payout) + ')');
     var pe = num(r.fpe1), ppe = num(pm.fpe1);
     if (pe !== null && pe > 0 && ppe !== null && ppe > 0) {
-      if (pe <= ppe * 0.8) plus.push('Erwartetes KGV ' + fmt(pe) + ', Branche ' + fmt(ppe));
-      else if (pe >= ppe * 1.5) minus.push('Erwartetes KGV ' + fmt(pe) + ', Branche ' + fmt(ppe));
+      if (pe <= ppe * 0.8) plus.push('Forward P/E ' + fmt(pe) + ', industry ' + fmt(ppe));
+      else if (pe >= ppe * 1.5) minus.push('Forward P/E ' + fmt(pe) + ', industry ' + fmt(ppe));
     }
-    if (num(r.sh_chg5) !== null && r.sh_chg5 >= 5) minus.push('Aktienzahl in fünf Jahren um ' + p(r.sh_chg5) + ' gestiegen (Verwässerung)');
+    if (num(r.sh_chg5) !== null && r.sh_chg5 >= 5) minus.push('Share count up ' + p(r.sh_chg5) + ' in five years (dilution)');
     return { plus: plus.slice(0, 5), minus: minus.slice(0, 5) };
   }
 
@@ -513,7 +530,7 @@
   return {
     DEFAULT_FILTER: DEFAULT_FILTER, FV_METHODS: FV_METHODS, upsideFor: upsideFor, value: value, matches: matches,
     sortRows: sortRows, activeCount: activeCount, encodeState: encodeState, decodeState: decodeState,
-    fmt: fmt, fmtPct: fmtPct, fmtPrice: fmtPrice, fmtBig: fmtBig, ageText: ageText, toCsv: toCsv,
+    fmt: fmt, fmtPct: fmtPct, fmtPrice: fmtPrice, fmtBig: fmtBig, money: money, moneyUnit: moneyUnit, fmtDate: fmtDate, ageText: ageText, toCsv: toCsv,
     REGIONS: REGIONS, regionOf: regionOf, ctryOf: ctryOf, countryName: countryName, curSym: curSym, curOf: curOf, curWord: curWord,
     unpack: unpack, fileKey: fileKey, yahooSymbol: yahooSymbol, tvSymbol: tvSymbol,
     median: median, medianOf: medianOf, peersOf: peersOf, largest: largest, AXES: AXES, radarValues: radarValues, radarMedian: radarMedian,

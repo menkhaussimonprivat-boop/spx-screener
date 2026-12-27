@@ -26,23 +26,23 @@ def _normalise(df: pd.DataFrame) -> pd.DataFrame:
 
 
 REGIONS = {
-    "Nordamerika": ["US", "CA"],
-    "Europa": ["GB", "FR", "DE", "CH", "NL", "SE", "DK", "ES", "IT", "FI", "NO", "BE", "AT", "IE", "PT", "PL", "GR", "HU", "CZ", "RO", "IS", "LU"],
+    "North America": ["US", "CA"],
+    "Europe": ["GB", "FR", "DE", "CH", "NL", "SE", "DK", "ES", "IT", "FI", "NO", "BE", "AT", "IE", "PT", "PL", "GR", "HU", "CZ", "RO", "IS", "LU"],
     "Japan": ["JP"],
-    "China und Hongkong": ["CN", "HK"],
-    "Asien-Pazifik": ["IN", "KR", "TW", "AU", "SG", "MY", "TH", "ID", "PH", "NZ", "VN", "PK"],
-    "Lateinamerika": ["BR", "MX", "CL", "CO"],
-    "Naher Osten und Afrika": ["SA", "AE", "QA", "KW", "IL", "TR", "ZA", "EG"],
+    "China and Hong Kong": ["CN", "HK"],
+    "Asia-Pacific": ["IN", "KR", "TW", "AU", "SG", "MY", "TH", "ID", "PH", "NZ", "VN", "PK"],
+    "Latin America": ["BR", "MX", "CL", "CO"],
+    "Middle East and Africa": ["SA", "AE", "QA", "KW", "IL", "TR", "ZA", "EG"],
 }
 REGION_OF = {c: r for r, cs in REGIONS.items() for c in cs}
 COUNTRY = {
-    "US": "USA", "CA": "Kanada", "GB": "Großbritannien", "FR": "Frankreich", "DE": "Deutschland", "CH": "Schweiz", "NL": "Niederlande",
-    "SE": "Schweden", "DK": "Dänemark", "ES": "Spanien", "IT": "Italien", "FI": "Finnland", "NO": "Norwegen", "BE": "Belgien", "AT": "Österreich",
-    "IE": "Irland", "PT": "Portugal", "PL": "Polen", "GR": "Griechenland", "HU": "Ungarn", "CZ": "Tschechien", "RO": "Rumänien", "IS": "Island",
-    "LU": "Luxemburg", "JP": "Japan", "CN": "China", "HK": "Hongkong", "IN": "Indien", "KR": "Südkorea", "TW": "Taiwan", "AU": "Australien",
-    "SG": "Singapur", "MY": "Malaysia", "TH": "Thailand", "ID": "Indonesien", "PH": "Philippinen", "NZ": "Neuseeland", "VN": "Vietnam",
-    "PK": "Pakistan", "BR": "Brasilien", "MX": "Mexiko", "CL": "Chile", "CO": "Kolumbien", "SA": "Saudi-Arabien",
-    "AE": "Vereinigte Arabische Emirate", "QA": "Katar", "KW": "Kuwait", "IL": "Israel", "TR": "Türkei", "ZA": "Südafrika", "EG": "Ägypten",
+    "US": "USA", "CA": "Canada", "GB": "United Kingdom", "FR": "France", "DE": "Germany", "CH": "Switzerland", "NL": "Netherlands",
+    "SE": "Sweden", "DK": "Denmark", "ES": "Spain", "IT": "Italy", "FI": "Finland", "NO": "Norway", "BE": "Belgium", "AT": "Austria",
+    "IE": "Ireland", "PT": "Portugal", "PL": "Poland", "GR": "Greece", "HU": "Hungary", "CZ": "Czechia", "RO": "Romania", "IS": "Iceland",
+    "LU": "Luxembourg", "JP": "Japan", "CN": "China", "HK": "Hong Kong", "IN": "India", "KR": "South Korea", "TW": "Taiwan", "AU": "Australia",
+    "SG": "Singapore", "MY": "Malaysia", "TH": "Thailand", "ID": "Indonesia", "PH": "Philippines", "NZ": "New Zealand", "VN": "Vietnam",
+    "PK": "Pakistan", "BR": "Brazil", "MX": "Mexico", "CL": "Chile", "CO": "Colombia", "SA": "Saudi Arabia",
+    "AE": "United Arab Emirates", "QA": "Qatar", "KW": "Kuwait", "IL": "Israel", "TR": "Turkey", "ZA": "South Africa", "EG": "Egypt",
 }
 CUR_SYM = {"USD": "$", "EUR": "€", "GBP": "£", "GBp": "p", "GBX": "p", "JPY": "¥"}
 

@@ -8,7 +8,7 @@
   'use strict';
 
   var KEY = 'screener-trades', MAX_WORDS = 20000;
-  var TEXTS = [['technicals', 'Technicals'], ['fundamentals', 'Fundamentals'], ['hypothese', 'Hypothese'], ['invalidation', 'Invalidation']];
+  var TEXTS = [['technicals', 'Technicals'], ['fundamentals', 'Fundamentals'], ['hypothese', 'Hypothesis'], ['invalidation', 'Invalidation']];
   var FIELDS = ['seite', 'symbol', 'name', 'menge', 'preis', 'waehrung', 'gebuehr', 'datum', 'zeit', 'technicals', 'fundamentals', 'hypothese', 'invalidation', 'original'];
   var SYMBOL = /^[A-Z0-9^][A-Z0-9.\-=^&_]{0,23}$/, ISIN = /^[A-Z]{2}[A-Z0-9]{9}\d$/;       /* ISIN statt Kürzel: Papiere ohne Yahoo-Kurs, z. B. Optionsscheine */
   /* Zwei Notierungen derselben Aktie: Der Trade kann die eine nennen, die Liste „Owned“ die andere. */
@@ -122,12 +122,14 @@
   }
 
   /* ── Eingabe ── */
-  /* Deutsche und englische Schreibweise. 1.234 könnte beides heißen und wird nachgefragt statt geraten. */
+  /* Englische und deutsche Schreibweise. Der Punkt trennt wie überall auf der Seite die Nachkommastellen. 1,234 könnte beides heißen und wird
+     nachgefragt statt geraten, ebenso wird 187,50 verstanden: Auf deutschen Handys zeigt die Zifferntastatur nur das Komma. */
   function number(text) {
     var s = String(text || '').replace(/\s/g, '');
-    if (/^[1-9]\d{0,2}\.\d{3}$/.test(s)) return { error: s + ' ist mehrdeutig. Schreibe ' + s.replace('.', '') + ' oder ' + s.replace('.', ',') + '.' };
-    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) || /^\d+,\d+$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
-    return /^\d+(\.\d+)?$/.test(s) ? { value: Number(s) } : { error: '„' + s + '“ ist keine positive Zahl.' };
+    if (/^[1-9]\d{0,2},\d{3}$/.test(s)) return { error: s + ' is ambiguous. Write ' + s.replace(',', '') + ' or ' + s.replace(',', '.') + '.' };
+    if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s) && /,.*[,.]/.test(s)) s = s.replace(/,/g, '');
+    else if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) && /\..*[,.]/.test(s) || /^\d+,\d+$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+    return /^\d+(\.\d+)?$/.test(s) ? { value: Number(s) } : { error: '“' + s + '” is not a positive number.' };
   }
   function today(now) { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(now || new Date()); }
   /* Angaben aus dem Formular (alles Text) → { values } oder { error, field }. */
@@ -135,26 +137,26 @@
     var v = {}, bad = null;
     function fail(field, error) { if (!bad) bad = { field: field, error: error }; }
     function num(field, label, optional) {
-      if (!String(f[field] || '').trim()) { if (!optional) fail(field, label + ' fehlt.'); v[field] = ''; return; }
+      if (!String(f[field] || '').trim()) { if (!optional) fail(field, label + ' is missing.'); v[field] = ''; return; }
       var n = number(f[field]);
       if (n.error) fail(field, label + ': ' + n.error);
-      else if (!n.value && !optional && !(f.frei && field === 'preis')) fail(field, label + ' muss größer als 0 sein.');
+      else if (!n.value && !optional && !(f.frei && field === 'preis')) fail(field, label + ' has to be greater than 0.');
       v[field] = n.value;
     }
     v.seite = f.seite;
-    if (v.seite !== 'kauf' && v.seite !== 'verkauf') fail('seite', 'Wähle Kauf oder Verkauf.');
+    if (v.seite !== 'kauf' && v.seite !== 'verkauf') fail('seite', 'Choose buy or sell.');
     v.symbol = L.yahooSymbol(String(f.symbol || '').trim().toUpperCase());
-    if (!SYMBOL.test(v.symbol)) fail('symbol', v.symbol ? '„' + v.symbol.slice(0, 32) + '“ ist kein gültiges Kürzel.' : 'Kürzel der Aktie fehlt.');
-    num('menge', 'Stückzahl'); num('preis', 'Preis');
+    if (!SYMBOL.test(v.symbol)) fail('symbol', v.symbol ? '“' + v.symbol.slice(0, 32) + '” is not a valid ticker.' : 'The ticker is missing.');
+    num('menge', 'Number of shares'); num('preis', 'Price');
     v.waehrung = String(f.waehrung || '').trim();
     if (v.waehrung !== 'GBp') v.waehrung = v.waehrung.toUpperCase();
-    if (!/^[A-Za-z]{3}$/.test(v.waehrung)) fail('waehrung', 'Währung als Kürzel, z. B. EUR.');
-    num('gebuehr', 'Gebühr', true);
+    if (!/^[A-Za-z]{3}$/.test(v.waehrung)) fail('waehrung', 'Choose a currency.');
+    num('gebuehr', 'Fee', true);
     v.datum = String(f.datum || '');
-    if (!isDate(v.datum)) fail('datum', 'Datum fehlt.');
-    else if (v.datum > today(now)) fail('datum', 'Das Datum liegt in der Zukunft.');
+    if (!isDate(v.datum)) fail('datum', 'The date is missing.');
+    else if (v.datum > today(now)) fail('datum', 'The date is in the future.');
     v.zeit = String(f.zeit || '').slice(0, 5);
-    if (v.zeit && !isTime(v.zeit)) fail('zeit', 'Uhrzeit als HH:MM.');
+    if (v.zeit && !isTime(v.zeit)) fail('zeit', 'Time as HH:MM.');
     TEXTS.forEach(function (t) { v[t[0]] = String(f[t[0]] || '').trim().slice(0, MAX_WORDS); });
     return bad || { values: v };
   }
@@ -172,7 +174,7 @@
     return { data: sanitize({ trades: d.trades.concat([t]) }), kennung: t.kennung };
   }
   function edit(d, kennung, values) {
-    if (!byKey(d.trades, kennung)) return { data: d, error: 'Diesen Trade gibt es nicht mehr.' };
+    if (!byKey(d.trades, kennung)) return { data: d, error: 'This trade no longer exists.' };
     return { kennung: kennung, data: sanitize({ trades: d.trades.map(function (t) {
       if (t.kennung !== kennung) return t;
       var c = JSON.parse(JSON.stringify(t));

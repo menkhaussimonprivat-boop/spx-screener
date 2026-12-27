@@ -158,15 +158,15 @@ test('neue Bedingungen lassen sich vom Rest der Kurzschrift trennen', () => {
 });
 
 test('Zahlenformat und Altersangaben', () => {
-  assert.equal(L.fmt(1234.56, 1), '1.234,6'.replace('.', L.fmt(1000, 0).charAt(1)));   // Tausendertrenner je nach Umgebung
+  assert.equal(L.fmt(1234.56, 1), '1,234.6');
   assert.equal(L.fmt(null), '–');
-  assert.equal(L.fmtPct(12.34, 1, true), '+12,3\u00a0%');             // geschütztes Leerzeichen vor dem Prozentzeichen
-  assert.equal(L.fmtPct(-3, 0, true).replace('−', '-'), '-3\u00a0%');
-  assert.equal(L.fmtPrice(12.5), '12,50');
-  assert.match(L.fmtBig(3.2e12), /3,20 Bio\./);
-  assert.equal(L.ageText(0, false), 'am letzten Handelstag');
-  assert.equal(L.ageText(1, true), 'in der Vorwoche');
-  assert.equal(L.ageText(3, false), 'vor 3 Handelstagen');
+  assert.equal(L.fmtPct(12.34, 1, true), '+12.3%');
+  assert.equal(L.fmtPct(-3, 0, true).replace('−', '-'), '-3%');
+  assert.equal(L.fmtPrice(12.5), '12.50');
+  assert.match(L.fmtBig(3.2e12), /3\.20tn/);
+  assert.equal(L.ageText(0, false), 'on the last trading day');
+  assert.equal(L.ageText(1, true), 'in the previous week');
+  assert.equal(L.ageText(3, false), '3 trading days ago');
 });
 
 test('CSV-Export maskiert Trennzeichen und Listen', () => {
@@ -191,19 +191,19 @@ test('Filter nach Liste, Region und Land der Börse', () => {
   assert.deepEqual(pickW(F({ liste: 'S' })), ['AAPL', 'AOS', 'MSFT']);
   assert.deepEqual(pickW(F({ liste: 'W' })), ['AAPL', '7203.T', 'SHEL.L', 'SAP.DE', 'MSFT', '6501.T']);
   assert.deepEqual(pickW(F({ liste: 'A' })), ['MSFT', '6501.T', '3657.T']);
-  assert.deepEqual(pickW(F({ region: 'Europa' })), ['SHEL.L', 'SAP.DE']);
-  assert.deepEqual(pickW(F({ region: 'Nordamerika' })), ['AAPL', 'AOS', 'MSFT']);
+  assert.deepEqual(pickW(F({ region: 'Europe' })), ['SHEL.L', 'SAP.DE']);
+  assert.deepEqual(pickW(F({ region: 'North America' })), ['AAPL', 'AOS', 'MSFT']);
   assert.deepEqual(pickW(F({ land: 'JP' })), ['7203.T', '6501.T', '3657.T']);
-  assert.deepEqual(pickW(F({ liste: 'S', region: 'Europa' })), []);
+  assert.deepEqual(pickW(F({ liste: 'S', region: 'Europe' })), []);
   assert.equal(L.activeCount(F({ liste: 'W', land: 'JP' })), 2);
-  assert.equal(L.regionOf({ ctry: 'XX' }), 'Übrige');
-  assert.equal(L.countryName('AT'), 'Österreich');
+  assert.equal(L.regionOf({ ctry: 'XX' }), 'Other');
+  assert.equal(L.countryName('AT'), 'Austria');
 });
 
 test('Liste, Region und Land stehen in der Adresszeile', () => {
-  const s = { filter: F({ liste: 'W', region: 'Asien-Pazifik', land: 'IN' }), view: 'signale', sortKey: null, sortDir: 'desc' };
+  const s = { filter: F({ liste: 'W', region: 'Asia-Pacific', land: 'IN' }), view: 'signale', sortKey: null, sortDir: 'desc' };
   const back = L.decodeState(L.encodeState(s));
-  assert.deepEqual([back.filter.liste, back.filter.region, back.filter.land], ['W', 'Asien-Pazifik', 'IN']);
+  assert.deepEqual([back.filter.liste, back.filter.region, back.filter.land], ['W', 'Asia-Pacific', 'IN']);
   assert.equal(L.decodeState('liste=X').filter.liste, '');                                  // unbekannter Wert wird ignoriert
   assert.equal(L.decodeState('liste=A').filter.liste, 'A');                                 // All-Cap-Liste
 });
@@ -259,14 +259,14 @@ test('Vergleichsgruppe: Branche, bei zu wenigen Aktien der Sektor, sonst keine',
   const lone = peerRow('X', 'Sonstiges', 'Sonstige');
   const all = soft.concat(chips, [lone]);
   const a = L.peersOf(soft[0], all);
-  assert.deepStrictEqual([a.basis, a.name, a.rows.length], ['Branche', 'Software', 8]);
+  assert.deepStrictEqual([a.basis, a.name, a.rows.length], ['Industry', 'Software', 8]);
   assert.ok(a.rows.indexOf(soft[0]) < 0);                                 // die Aktie selbst zählt nicht mit
   const b = L.peersOf(chips[0], all);
-  assert.deepStrictEqual([b.basis, b.name, b.rows.length], ['Sektor', 'Tech', 11]);
+  assert.deepStrictEqual([b.basis, b.name, b.rows.length], ['Sector', 'Tech', 11]);
   assert.deepStrictEqual(L.peersOf(lone, all), { basis: null, name: '', rows: [] });
   const noData = soft.map((r) => Object.assign({}, r, { hist_years: 0 }));
   assert.strictEqual(L.peersOf(noData[0], noData).basis, null);           // Aktien ohne Bilanzdaten tragen keinen Vergleich
-  assert.strictEqual(L.peersOf(peerRow('Y', '', 'Tech'), all).basis, 'Sektor');
+  assert.strictEqual(L.peersOf(peerRow('Y', '', 'Tech'), all).basis, 'Sector');
 });
 
 test('die größten der Gruppe: nach Gewicht im ETF, ohne Gewicht nach Börsenwert dahinter', () => {
@@ -277,7 +277,7 @@ test('die größten der Gruppe: nach Gewicht im ETF, ohne Gewicht nach Börsenwe
 });
 
 test('Spinnennetz: sechs Ränge je Aktie, Rentabilität nimmt ersatzweise die Eigenkapitalrendite', () => {
-  assert.deepStrictEqual(L.AXES.map((a) => a.name), ['Bewertung', 'Wachstum erwartet', 'Wachstum bisher', 'Rentabilität', 'Bilanz', 'Ausschüttung']);
+  assert.deepStrictEqual(L.AXES.map((a) => a.name), ['Valuation', 'Expected growth', 'Past growth', 'Profitability', 'Balance sheet', 'Payout']);
   const r = { rk_val: 73, rk_grf: 68, rk_gr: 96, rk_roce: 42, rk_roe: 60, rk_bal: 56, rk_pay: 23 };
   assert.deepStrictEqual(L.radarValues(r), [73, 68, 96, 42, 56, 23]);
   assert.deepStrictEqual(L.radarValues({ rk_roe: 60 }), [null, null, null, 60, null, null]);       // Bank: kein ROCE
@@ -291,15 +291,15 @@ test('Stärken und Risiken nach festen Schwellen', () => {
   const t = L.takeaways(strong, { roce: 14, fpe1: 20 });
   assert.deepStrictEqual(t.minus, []);
   assert.strictEqual(t.plus.length, 5);                                   // höchstens fünf je Seite
-  assert.ok(t.plus[0].startsWith('Kurs 35') && t.plus[0].includes('unter dem Fair Value (Median aus 4 Methoden)'));
-  assert.ok(t.plus[2].startsWith('ROCE 22') && t.plus[2].includes('Branche 14'));
+  assert.ok(t.plus[0] === 'Fair value 35% above the price (median of 4 methods)');
+  assert.ok(t.plus[2] === 'ROCE 22%, industry 14%');
   const weak = { upside: -40, fv_n: 3, eps_fc: -6, roce: 4, nd_ebit: 5.2, quality: 2, q_n: 10, payout: 130, fpe1: 45, sh_chg5: 12, sector: 'Industrials' };
   const u = L.takeaways(weak, { fpe1: 20 });
   assert.deepStrictEqual(u.plus, []);
   assert.strictEqual(u.minus.length, 5);
-  assert.ok(u.minus[0].includes('über dem Fair Value') && u.minus[1].includes('sinken') && u.minus[2].startsWith('Niedrige Kapitalrendite') && u.minus[3].startsWith('Hohe Schulden'));
+  assert.ok(u.minus[0].startsWith('Fair value 40% below the price') && u.minus[1].includes('shrink') && u.minus[2].startsWith('Low return on capital') && u.minus[3].startsWith('High debt'));
   const bank = L.takeaways({ roe: 16, roce: null, nd_ebit: 9, sector: 'Financials', upside: 50, fv_n: 1 }, { roe: 10 });
-  assert.ok(bank.plus.length === 1 && /^Eigenkapitalrendite 16\s%, Branche 10\s%$/.test(bank.plus[0]));   // Banken: Schulden zählen nicht, ein Fair Value aus einer Methode auch nicht
+  assert.ok(bank.plus.length === 1 && bank.plus[0] === 'Return on equity 16%, industry 10%');   // Banken: Schulden zählen nicht, ein Fair Value aus einer Methode auch nicht
   assert.deepStrictEqual(bank.minus, []);
   assert.deepStrictEqual(L.takeaways({}, null), { plus: [], minus: [] });
   const foreign = L.takeaways({ quality: 3, q_n: 6 }, {});

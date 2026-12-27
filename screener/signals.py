@@ -16,22 +16,22 @@ NAN = float("nan")
 
 # Code, Bezeichnung, Gruppe. Reihenfolge = Reihenfolge im Dashboard.
 SIGNALS: list[tuple[str, str, str]] = [
-    ("vh_s1_w", "Hole im fallenden blauen Band (S1), Woche", "VH-System"),
-    ("vh_step_w", "Leiter-Stufe S2–S4, Woche", "VH-System"),
-    ("vh_up_w", "Schluss über Hole, Woche", "VH-System"),
-    ("sweep_w", "Sweep unter Tief, Woche", "VH-System"),
-    ("vh_s1_d", "Hole im fallenden blauen Band (S1), Tag", "VH-System"),
-    ("vh_step_d", "Leiter-Stufe S2–S4, Tag", "VH-System"),
-    ("vh_up_d", "Schluss über Hole, Tag", "VH-System"),
-    ("sweep_d", "Sweep unter Tief, Tag", "VH-System"),
-    ("rsi_div_w", "RSI-Divergenz, Woche", "RSI"),
-    ("rsi_div_d", "RSI-Divergenz, Tag", "RSI"),
-    ("rsi_w_os", "Wochen-RSI unter {rsi:g}", "RSI"),
-    ("u_sma200w", "{pct:g} % unter SMA 200 Wochen", "Durchschnitte"),
-    ("u_sma50w", "{pct:g} % unter SMA 50 Wochen", "Durchschnitte"),
-    ("u_sma100d", "{pct:g} % unter SMA 100 Tage", "Durchschnitte"),
-    ("capit_w", "Kapitulations-Volumen, Woche", "Volumen"),
-    ("capit_d", "Kapitulations-Volumen, Tag", "Volumen"),
+    ("vh_s1_w", "Hole in the falling blue band (S1), weekly", "VH system"),
+    ("vh_step_w", "Ladder step S2–S4, weekly", "VH system"),
+    ("vh_up_w", "Close above the hole, weekly", "VH system"),
+    ("sweep_w", "Sweep below a low, weekly", "VH system"),
+    ("vh_s1_d", "Hole in the falling blue band (S1), daily", "VH system"),
+    ("vh_step_d", "Ladder step S2–S4, daily", "VH system"),
+    ("vh_up_d", "Close above the hole, daily", "VH system"),
+    ("sweep_d", "Sweep below a low, daily", "VH system"),
+    ("rsi_div_w", "RSI divergence, weekly", "RSI"),
+    ("rsi_div_d", "RSI divergence, daily", "RSI"),
+    ("rsi_w_os", "Weekly RSI below {rsi:g}", "RSI"),
+    ("u_sma200w", "{pct:g}% below the 200-week SMA", "Averages"),
+    ("u_sma50w", "{pct:g}% below the 50-week SMA", "Averages"),
+    ("u_sma100d", "{pct:g}% below the 100-day SMA", "Averages"),
+    ("capit_w", "Capitulation volume, weekly", "Volume"),
+    ("capit_d", "Capitulation volume, daily", "Volume"),
 ]
 
 
@@ -42,9 +42,9 @@ def signal_list(cfg: dict) -> list[dict[str, str]]:
             for c, lab, g in SIGNALS]
 
 
-CANDLE = {2: "rot", 1: "dunkelblau", -2: "gelb", -1: "hellblau"}
-HOLE_STATE = {0: "kein", 1: "offen", 2: "Ausbruch oben", 3: "Bruch unten", 4: "abgelaufen"}
-LADDER_STATE = {0: "keine", 1: "läuft", 2: "komplett", 3: "gestoppt"}
+CANDLE = {2: "red", 1: "dark blue", -2: "yellow", -1: "light blue"}
+HOLE_STATE = {0: "none", 1: "open", 2: "breakout above", 3: "break below", 4: "expired"}
+LADDER_STATE = {0: "none", 1: "running", 2: "complete", 3: "stopped"}
 
 
 def _fin(x: Any) -> float | None:
@@ -66,12 +66,12 @@ def _vh_fields(res: dict, close: float, suffix: str) -> dict[str, Any]:
     poc = _fin(res["poc"][-1]) if n else None
     out = {
         f"candle_{suffix}": CANDLE.get(int(res["cstate"][-1])) if n else None,
-        f"band_{suffix}": ("rot" if bool(res["rib_red"][-1]) else "blau") if n else None,
+        f"band_{suffix}": ("red" if bool(res["rib_red"][-1]) else "blue") if n else None,
         f"band_fall_{suffix}": bool(res["rib_desc"][-1]) if n else None,
         f"hole_{suffix}": HOLE_STATE[res["vh_state"]],
         f"hole_bot_{suffix}": _fin(res["vh_bot"]),
         f"hole_top_{suffix}": _fin(res["vh_top"]),
-        f"hole_type_{suffix}": (("blau" if res["vh_blue"] else "rot") if res["vh_state"] else None),
+        f"hole_type_{suffix}": (("blue" if res["vh_blue"] else "red") if res["vh_state"] else None),
         f"hole_age_{suffix}": res["vh_age"],
         f"ladder_{suffix}": res["lad_pct"] if res["lad_state"] in (1, 2) else None,
         f"ladder_state_{suffix}": LADDER_STATE[res["lad_state"]],
@@ -184,7 +184,7 @@ def analyse(df: pd.DataFrame, float_shares: float | None, cfg: dict) -> dict[str
     if len(mc) >= 3:
         mcs, _, mfast, mslow = vh.candle_band(mh, ml, mc, vc)
         out["candle_m"] = CANDLE.get(int(mcs[-1]))
-        out["band_m"] = "rot" if mfast[-1] > mslow[-1] else "blau"
+        out["band_m"] = "red" if mfast[-1] > mslow[-1] else "blue"
     else:
         out["candle_m"] = out["band_m"] = None
 

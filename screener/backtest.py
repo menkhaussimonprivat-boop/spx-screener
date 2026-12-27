@@ -33,7 +33,7 @@ from . import elliott, pit, signals
 from .config import load_config
 
 log = logging.getLogger("screener.backtest")
-HORIZONS = {"1 Monat": 21, "3 Monate": 63, "6 Monate": 126, "12 Monate": 252}
+HORIZONS = {"1 month": 21, "3 months": 63, "6 months": 126, "12 months": 252}
 PERIODS = [("2006–2012", "2006-01-01", "2012-12-31"), ("2013–2019", "2013-01-01", "2019-12-31"), ("2020–2026", "2020-01-01", "2030-12-31")]
 EVENTS = ["vh_s1_d", "vh_s2_d", "vh_s3_d", "vh_s4_d", "vh_step_d", "vh_up_d", "sweep_d", "stop_d", "flipdn_d", "rsi_div_d", "capit_d",
           "vh_s1_w", "vh_s2_w", "vh_s3_w", "vh_s4_w", "vh_step_w", "vh_up_w", "sweep_w", "stop_w", "flipdn_w", "rsi_div_w", "capit_w"]
@@ -482,13 +482,13 @@ def summary_markdown(report: dict) -> str:
     def num(v: Any, nd: int = 1) -> str:
         return "–" if v is None else f"{v:+.{nd}f}"
 
-    lines = [f"## Backtest {m.get('generated_at', '')}", "", f"- Aktien: **{m.get('n_tickers')}**, Kurse von {m.get('from')} bis {m.get('to')}",
-             "- Maßstab: die Durchschnittsaktie im selben Zeitraum. Punkte je Kauf = Rendite minus Durchschnittsaktie.", "",
-             "| Regel | Urteil | Punkte je Kauf | t-Wert | nach Abzug des Marktrisikos | Käufe | liefert Kandidaten |", "|---|---|---|---|---|---|---|"]
+    lines = [f"## Backtest {m.get('generated_at', '')}", "", f"- Stocks: **{m.get('n_tickers')}**, prices from {m.get('from')} to {m.get('to')}",
+             "- Benchmark: the average stock over the same period. Points per purchase = return minus average stock.", "",
+             "| Rule | Verdict | Points per purchase | t-value | after market risk | Purchases | supplies candidates |", "|---|---|---|---|---|---|---|"]
     for s in report["strategies"]:
         tr = s.get("trades") or {}
         lines.append(f"| {s['name']} | {s['verdict']['label']} | {num(tr.get('excess'))} | {num(tr.get('t'))} | {num(tr.get('alpha'))} | "
-                     f"{s['n_trades']} | {'ja' if s['verdict']['feeds'] else ''} |")
+                     f"{s['n_trades']} | {'yes' if s['verdict']['feeds'] else ''} |")
     return "\n".join(lines) + "\n"
 
 

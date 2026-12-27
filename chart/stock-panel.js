@@ -1,11 +1,12 @@
 import { api, el, fmtBig, fmtChange, fmtInt, fmtPct, icon, menu } from './util.js';
 import { OWNED } from './lists.js';
 import { directory } from './online.js';
+import L from './screener/logic.js';
 
 const SOURCE = {
-    yahoo: 'von Yahoo',
-    aktienanzahl: 'Ersatz: alle Aktien, Yahoo hat keinen Float',
-    manuell: 'von dir eingetragen',
+    yahoo: 'from Yahoo',
+    aktienanzahl: 'Substitute: all shares, Yahoo has no float',
+    manuell: 'entered by you',
 };
 
 const percent = (v) => (v == null ? null : v / 100);
@@ -15,8 +16,8 @@ const REFRESH = 60_000; // mindestens; je Aktie 5 Sekunden, bei 60 Aktien also a
 function sourceNote() {
     const link = (href, text) => el('a', { href, target: '_blank', rel: 'noopener' }, text);
     const day = el('span', {});
-    directory().then(({ date }) => { if (date) day.textContent = `Kurse vom ${date.split('-').reverse().join('.')}, einmal je Börsentag. `; });
-    return el('p', { className: 'cs-note' }, day, 'Keine Anlageberatung. ', link('https://github.com/menkhaussimonprivat-boop/spx-screener/tree/main/chart', 'Quellcode'), ' (AGPL-3.0), ', link('lizenzen.txt', 'Lizenzen'));
+    directory().then(({ date }) => { if (date) day.textContent = `Prices as of ${L.fmtDate(date)}, once per trading day. `; });
+    return el('p', { className: 'cs-note' }, day, 'Not investment advice. ', link('https://github.com/menkhaussimonprivat-boop/spx-screener/tree/main/chart', 'Source code'), ' (AGPL-3.0), ', link('lizenzen.txt', 'Licenses'));
 }
 
 export function mountStockPanel(ctx, body, { getInfo, infoCache, goTo, openSearch, openInsights, openTrade, lists, account, tickerOf }) {
@@ -38,40 +39,40 @@ export function mountStockPanel(ctx, body, { getInfo, infoCache, goTo, openSearc
             if (mine !== run) return;
             const vol = bars.at(-1)?.[5];
             const change = bars.length > 1 ? bars.at(-1)[4] / bars.at(-2)[4] - 1 : null;
-            const day = bars.length ? new Date(bars.at(-1)[0]).toLocaleDateString('de-DE', { timeZone: 'UTC' }) : '';
-            const field = el('input', { type: 'text', inputMode: 'numeric', placeholder: 'z. B. 4.500.000', 'aria-label': 'Float selbst eintragen' });
+            const day = bars.length ? L.fmtDate(new Date(bars.at(-1)[0]).toISOString()) : '';
+            const field = el('input', { type: 'text', inputMode: 'numeric', placeholder: 'e.g. 4,500,000', 'aria-label': 'Enter float yourself' });
             const save = async (value) => {
                 try {
                     infoCache.set(t, Promise.resolve(await api(`float/${encodeURIComponent(t)}`, { method: 'PUT', body: JSON.stringify({ float: value }) })));
-                    ctx.toast('Float gespeichert. Pine-Skripte rechnen nach dem Neuladen der Seite damit.');
+                    ctx.toast('Float saved. Pine scripts use it after you reload the page.');
                     if (ticker === t) paintInfo();
-                } catch (e) { ctx.toast(`Nicht gespeichert: ${e.message}`, 'error'); }
+                } catch (e) { ctx.toast(`Not saved: ${e.message}`, 'error'); }
             };
             const form = el('form', { className: 'cs-form', onsubmit: (e) => {
                 e.preventDefault();
                 const value = Number(field.value.replace(/[^\d]/g, ''));
-                if (value > 0) save(value); else ctx.toast('Bitte eine ganze Zahl eintragen.', 'error');
-            } }, field, el('button', { type: 'submit' }, 'Speichern'));
+                if (value > 0) save(value); else ctx.toast('Please enter a whole number.', 'error');
+            } }, field, el('button', { type: 'submit' }, 'Save'));
             box.replaceChildren(...[
                 el('div', { className: 'cs-name' }, el('h2', {}, i.name), el('p', { className: 'cs-sub' }, [i.symbol, i.exchange, i.currency ? `in ${i.currency}` : ''].filter(Boolean).join(', '))),
                 el('div', { className: 'cs-acts' },
-                    el('button', { type: 'button', title: 'Öffnet die Aktienseite im Screener: Qualität, Fair Value, Kennzahlen', onclick: () => openInsights(t) }, 'Insights'),
-                    el('button', { type: 'button', title: 'Öffnet das Trading Journal im Screener mit dieser Aktie', onclick: () => openTrade(t) }, 'Trade eintragen')),
-                row('Kurs zum Vortag', fmtChange(change)),
+                    el('button', { type: 'button', title: 'Opens the stock page in the screener: quality, fair value, metrics', onclick: () => openInsights(t) }, 'Insights'),
+                    el('button', { type: 'button', title: 'Opens the trading journal in the screener with this stock', onclick: () => openTrade(t) }, 'Add trade')),
+                row('Change from previous day', fmtChange(change)),
                 row('Float', fmtInt(i.float), i.float ? SOURCE[i.floatSource] : null),
-                i.floatWarning ? el('p', { className: 'cs-warn' }, 'Dieser Wert von Yahoo wirkt unplausibel. Prüfe ihn und trage den Float unten selbst ein.') : null,
-                row('Aktien gesamt', fmtInt(i.sharesOutstanding)),
-                row('Float-Anteil', fmtPct(i.float / i.sharesOutstanding)),
-                row('Volumen', fmtInt(vol), day ? `am ${day}, nur diese Börse` : null),
-                row('Umschlag des Floats', fmtPct(vol / i.float), 'Volumen geteilt durch Float'),
-                row('Volumen im Schnitt', fmtBig(i.averageVolume), 'letzte 3 Monate'),
-                i.delay ? row('Kursverzögerung', `${i.delay} Min.`) : null,
-                el('p', { className: 'cs-label' }, 'Float selbst eintragen'),
+                i.floatWarning ? el('p', { className: 'cs-warn' }, 'This value from Yahoo looks implausible. Check it and enter the float yourself below.') : null,
+                row('Total shares', fmtInt(i.sharesOutstanding)),
+                row('Float share', fmtPct(i.float / i.sharesOutstanding)),
+                row('Volume', fmtInt(vol), day ? `on ${day}, this exchange only` : null),
+                row('Float turnover', fmtPct(vol / i.float), 'Volume divided by float'),
+                row('Average volume', fmtBig(i.averageVolume), 'last 3 months'),
+                i.delay ? row('Price delay', `${i.delay} min`) : null,
+                el('p', { className: 'cs-label' }, 'Enter float yourself'),
                 form,
-                i.floatSource === 'manuell' ? el('button', { type: 'button', className: 'cs-link', onclick: () => save(null) }, 'Eigenen Wert löschen') : null,
+                i.floatSource === 'manuell' ? el('button', { type: 'button', className: 'cs-link', onclick: () => save(null) }, 'Delete own value') : null,
             ].filter(Boolean));
         } catch (e) {
-            if (mine === run) box.replaceChildren(el('p', { className: 'cs-note' }, `Keine Daten zu ${t}: ${e.message}`));
+            if (mine === run) box.replaceChildren(el('p', { className: 'cs-note' }, `No data for ${t}: ${e.message}`));
         }
     }
 
@@ -87,16 +88,16 @@ export function mountStockPanel(ctx, body, { getInfo, infoCache, goTo, openSearc
         node.className = `cs-chg${value > 0 ? ' up' : value < 0 ? ' down' : ''}`;
     };
     const item = (w, l) => {
-        const chg = el('span', { title: 'Letzter Kurs gegenüber dem Schlusskurs des Handelstags davor' });
+        const chg = el('span', { title: 'Last price compared with the close of the trading day before' });
         chg.dataset.symbol = w.symbol;
         showChange(chg, changes.get(w.symbol));
         const to = l.id === OWNED ? shown.find((x) => x.main && x.id !== OWNED)?.title ?? 'Watchlist' : 'Owned';
-        const more = el('button', { type: 'button', className: 'cs-more', 'aria-label': `Mehr zu ${w.symbol}`, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => menu(more, [
-            { label: `Nach „${to}“ verschieben`, icon: 'tausch', run: () => lists.swap(w.symbol, l.id) },
-            { label: `Aus „${l.title}“ entfernen`, icon: 'weg', danger: true, run: () => lists.remove(w.symbol, l.id) },
+        const more = el('button', { type: 'button', className: 'cs-more', 'aria-label': `More about ${w.symbol}`, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => menu(more, [
+            { label: `Move to “${to}”`, icon: 'tausch', run: () => lists.swap(w.symbol, l.id) },
+            { label: `Remove from “${l.title}”`, icon: 'weg', danger: true, run: () => lists.remove(w.symbol, l.id) },
         ]) }, icon('mehr'));
         return el('div', { className: `cs-item${w.symbol === ticker ? ' on' : ''}` },
-            el('button', { type: 'button', className: 'cs-go', title: w.name, onclick: () => goTo(w.symbol) }, el('b', {}, w.symbol), el('span', {}, w.name)), chg, more);
+            el('button', { type: 'button', className: 'cs-go', title: w.name, onclick: () => goTo(w.symbol, l.id) }, el('b', {}, w.symbol), el('span', {}, w.name)), chg, more);
     };
     function paintItems() {
         const scroll = new Map([...listBox.querySelectorAll('.cs-list')].map((n) => [n.dataset.id, n.querySelector('.cs-watch').scrollTop]));
@@ -104,9 +105,9 @@ export function mountStockPanel(ctx, body, { getInfo, infoCache, goTo, openSearc
         listBox.replaceChildren(...shown.map((l) => {
             const node = el('details', { className: 'cs-list', open: isOpen(l) },
                 el('summary', { className: 'cs-head' }, icon('auf'), el('h3', {}, l.title), el('small', {}, String(l.items.length)),
-                    el('button', { type: 'button', className: 'cs-round', title: 'Aktie hinzufügen', 'aria-label': `Aktie zu ${l.title} hinzufügen`, onclick: (e) => { e.preventDefault(); openSearch(l.id); } }, icon('plus'))),
+                    el('button', { type: 'button', className: 'cs-round', title: 'Add stock', 'aria-label': `Add a stock to ${l.title}`, onclick: (e) => { e.preventDefault(); openSearch(l.id); } }, icon('plus'))),
                 el('div', { className: 'cs-watch' }, ...(l.items.length ? l.items.map((w) => item(w, l))
-                    : [el('p', { className: 'cs-note' }, l.id === OWNED || !l.main ? 'Noch leer. Füge mit dem Plus eine Aktie hinzu.' : 'Noch leer. Aktien, die du neu suchst, kommen von selbst hierher.')])));
+                    : [el('p', { className: 'cs-note' }, l.id === OWNED || !l.main ? 'Still empty. Use the plus to add a stock.' : 'Still empty. Stocks you search for are added here automatically.')])));
             node.dataset.id = l.id;
             node.addEventListener('toggle', () => { if (isOpen(l) === node.open) return; open.set(l.id, node.open); if (node.open) loadChanges(); });
             return node;

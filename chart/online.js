@@ -20,7 +20,7 @@ export const onTouch = (fn) => { touch = fn; };
 let index = null;
 function loadIndex() {
     index ??= fetch(`${DATA}index.json`, { cache: 'no-cache' }).then((r) => {
-        if (!r.ok) throw new Error('Die Kursdaten für den Online-Chart liegen noch nicht vor. Sie entstehen mit dem nächsten täglichen Lauf.');
+        if (!r.ok) throw new Error('The price data for the online chart is not available yet. It is created with the next daily run.');
         return r.json();
     }).then((d) => ({ ...d, by: new Map(d.rows.map((r) => [r[0], r])) }));
     index.catch(() => { index = null; });
@@ -32,10 +32,10 @@ export const directory = () => loadIndex().then((d) => d, () => ({ date: null, r
 const files = new Map();
 async function load(symbol) {
     const { by, date } = await loadIndex();
-    if (!by.has(symbol)) throw new Error(`${symbol} gibt es online nicht. Verfügbar sind die Aktien des Screeners.`);
+    if (!by.has(symbol)) throw new Error(`${symbol} is not available online. You can open the stocks of the screener.`);
     if (!files.has(symbol)) {
         const p = fetch(`${DATA}${symbol.replace(/[^A-Za-z0-9.\-]/g, '_').slice(0, 24)}.bin?v=${date}`).then(async (r) => {
-            if (!r.ok) throw new Error(`Keine Kurse zu ${symbol}`);
+            if (!r.ok) throw new Error(`No prices for ${symbol}`);
             const file = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
             return { file, series: unpack(file, symbol) };
         });
@@ -77,7 +77,7 @@ const toHit = ([symbol, name]) => ({ symbol, name, exchange: exchangeOf(symbol).
 const fileKey = (t) => t.replaceAll('^', '_IDX_').replaceAll('=', '_EQ_').replaceAll('&', '_AND_'); // wie in app.js
 function save(change, quiet) {
     const res = store.update((d) => { change(d); return { data: C.sanitize(d) }; });
-    if (!res.saved) throw new Error('Der Speicher dieses Browsers ist voll oder gesperrt.');
+    if (!res.saved) throw new Error('This browser’s storage is full or blocked.');
     if (!quiet) touch();
     return { ok: true };
 }
@@ -92,7 +92,7 @@ const ROUTES = {
     'PUT drawings': (symbol, _, text) => save((d) => { d.zeichnungen[fileKey(symbol)] = JSON.parse(text); }),
     'GET scripts': () => Object.entries(store.get().skripte).map(([name, script]) => ({ name, script })),
     'PUT scripts': (name, _, text) => {
-        if (!C.validScript(name)) throw new Error('Ungültiger Skriptname (Buchstaben, Ziffern, Leerzeichen, Klammern und - + _ . , & %)');
+        if (!C.validScript(name)) throw new Error('Invalid script name (letters, digits, spaces, brackets and - + _ . , & %)');
         return save((d) => { d.skripte[name] = text; });
     },
     'DELETE scripts': (name) => save((d) => { delete d.skripte[name]; }),
@@ -106,7 +106,7 @@ export async function api(path, { method = 'GET', body } = {}) {
     const url = new URL(path, 'https://x/');
     const [name, ...rest] = url.pathname.slice(1).split('/');
     const route = ROUTES[`${method} ${name}`];
-    if (!route) throw new Error(`Unbekannte Abfrage: ${name}`);
+    if (!route) throw new Error(`Unknown request: ${name}`);
     return route(decodeURIComponent(rest.join('/')), url.searchParams, body);
 }
 

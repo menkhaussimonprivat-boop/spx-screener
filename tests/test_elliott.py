@@ -80,7 +80,7 @@ def test_scan_finds_impulse_then_correction():
     pats = ew.scan(P, T)
     assert pats == [("imp", 0, 5, 1), ("abc", 5, 3, 1)]
     assert ew.last_pattern(pats, len(T)) == ("abc", 5, 3, 1)
-    assert ew.status(pats[-1], True) == "Welle (C) läuft · Korrektur nach Impuls ↑"
+    assert ew.status(pats[-1], True) == "Wave (C) under way, correction after impulse ↑"
 
 
 def test_scan_counts_partial_impulse_at_the_edge_only_from_three_waves():
@@ -91,7 +91,7 @@ def test_scan_counts_partial_impulse_at_the_edge_only_from_three_waves():
 
 def test_targets_follow_the_indicator():
     tg, inval = ew.targets([10, 20, 15, 22], ("imp", 0, 3, 1))
-    assert tg[0] == ("1,618 × Welle 1", pytest.approx(15 + 16.18)) and inval == 10
+    assert tg[0] == ("1.618 × wave 1", pytest.approx(15 + 16.18)) and inval == 10
     tg, inval = ew.targets([10, 20, 15, 35, 28], ("imp", 0, 4, 1))
     assert tg[0][1] == pytest.approx(35 - 0.382 * 20) and inval == 20
     tg, inval = ew.targets([10, 20, 15, 35, 28], ("imp", 0, 4, 1), strict=False)
@@ -172,7 +172,7 @@ def test_events_occur_on_random_data_and_stay_rare():
 def test_snapshot_reports_count_and_retracement():
     h, l, c = path([30, 10, 20, 15, 22])
     snap = ew.snapshot(h, l, c, CFG)
-    assert snap["ew_l"] == "Welle (3) läuft · Impuls ↑" and snap["ew_l_code"] == "imp3+"
+    assert snap["ew_l"] == "Wave (3) under way, impulse ↑" and snap["ew_l_code"] == "imp3+"
     assert snap["ew_l_invalid"] == pytest.approx(9.95)
     assert snap["fib_up"] in (True, False) and "fib_retr" in snap
 

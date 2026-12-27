@@ -197,28 +197,28 @@ def targets(P: list[float], pat: tuple[str, int, int, int], strict: bool = True)
         p = [d * P[s + i] for i in range(m + 1)]
         if m == 3:
             w1 = p[1] - p[0]
-            out = [("1,618 × Welle 1", p[2] + 1.618 * w1), ("2,618 × Welle 1", p[2] + 2.618 * w1)]
+            out = [("1.618 × wave 1", p[2] + 1.618 * w1), ("2.618 × wave 1", p[2] + 2.618 * w1)]
             inval = p[0]
         elif m == 4:
             w3 = p[3] - p[2]
-            out = [("38,2 % von Welle 3", p[3] - 0.382 * w3), ("50 % von Welle 3", p[3] - 0.5 * w3)]
+            out = [("38.2% of wave 3", p[3] - 0.382 * w3), ("50% of wave 3", p[3] - 0.5 * w3)]
             inval = p[1] if strict else p[2]
         else:
-            out = [("Welle 5 = Welle 1", p[4] + (p[1] - p[0])), ("0,618 × Strecke 0–3", p[4] + 0.618 * (p[3] - p[0]))]
+            out = [("wave 5 = wave 1", p[4] + (p[1] - p[0])), ("0.618 × distance 0–3", p[4] + 0.618 * (p[3] - p[0]))]
             inval = p[1] if strict else p[2]
     else:
         q = [d * P[s + i] for i in range(m + 1)]
         p0 = d * P[s - 5]
         if m == 1:
-            out = [("38,2 % des Impulses", q[0] - 0.382 * (q[0] - p0)), ("61,8 % des Impulses", q[0] - 0.618 * (q[0] - p0))]
+            out = [("38.2% of the impulse", q[0] - 0.382 * (q[0] - p0)), ("61.8% of the impulse", q[0] - 0.618 * (q[0] - p0))]
             inval = q[0]
         elif m == 2:
             a = q[0] - q[1]
-            out = [("50 % von Welle A", q[1] + 0.5 * a), ("61,8 % von Welle A", q[1] + 0.618 * a)]
+            out = [("50% of wave A", q[1] + 0.5 * a), ("61.8% of wave A", q[1] + 0.618 * a)]
             inval = q[0]
         else:
             a = q[0] - q[1]
-            out = [("C = A", q[2] - a), ("C = 1,618 × A", q[2] - 1.618 * a)]
+            out = [("C = A", q[2] - a), ("C = 1.618 × A", q[2] - 1.618 * a)]
             inval = q[2]
     return [(t, d * v) for t, v in out if d * v > 0], d * inval
 
@@ -344,13 +344,13 @@ CORR = ["A", "B", "C"]
 
 def status(pat: tuple[str, int, int, int] | None, big: bool) -> str:
     if pat is None:
-        return "keine gültige Zählung"
+        return "no valid count"
     k, _s, m, d = pat
     name = (WAVE if k == "imp" else CORR)[m - 1]
     if big:
         name = "(" + name + ")"
     arrow = "↑" if d == 1 else "↓"
-    return f"Welle {name} läuft · Impuls {arrow}" if k == "imp" else f"Welle {name} läuft · Korrektur nach Impuls {arrow}"
+    return f"Wave {name} under way, impulse {arrow}" if k == "imp" else f"Wave {name} under way, correction after impulse {arrow}"
 
 
 def snapshot(h: np.ndarray, l: np.ndarray, c: np.ndarray, cfg: dict | None = None) -> dict[str, Any]:

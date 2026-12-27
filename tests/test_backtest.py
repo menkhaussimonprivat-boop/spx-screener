@@ -111,7 +111,7 @@ def test_random_entries_match_the_average():
     T, N = 1500, 60
     close = 100.0 * np.exp(np.cumsum(rng.normal(0.0004, 0.02, (T, N)), axis=0))
     D = make_data(close, start="2015-01-01")
-    st = bt.Strategy("ctl", "Kontrolle", "kontrolle", "", rng.random((T, N)) < 0.01, max_hold=60, start="2015-01-01")
+    st = bt.Strategy("ctl", "Control", "kontrolle", "", rng.random((T, N)) < 0.01, max_hold=60, start="2015-01-01")
     rep = bt.strategy_report(st, D, bt.simulate(st, D, cost=0.0))
     assert rep["n_trades"] > 300
     assert abs(rep["trades"]["excess"]) < 1.5 and abs(rep["trades"]["t"]) < 2.5
@@ -195,9 +195,9 @@ def rep(excess, t, periods, n=200, kind="lang", alpha=None, alpha_t=None):
 
 def test_verdict_rule():
     v = strategies.verdict
-    assert v(rep(12.0, 2.4, [3.0, 5.0, 9.0])) == {"code": "gestuetzt", "label": "Gestützt", "feeds": True}
+    assert v(rep(12.0, 2.4, [3.0, 5.0, 9.0])) == {"code": "gestuetzt", "label": "Supported", "feeds": True}
     assert v(rep(12.0, 2.4, [3.0, -1.0, 9.0]))["code"] == "kein_vorteil"          # nicht in jedem Abschnitt positiv
-    assert v(rep(12.0, 1.7, [3.0, 9.0])) == {"code": "hinweis", "label": "Hinweis", "feeds": True}
+    assert v(rep(12.0, 1.7, [3.0, 9.0])) == {"code": "hinweis", "label": "Indication", "feeds": True}
     assert v(rep(1.0, 1.7, [3.0, 9.0]))["feeds"] is False                         # Vorteil zu klein für die Kandidatenliste
     assert v(rep(-2.0, -5.0, [-1.0, -2.0]))["code"] == "schadet"
     assert v(rep(0.3, 0.4, [1.0, -1.0]))["code"] == "kein_vorteil"
@@ -208,13 +208,13 @@ def test_verdict_rule():
 def test_verdict_takes_market_risk_out():
     v = strategies.verdict
     # klar vor dem Durchschnitt, aber nach Abzug des Marktrisikos bleibt nichts: keine Kandidaten
-    assert v(rep(13.0, 2.3, [8.0, 5.0, 17.0], alpha=-1.3, alpha_t=-0.2)) == {"code": "marktrisiko", "label": "Nur Marktrisiko", "feeds": False}
+    assert v(rep(13.0, 2.3, [8.0, 5.0, 17.0], alpha=-1.3, alpha_t=-0.2)) == {"code": "marktrisiko", "label": "Market risk only", "feeds": False}
     # Rest positiv, aber nicht gesichert: nur ein Hinweis
-    assert v(rep(18.0, 3.4, [6.0, 23.0, 22.0], alpha=12.0, alpha_t=1.8)) == {"code": "hinweis", "label": "Hinweis", "feeds": True}
+    assert v(rep(18.0, 3.4, [6.0, 23.0, 22.0], alpha=12.0, alpha_t=1.8)) == {"code": "hinweis", "label": "Indication", "feeds": True}
     assert v(rep(18.0, 3.4, [6.0, 23.0, 22.0], alpha=1.0, alpha_t=0.2))["feeds"] is False
     no_model = rep(18.0, 3.4, [6.0, 23.0, 22.0])
     no_model["trades"]["alpha"] = no_model["trades"]["alpha_t"] = None            # Verkauf hängt vom Kurs ab: kein Marktmodell
-    assert v(no_model) == {"code": "hinweis", "label": "Hinweis", "feeds": False}
+    assert v(no_model) == {"code": "hinweis", "label": "Indication", "feeds": False}
 
 
 def test_market_model_recovers_alpha_and_beta():

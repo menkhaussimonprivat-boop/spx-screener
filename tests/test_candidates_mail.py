@@ -11,8 +11,8 @@ from tests import DEMO_END
 
 
 def setup(key: str, feeds: bool = True, code: str = "gestuetzt") -> dict:
-    return {"key": key, "name": f"Regel {key}", "kind": "lang", "hold": "12 Monate", "rule": "…", "start": "2006-01-03", "end": "2026-11-27",
-            "n_trades": 144, "vh": False, "verdict": {"code": code, "label": "Gestützt" if code == "gestuetzt" else "Hinweis", "feeds": feeds},
+    return {"key": key, "name": f"Regel {key}", "kind": "lang", "hold": "12 months", "rule": "…", "start": "2006-01-03", "end": "2026-11-27",
+            "n_trades": 144, "vh": False, "verdict": {"code": code, "label": "Supported" if code == "gestuetzt" else "Indication", "feeds": feeds},
             "trades": {"avg": 37.4, "excess": 17.9, "win": 69.0, "p10": -26.5, "t": 3.4}, "stress": {"breakeven_loss_share": 13.0}}
 
 
@@ -30,7 +30,7 @@ def world():
         df.iloc[-len(fall):, df.columns.get_loc(col)] = df[col].iloc[-len(fall) - 1] * __import__("numpy").array(fall)
     px = {**px, "DEMO02": df}
     rows = [{"ticker": t, "name": f"Firma <{t}>", "sector": "Industrials", "price": float(px[t]["Close"].iloc[-1]), "quality": 6, "q_n": 10,
-             "mcap_usd": 5e9, "fc_up": 1, "fv_n": 3, "upside": 20.0, "fpe1": 12.0, "n_sig": 2} for t in px]
+             "mcap_usd": 5e9, "fc_up": 1, "fc_min": 14.0, "fv_n": 3, "upside": 20.0, "fpe1": 12.0, "n_sig": 2} for t in px]
     return uni, px, sec_cache, yh, rows
 
 
@@ -74,9 +74,9 @@ def with_divergence(df):
 
 
 DIV_REPORT = {**REPORT, "strategies": REPORT["strategies"] + [
-    {**setup("lt_div_w", feeds=False, code="kein_vorteil"), "name": "RSI-Divergenz (Woche)", "hold": "6 Monate",
+    {**setup("lt_div_w", feeds=False, code="kein_vorteil"), "name": "RSI divergence (weekly)", "hold": "6 months",
      "trades": {"avg": 7.6, "excess": 0.3, "win": 62.0, "p10": -22.0, "t": 0.4, "alpha": 0.3, "alpha_t": 0.3, "beta": 1.0}, "stress": None}]}
-DIV_REPORT["strategies"][-1]["verdict"]["label"] = "Kein Vorteil"
+DIV_REPORT["strategies"][-1]["verdict"]["label"] = "No edge"
 
 
 @pytest.fixture(scope="module")
@@ -114,19 +114,19 @@ def test_mail_states_the_verdict_of_an_own_rule(world_div, monkeypatch):
     _subject, text, body = notify.compose(cand, {}, cfg)
     block = text[text.index("DEMO05"):]
     block = block[:block.index("\n\n")]
-    assert "Auslöser: RSI-Divergenz (Woche)" in block and "Wochen-RSI" in block
-    assert "Langfristig, im Test 6 Monate gehalten, im Backtest ohne Vorteil. Eigene Regel." in block
-    assert "etwa so viel wie die Durchschnittsaktie" in text and "Eigene Regel: Sie liefert Kandidaten, weil du es so eingestellt hast" in text
-    assert "Eigene Regel" in body
+    assert "Trigger: RSI divergence (weekly)" in block and "weekly RSI" in block
+    assert "Long-term, held for 6 months in the test, no edge in the backtest. Your own rule." in block
+    assert "about the same as the average stock" in text and "Your own rule: it supplies candidates because you set it up that way" in text
+    assert "Your own rule" in body
 
 
 def test_rule_text_says_more_less_or_the_same():
-    base = {"n_trades": 100, "from": "2006", "to": "2026", "hold": "6 Monate", "avg": 7.6, "win": 62.0, "p10": -22.0}
-    assert "18 Prozentpunkte mehr als" in notify.rule_text({**base, "excess": 17.9})
-    assert "2 Prozentpunkte weniger als" in notify.rule_text({**base, "excess": -2.3})
-    assert "1,2 Prozentpunkte weniger als" in notify.rule_text({**base, "excess": -1.2})
+    base = {"n_trades": 100, "from": "2006", "to": "2026", "hold": "6 months", "avg": 7.6, "win": 62.0, "p10": -22.0}
+    assert "18 percentage points more than" in notify.rule_text({**base, "excess": 17.9})
+    assert "2 percentage points less than" in notify.rule_text({**base, "excess": -2.3})
+    assert "1.2 percentage points less than" in notify.rule_text({**base, "excess": -1.2})
     same = notify.rule_text({**base, "excess": 0.3, "alpha": 0.3, "beta": 1.0})
-    assert "etwa so viel wie die Durchschnittsaktie" in same and "Marktrisiko" not in same and "Eigene Regel" not in same
+    assert "about the same as the average stock" in same and "market risk" not in same and "own rule" not in same
 
 
 def test_crash_makes_a_candidate(world):
@@ -134,7 +134,7 @@ def test_crash_makes_a_candidate(world):
     assert cand["date"] == str(world[1]["DEMO02"].index[-1].date())
     it = next(i for i in cand["items"] if i["ticker"] == "DEMO02")
     first = it["setups"][0]
-    assert first["key"] == "lt_any50" and first["what"] == "100-Tage-Schnitt" and first["dist"] <= -50
+    assert first["key"] == "lt_any50" and first["what"] == "100-day average" and first["dist"] <= -50
     assert 0 <= it["days_ago"] < cand["window"] and it["since"] is not None
     assert cand["n_active"] == len(cand["items"]) and cand["n_new"] == sum(1 for i in cand["items"] if i["new"])
     assert {s["key"] for s in cand["setups"]} == {"lt_any50", "lt_200w40"}
@@ -163,9 +163,9 @@ def test_near_list_is_sorted_and_excludes_candidates(world):
 
 def test_without_report_there_are_no_candidates(world):
     cand = find(world, report=None)
-    assert cand["items"] == [] and "Backtest" in cand["note"]
+    assert cand["items"] == [] and "backtest report is missing" in cand["note"]
     none_pass = {"strategies": [setup("lt_any50", feeds=False, code="kein_vorteil")]}
-    assert "bestanden" in find(world, report=none_pass)["note"]
+    assert "No rule passed" in find(world, report=none_pass)["note"]
 
 
 # ── Treffer aller Regeln für eigene Suchen ──
@@ -188,7 +188,7 @@ def test_hits_name_every_rule_with_its_verdict(hits):
     assert rules["lt_any50"]["chosen"] and rules["lt_any50"]["verdict"] == "gestuetzt" and rules["lt_any50"]["excess"] == 17.9
     assert not rules["lt_div_w"]["chosen"] and rules["lt_div_w"]["verdict"] == "kein_vorteil"
     unknown = rules["lt_crash100"]                                                         # steht nicht im Backtest-Bericht: ohne Urteil, aber wählbar
-    assert unknown["verdict"] is None and unknown["name"] == "30 % unter dem 100-Tage-Schnitt" and unknown["hold"] == "6 Monate"
+    assert unknown["verdict"] is None and unknown["name"] == "30% below the 100-day average" and unknown["hold"] == "6 months"
     assert all(r["name"] and r["rule"] and r["group"] and r["kind_label"] for r in found["rules"])
     assert strategies.VERDICTS[rules["lt_any50"]["verdict"]]
 
@@ -226,24 +226,26 @@ def test_mail_text_and_links(world, monkeypatch):
     cfg = config.load_config(None)
     cand = run.clean(find(world, prev={"date": "2000-01-01", "items": []}))
     subject, text, body = notify.compose(cand, {"n_new_signals": 7, "n_rows": 8}, cfg)
-    assert "DEMO02" in subject and "neu" in subject
+    assert "DEMO02" in subject and "new candidate" in subject
     assert "https://jemand.github.io/spx-screener/#aktie=DEMO02" in text
     assert "#ansicht=kandidaten" in body and "#ansicht=backtest" in body
     assert "Firma &lt;DEMO02&gt;" in body and "<DEMO02>" not in body          # Namen aus fremden Daten werden maskiert
-    assert "Keine Anlageberatung" in text and "Totalverlust" in text
+    assert "Not investment advice" in text and "total loss" in text
     assert "\u00a0" not in text
 
 
 def test_subject_variants():
-    assert notify.subject({"date": "2026-11-27", "items": [], "n_active": 0}) == "Screener 27.11. – keine Kandidaten"
-    assert "3 weiter aktiv" in notify.subject({"date": "2026-11-27", "items": [{"ticker": "A", "new": False}], "n_active": 3})
+    assert notify.subject({"date": "2026-11-27", "items": [], "n_active": 0}) == "Screener 27 Nov: no candidates"
+    assert "no new candidates, 3 still active" in notify.subject({"date": "2026-11-27", "items": [{"ticker": "A", "new": False}], "n_active": 3})
     many = {"date": "2026-11-27", "items": [{"ticker": f"T{i}", "new": True} for i in range(6)], "n_active": 6}
-    assert notify.subject(many) == "Screener 27.11. – 6 neue Kandidaten"
+    assert notify.subject(many) == "Screener 27 Nov: 6 new candidates"
 
 
 def test_number_format():
-    assert notify.de(5123.456, 2) == "5.123,46" and notify.pct(-52.3) == "52\u00a0%" and notify.pct(13.9, 0, True) == "+14\u00a0%"
-    assert notify.pct(-4.25, 1, True) == "−4,2\u00a0%" or notify.pct(-4.25, 1, True) == "−4,3\u00a0%"
+    assert notify.num(5123.456, 2) == "5,123.46" and notify.pct(-52.3) == "52%" and notify.pct(13.9, 0, True) == "+14%"
+    assert notify.pct(-4.25, 1, True) in ("−4.2%", "−4.3%")
+    assert [notify.money(1250, s) for s in ("$", "CHF", "p", "")] == ["$1,250.00", "1,250.00 CHF", "1,250.00p", "1,250.00"]
+    assert notify.day("2026-11-07") == "7 Nov 2026" and notify.day(None) == "–"
 
 
 class FakeServer:
@@ -283,7 +285,7 @@ def smtp(monkeypatch):
 
 def test_no_secrets_means_no_mail(smtp):
     ok, status = notify.send("Betreff", "Text", "<p>Text</p>")
-    assert ok is None and "nicht eingerichtet" in status and smtp.sent == []
+    assert ok is None and "not set up" in status and smtp.sent == []
 
 
 def test_send_uses_gmail_defaults_and_strips_spaces(smtp, monkeypatch):
@@ -291,7 +293,7 @@ def test_send_uses_gmail_defaults_and_strips_spaces(smtp, monkeypatch):
     monkeypatch.setenv("SMTP_PASSWORD", "abcd efgh ijkl mnop")
     ok, status = notify.send("Betreff", "Text", "<p>Text</p>")
     server, msg, sender, to = smtp.sent[0]
-    assert ok is True and status == "gesendet"
+    assert ok is True and status == "sent"
     assert (server.host, server.port, server.password) == ("smtp.gmail.com", 465, "abcdefghijklmnop")
     assert to == ["ich@example.com"] and sender == "ich@example.com" and msg["Subject"] == "Betreff"
     assert msg.get_body(("html",)) is not None and msg.get_body(("plain",)) is not None
@@ -313,7 +315,7 @@ def test_failure_status_never_contains_an_address(smtp, monkeypatch, caplog):
     monkeypatch.setenv("SMTP_PASSWORD", "x")
     smtp.fail = smtplib.SMTPAuthenticationError(535, b"geheim@example.com rejected")
     ok, status = notify.send("B", "T", "<p>T</p>")
-    assert ok is False and "abgelehnt" in status and "@" not in status
+    assert ok is False and "rejected" in status and "@" not in status
     smtp.fail = OSError("connect to geheim@example.com failed")
     ok, status = notify.send("B", "T", "<p>T</p>")
     assert ok is False and "@" not in status
@@ -327,14 +329,14 @@ def test_when_a_mail_is_due(smtp, monkeypatch):
     monkeypatch.setenv("SMTP_PASSWORD", "x")
     cfg = config.load_config(None)
     empty = {"items": [], "setups": [], "near": [], "n_new": 0, "n_active": 0, "date": "2026-11-27"}
-    assert "Test" in notify.daily(empty, {"partial": True}, cfg) and "Beispiel" in notify.daily(empty, {"demo": True}, cfg)
+    assert "test or demo run" in notify.daily(empty, {"partial": True}, cfg) and "test or demo run" in notify.daily(empty, {"demo": True}, cfg)
     assert smtp.sent == []
-    assert notify.daily(empty, {}, cfg) == "gesendet" and len(smtp.sent) == 1      # Standard: nach jedem vollen Lauf
+    assert notify.daily(empty, {}, cfg) == "sent" and len(smtp.sent) == 1      # Standard: nach jedem vollen Lauf
     cfg["notify"]["send"] = "new"
-    assert "keine neuen" in notify.daily(empty, {}, cfg) and len(smtp.sent) == 1
-    assert notify.daily({**empty, "n_new": 1}, {}, cfg) == "gesendet"
+    assert "no new candidates" in notify.daily(empty, {}, cfg) and len(smtp.sent) == 1
+    assert notify.daily({**empty, "n_new": 1}, {}, cfg) == "sent"
     cfg["notify"]["send"] = "never"
-    assert "abgeschaltet" in notify.daily({**empty, "n_new": 1}, {}, cfg) and len(smtp.sent) == 2
+    assert "switched off" in notify.daily({**empty, "n_new": 1}, {}, cfg) and len(smtp.sent) == 2
 
 
 # ── Zusammenspiel im Lauf ──
@@ -352,11 +354,11 @@ def test_demo_run_writes_candidates_and_summary(tmp_path, monkeypatch, smtp):
     assert run.main(["--demo", "--config", str(cfg_file), "--out", str(out)]) == 0
     cand = json.loads((out / "candidates.json").read_text(encoding="utf-8"))
     assert cand["v"] == 1 and cand["generated_at"] and len(cand["setups"]) == 2 and cand["near"]
-    assert cand["mail"].startswith("nicht gesendet") and "@" not in cand["mail"]      # der Stand der Mail steht auch im Dashboard
+    assert cand["mail"].startswith("not sent") and "@" not in cand["mail"]      # der Stand der Mail steht auch im Dashboard
     found = json.loads((out / "hits.json").read_text(encoding="utf-8"))
     assert found["v"] == 1 and found["date"] == cand["date"] and found["generated_at"] == cand["generated_at"] and found["rules"]
     text = summary.read_text(encoding="utf-8")
-    assert "### Kandidaten" in text and "E-Mail: nicht gesendet" in text and "@" not in text
+    assert "### Candidates" in text and "Email: not sent" in text and "@" not in text
     assert smtp.sent == []                                             # Beispieldaten lösen nie eine Mail aus
 
 
@@ -366,7 +368,7 @@ def test_candidate_failure_does_not_break_the_run(tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
     out = tmp_path / "out"
     assert run.main(["--demo", "--config", str(tmp_path / "fehlt.yaml"), "--out", str(out)]) == 0
-    assert os.path.exists(out / "latest.json") and "Fehler bei den Kandidaten" in summary.read_text(encoding="utf-8")
+    assert os.path.exists(out / "latest.json") and "Error in the candidates" in summary.read_text(encoding="utf-8")
 
 
 def test_failing_hits_do_not_touch_the_standard_list(tmp_path, monkeypatch):
@@ -449,34 +451,62 @@ def test_only_stocks_with_growing_forecasts_are_listed(world):
     both = with_growth(0, mcap_usd=1e6)                                            # scheitert an beidem: an keinem »nur«
     assert "DEMO02" not in {i["ticker"] for i in both["items"]} and both["below_growth"]["n"] == both["below_mcap"]["n"] == 0
     cfg["candidates"]["forecast_growth"] = False
-    off = with_growth(None)
-    assert "DEMO02" in {i["ticker"] for i in off["items"]} and off["forecast_growth"] is False and notify.growth_text(off) == ""
+    off = with_growth(None)                                                        # die beiden Bedingungen sind einzeln abschaltbar
+    assert "DEMO02" in {i["ticker"] for i in off["items"]} and off["forecast_growth"] is False and "third" not in notify.growth_text(off)
+    cfg["candidates"]["min_growth"] = 0
+    assert notify.growth_text(with_growth(None)) == ""
+
+
+def test_only_stocks_growing_ten_percent_in_both_years_are_listed(world):
+    uni, px, sec_cache, yh, rows = world
+    cfg = config.load_config(None)
+    assert cfg["candidates"]["min_growth"] == 10 == config.load_config("config.yaml")["candidates"]["min_growth"]
+    near = {n["ticker"] for n in find(world)["near"]}
+
+    def with_least(value, **more):
+        changed = [dict(r, fc_min=value, **more) if r["ticker"] == "DEMO02" or r["ticker"] in near else r for r in rows]
+        return candidates.find(cfg, uni, px, sec_cache, yh, changed, REPORT, None)
+
+    edge = with_least(10.0)                                                        # genau an der Grenze zählt mit
+    assert "DEMO02" in {i["ticker"] for i in edge["items"]} and edge["min_growth"] == 10 and edge["below_growth"] == {"n": 0, "unknown": 0}
+    slow = with_least(9.9)
+    assert "DEMO02" not in {i["ticker"] for i in slow["items"]} and slow["below_growth"] == {"n": 1, "unknown": 0}
+    assert not near & {n["ticker"] for n in slow["near"]}                          # gilt auch für »nah am Auslöser«
+    unknown = with_least(None)                                                     # ohne Schätzung ist das Wachstum nicht belegt
+    assert "DEMO02" not in {i["ticker"] for i in unknown["items"]} and unknown["below_growth"] == {"n": 1, "unknown": 1}
+    twice = with_least(5.0, fc_up=0)                                               # beide Wachstumsbedingungen verfehlt: eine Aktie, einmal gezählt
+    assert twice["below_growth"] == {"n": 1, "unknown": 0}
+    cfg["candidates"]["min_growth"] = 0
+    off = with_least(None)
+    assert "DEMO02" in {i["ticker"] for i in off["items"]} and not off["min_growth"]
 
 
 def test_mail_states_the_growth_condition(world):
-    lead = ("Umsatz und Gewinn je Aktie müssen laut Prognose in jedem der nächsten drei Geschäftsjahre wachsen "
-            "(zwei Jahre Analystenschätzung, das dritte fortgeschrieben).")
+    lead = ("Revenue and EPS are expected to grow by at least 10% in each of the next two fiscal years (analyst estimates) "
+            "and to keep growing in the third (projected).")
     _subject, text, body = notify.compose(run.clean(find(world)), {}, config.load_config(None))
-    assert lead in text and lead in body and "wurde nicht im Backtest geprüft" in text
+    assert lead in text and lead in body and "was not tested in the backtest" in text
 
     def sentence(n, unknown):
-        return notify.growth_text({"forecast_growth": True, "below_growth": {"n": n, "unknown": unknown}})
+        return notify.growth_text({"forecast_growth": True, "min_growth": 10, "below_growth": {"n": n, "unknown": unknown}})
 
-    assert sentence(1, 0) == lead + " 1 weitere Aktie scheitert nur daran."
-    assert sentence(9, 2) == lead + " 9 weitere Aktien scheitern nur daran, 2 davon, weil Schätzungen fehlen."
-    assert sentence(3, 3) == lead + " 3 weitere Aktien scheitern nur daran, weil Schätzungen fehlen."
+    assert sentence(1, 0) == lead + " 1 more stock fails on this alone."
+    assert sentence(9, 2) == lead + " 9 more stocks fail on this alone, 2 of them because estimates are missing."
+    assert sentence(3, 3) == lead + " 3 more stocks fail on this alone because estimates are missing."
+    assert notify.growth_text({"min_growth": 7.5}) == "Revenue and EPS are expected to grow by at least 7.5% in each of the next two fiscal years (analyst estimates)."
+    assert "in each of the next three fiscal years" in notify.growth_text({"forecast_growth": True})
     assert notify.growth_text({}) == ""                                            # ältere Kandidatenliste ohne die Bedingung
 
 
 def test_mail_states_the_minimum_market_cap(world):
     cand = run.clean(find(world))
     _subject, text, body = notify.compose(cand, {}, config.load_config(None))
-    assert "Der Börsenwert muss mindestens 500 Mio. US-Dollar betragen." in text and "mindestens 500 Mio. US-Dollar" in body
-    assert "Der Mindest-Börsenwert ist ebenfalls deine Vorgabe und nicht Teil des Backtests." in text
-    lead = "Der Börsenwert muss mindestens 500 Mio. US-Dollar betragen."
-    assert notify.mcap_text({"min_mcap_musd": 500, "below_mcap": {"n": 1, "unknown": 0}}) == lead + " 1 weitere Aktie scheitert nur daran."
-    assert notify.mcap_text({"min_mcap_musd": 500, "below_mcap": {"n": 9, "unknown": 2}}) == lead + " 9 weitere Aktien scheitern nur daran, 2 davon, weil der Börsenwert unbekannt ist."
-    assert notify.mcap_text({"min_mcap_musd": 500, "below_mcap": {"n": 3, "unknown": 3}}) == lead + " 3 weitere Aktien scheitern nur daran, weil ihr Börsenwert unbekannt ist."
+    assert "The market cap has to be at least $500m." in text and "at least $500m" in body
+    assert "The minimum market cap is also your requirement and not part of the backtest." in text
+    lead = "The market cap has to be at least $500m."
+    assert notify.mcap_text({"min_mcap_musd": 500, "below_mcap": {"n": 1, "unknown": 0}}) == lead + " 1 more stock fails on this alone."
+    assert notify.mcap_text({"min_mcap_musd": 500, "below_mcap": {"n": 9, "unknown": 2}}) == lead + " 9 more stocks fail on this alone, 2 of them because the market cap is unknown."
+    assert notify.mcap_text({"min_mcap_musd": 500, "below_mcap": {"n": 3, "unknown": 3}}) == lead + " 3 more stocks fail on this alone because the market cap is unknown."
 
 
 def test_several_triggers_at_once_are_counted_and_listed_first(world_div):
@@ -494,7 +524,7 @@ def test_several_triggers_at_once_are_counted_and_listed_first(world_div):
     by = {i["ticker"]: i for i in cand["items"]}
     it = by["DEMO02"]
     any50 = next(s for s in it["setups"] if s["key"] == "lt_any50")
-    assert [h[0] for h in any50["hits"]] == ["100-Tage-Schnitt", "50-Wochen-Schnitt", "200-Wochen-Schnitt"]      # der tiefste zuerst
+    assert [h[0] for h in any50["hits"]] == ["100-day average", "50-week average", "200-week average"]      # der tiefste zuerst
     assert all(h[1] <= -50 for h in any50["hits"]) and any50["hits"][0][1] == any50["dist"]
     assert it["n_hits"] == sum(max(1, len(s["hits"])) for s in it["setups"]) >= 3 and it["also"] == []
     assert by["DEMO05"]["n_hits"] == 1 and by["DEMO05"]["setups"][0]["hits"] == []   # die Divergenz allein: ein Auslöser, kein Durchschnitt
@@ -505,17 +535,17 @@ def test_several_triggers_at_once_are_counted_and_listed_first(world_div):
     low_rows = [dict(r, quality=4) if r["ticker"] == "DEMO05" else r for r in rows]
     cand = run.clean(candidates.find(cfg, uni, px, sec_cache, yh, low_rows, DIV_REPORT, prev={"date": "2000-01-01", "items": []}))
     _subject, text, body = notify.compose(cand, {}, cfg)
-    assert "Gelistet sind nur Aktien mit mindestens 6 Punkten im Qualitätsscore. 1 weitere erfüllt eine Regel, hat aber weniger Punkte und bleibt deshalb draußen." in text
-    block = text[text.index("DEMO02 ·"):]
+    assert "Only stocks with a quality score of at least 6 are listed. 1 more meets a rule but is left out because its score is lower." in text
+    block = text[text.index("DEMO02, "):]
     block = block[:block.index("\n\n")]
-    assert f"Mehrfach-Treffer: {it['n_hits']} Gründe zugleich." in block and "Weiter erfüllt" not in block
-    assert "unter dem 100-Tage-Schnitt, " in block and " und " in block and "unter dem 200-Wochen-Schnitt" in block
-    assert "<b>Mehrfach-Treffer:" in body and "DEMO05" not in text
-    assert "Die Schwelle beim Qualitätsscore ist deine Vorgabe. Geprüft wurden die Regeln ohne sie." in text
+    assert f"Multiple hits: {it['n_hits']} reasons at once." in block and "Also still met" not in block
+    assert "below the 100-day average, " in block and " and " in block and "below the 200-week average" in block
+    assert "<b>Multiple hits:" in body and "DEMO05" not in text
+    assert "The quality score threshold is your own requirement. The rules were tested without it." in text
     assert notify.multi_text({"n_hits": 1}) == "" and notify.quality_text({"min_quality": None}) == ""
-    assert notify.quality_text({"min_quality": 6, "below_quality": {"n": 7, "no_score": 5}}).endswith("(2 mit weniger Punkten und 5 ohne Score, weil Bilanzdaten fehlen).")
-    assert notify.quality_text({"min_quality": 6, "below_quality": {"n": 95, "no_score": 0}}).endswith(" 95 weitere erfüllen eine Regel, haben aber weniger Punkte und bleiben deshalb draußen.")
-    assert notify.quality_text({"min_quality": 6, "below_quality": {"n": 3, "no_score": 3}}).endswith(" 3 weitere erfüllen eine Regel, haben aber keinen Score, weil Bilanzdaten fehlen, und bleiben deshalb draußen.")
+    assert notify.quality_text({"min_quality": 6, "below_quality": {"n": 7, "no_score": 5}}).endswith("(2 with a lower score, 5 without a score because financial statements are missing).")
+    assert notify.quality_text({"min_quality": 6, "below_quality": {"n": 95, "no_score": 0}}).endswith(" 95 more meet a rule but are left out because their scores are lower.")
+    assert notify.quality_text({"min_quality": 6, "below_quality": {"n": 3, "no_score": 3}}).endswith(" 3 more meet a rule but are left out because they have no score (financial statements are missing).")
 
 
 # ── Aktien von Börsen mit anderen Handelstagen ──
@@ -570,7 +600,7 @@ def test_market_state_is_measured_on_the_sp500_members_of_a_worldwide_list(world
     only_sp = candidates.find(cfg, uni.assign(idx="S"), px, sec_cache, yh, rows, REPORT, None)
     assert only_sp["market"]["basis"] == "sp500"                                 # Liste nur aus dem S&P 500: alle zählen
     assert only_sp["market"]["dd_avg"] == pytest.approx(everyone["market"]["dd_avg"])
-    assert "im S&P 500" in notify.market_text(got["market"]) and "im S&P 500" not in notify.market_text(everyone["market"])
+    assert "average S&P 500 stock" in notify.market_text(got["market"]) and "S&P 500" not in notify.market_text(everyone["market"])
 
 
 def test_stocks_without_recent_prices_are_left_out(world):
@@ -594,16 +624,16 @@ def test_rules_whose_condition_still_holds_count_as_further_hits(world_div):
     it = {i["ticker"]: i for i in cand["items"]}["DEMO05"]
     assert [s["key"] for s in it["setups"]] == ["lt_div_w"]                         # nur die Divergenz hat im Fenster ausgelöst
     assert [a["key"] for a in it["also"]] == ["lt_any50", "lt_200w40"]               # beide Abstandsregeln gelten weiter
-    assert all(a["what"] == "200-Wochen-Schnitt" and a["dist"] <= -50 and a["hits"] for a in it["also"])
+    assert all(a["what"] == "200-week average" and a["dist"] <= -50 and a["hits"] for a in it["also"])
     assert it["n_hits"] == 3 and cand["n_multi"] == 1
 
     _subject, text, body = notify.compose(run.clean(cand), {}, cfg)
-    block = text[text.index("DEMO05 ·"):]
+    block = text[text.index("DEMO05, "):]
     block = block[:block.index("\n\n")]
-    assert "Mehrfach-Treffer: 3 Gründe zugleich." in block
-    assert "Auslöser: RSI-Divergenz (Woche)" in block
-    assert "Weiter erfüllt: Regel lt_any50 und Regel lt_200w40." in block          # die Namen der Regeln aus dem Bericht
-    assert "<b>Mehrfach-Treffer: 3 Gründe zugleich.</b>" in body
+    assert "Multiple hits: 3 reasons at once." in block
+    assert "Trigger: RSI divergence (weekly)" in block
+    assert "Also still met: Regel lt_any50 and Regel lt_200w40." in block          # die Namen der Regeln aus dem Bericht
+    assert "<b>Multiple hits: 3 reasons at once.</b>" in body
 
     # Ohne die Divergenz ist die Aktie kein Kandidat: Eine Bedingung, die nur weiter gilt, löst nichts aus.
     cfg["candidates"]["extra"] = []
@@ -613,8 +643,8 @@ def test_rules_whose_condition_still_holds_count_as_further_hits(world_div):
 
 # ── Eigene Regeln am 200-Wochen-Schnitt: Fair Value und Sweep ──
 
-NEW_RULES = [{**setup("lt_200w_value", feeds=False, code="kein_vorteil"), "name": "Nahe am 200-Wochen-Schnitt, 30 % unter Fair Value"},
-             {**setup("lt_200w_sweep", feeds=False, code="kein_vorteil"), "name": "Nahe am 200-Wochen-Schnitt mit Sweep nach unten", "vh": True}]
+NEW_RULES = [{**setup("lt_200w_value", feeds=False, code="kein_vorteil"), "name": "Near the 200-week average, 30% below fair value"},
+             {**setup("lt_200w_sweep", feeds=False, code="kein_vorteil"), "name": "Near the 200-week average with a downward sweep", "vh": True}]
 NEW_REPORT = {**DIV_REPORT, "strategies": DIV_REPORT["strategies"] + NEW_RULES}
 
 
@@ -645,18 +675,18 @@ def test_two_new_rules_and_an_old_one_at_once_are_counted_and_named(world, monke
     it = {i["ticker"]: i for i in cand["items"]}["DEMO02"]
     got = {s["key"]: s for s in it["setups"]}
     assert {"lt_any50", "lt_200w_value", "lt_200w_sweep"} <= set(got)
-    assert all(got[k]["what"] == "200-Wochen-Schnitt" and got[k]["dist"] < 0 and got[k]["hits"] == [] for k in ("lt_200w_value", "lt_200w_sweep"))
+    assert all(got[k]["what"] == "200-week average" and got[k]["dist"] < 0 and got[k]["hits"] == [] for k in ("lt_200w_value", "lt_200w_sweep"))
     assert it["n_hits"] == sum(max(1, len(s["hits"])) for s in it["setups"]) + len(it["also"]) >= 3 and cand["n_multi"] >= 1
     assert {"lt_200w_value", "lt_200w_sweep"} <= {s["key"] for s in cand["setups"] if s["chosen"]}
     assert cand["items"][0]["ticker"] == "DEMO02"                                    # Mehrfach-Treffer stehen vorn
 
     _subject, text, body = notify.compose(run.clean(cand), {}, cfg)
-    block = text[text.index("DEMO02 ·"):]
+    block = text[text.index("DEMO02, "):]
     block = block[:block.index("\n\n")]
-    assert f"Mehrfach-Treffer: {it['n_hits']} Gründe zugleich." in block
-    assert "Nahe am 200-Wochen-Schnitt, 30 % unter Fair Value" in block and "Nahe am 200-Wochen-Schnitt mit Sweep nach unten" in block
-    assert "Wochen-RSI" not in block                                                 # die neuen Regeln haben einen Abstand zum Schnitt
-    assert "<b>Mehrfach-Treffer:" in body
+    assert f"Multiple hits: {it['n_hits']} reasons at once." in block
+    assert "Near the 200-week average, 30% below fair value" in block and "Near the 200-week average with a downward sweep" in block
+    assert "weekly RSI" not in block                                                 # die neuen Regeln haben einen Abstand zum Schnitt
+    assert "<b>Multiple hits:" in body
 
 
 def test_sweep_far_from_the_average_is_no_candidate(world, monkeypatch):
@@ -685,11 +715,11 @@ def test_fair_value_rule_still_holding_counts_as_further_hit(world_div, monkeypa
     assert [s["key"] for s in it["setups"]] == ["lt_div_w"]
     also = {a["key"]: a for a in it["also"]}
     assert list(also) == ["lt_any50", "lt_200w40", "lt_200w_value"]
-    assert also["lt_200w_value"]["hits"] == [] and also["lt_200w_value"]["what"] == "200-Wochen-Schnitt" and also["lt_200w_value"]["dist"] < 0
+    assert also["lt_200w_value"]["hits"] == [] and also["lt_200w_value"]["what"] == "200-week average" and also["lt_200w_value"]["dist"] < 0
     assert it["n_hits"] == 4
     _subject, text, _body = notify.compose(run.clean(cand), {}, cfg)
-    block = text[text.index("DEMO05 ·"):]
-    assert "Weiter erfüllt: Regel lt_any50, Regel lt_200w40 und Nahe am 200-Wochen-Schnitt, 30 % unter Fair Value." in block[:block.index("\n\n")]
+    block = text[text.index("DEMO05, "):]
+    assert "Also still met: Regel lt_any50, Regel lt_200w40 and Near the 200-week average, 30% below fair value." in block[:block.index("\n\n")]
 
 
 def test_rules_without_a_trigger_level_stay_out_of_the_near_list(world, monkeypatch):

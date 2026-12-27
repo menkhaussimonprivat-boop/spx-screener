@@ -8,7 +8,7 @@
   'use strict';
 
   var DAY = 864e5;
-  var MONTHS = ['Jän', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   /* ── Rechnen ── */
   function isNum(v) { return typeof v === 'number' && isFinite(v); }
@@ -72,14 +72,14 @@
     return de(v, d);
   }
 
-  function de(v, digits) { return v.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits }); }
+  function de(v, digits) { return v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }); }
 
   /* Einheit für große Beträge: alle Werte eines Diagramms teilen sich eine. */
   function unit(maxAbs) {
-    if (maxAbs >= 1e12) return { div: 1e12, name: 'Bio.' };
-    if (maxAbs >= 1e9) return { div: 1e9, name: 'Mrd.' };
-    if (maxAbs >= 1e6) return { div: 1e6, name: 'Mio.' };
-    if (maxAbs >= 1e4) return { div: 1e3, name: 'Tsd.' };
+    if (maxAbs >= 1e12) return { div: 1e12, name: 'tn' };
+    if (maxAbs >= 1e9) return { div: 1e9, name: 'bn' };
+    if (maxAbs >= 1e6) return { div: 1e6, name: 'm' };
+    if (maxAbs >= 1e4) return { div: 1e3, name: 'k' };
     return { div: 1, name: '' };
   }
 
@@ -150,7 +150,7 @@
 
   function dateLabel(t) {
     var d = new Date(t * DAY);
-    return ('0' + d.getUTCDate()).slice(-2) + '.' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '.' + d.getUTCFullYear();
+    return d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear();
   }
 
   /* Balken mit abgerundetem Daten-Ende und gerader Grundlinie. y0 = Grundlinie, y1 = Daten-Ende (Bildschirmkoordinaten). */
@@ -177,7 +177,7 @@
   /* Prozentrang als Wort, für Leser ohne Zahlengefühl. */
   function rankWord(r) {
     if (!isNum(r)) return '';
-    return r >= 80 ? 'oberstes Fünftel' : r >= 60 ? 'obere Hälfte' : r > 40 ? 'Mittelfeld' : r > 20 ? 'untere Hälfte' : 'unterstes Fünftel';
+    return r >= 80 ? 'top fifth' : r >= 60 ? 'upper half' : r > 40 ? 'middle' : r > 20 ? 'lower half' : 'bottom fifth';
   }
 
   /* ── Zeichnen (nur im Browser) ── */
@@ -193,7 +193,7 @@
     return k;
   }
   /* Schätzungen in Balken: 1 = Konsens der Analysten, 2 = eigene Hochrechnung. Je weiter weg von gemeldeten Zahlen, desto blasser. */
-  var EST_OPACITY = { 1: 0.5, 2: 0.26 }, EST_WORD = { 1: ' (Schätzung)', 2: ' (Hochrechnung)' }, EST_NAME = { 1: 'Schätzung der Analysten', 2: 'Hochrechnung' };
+  var EST_OPACITY = { 1: 0.5, 2: 0.26 }, EST_WORD = { 1: ' (estimate)', 2: ' (projection)' }, EST_NAME = { 1: 'Analyst estimate', 2: 'Projection' };
   function estLevel(s, i) { var e = s.est && s.est[i]; return e === 2 ? 2 : e ? 1 : 0; }
 
   function onResize() {
@@ -209,7 +209,7 @@
     el.innerHTML = '';
     el.className = 'chart';
     if (!S.length || (cfg.minPoints || 1) > Math.max.apply(null, S.map(function (s) { return countValid(s.y); }))) {
-      el.appendChild(node('p', 'note', cfg.empty || 'Für dieses Diagramm fehlen die Daten.'));
+      el.appendChild(node('p', 'note', cfg.empty || 'There is no data for this chart.'));
       return null;
     }
     var c = { el: el, cfg: cfg, i: -1, w: 0, geo: null };
@@ -226,7 +226,7 @@
     var box = node('div', 'plot');
     box.tabIndex = 0;
     box.setAttribute('role', 'group');
-    box.setAttribute('aria-label', (cfg.title || 'Diagramm') + '. Mit den Pfeiltasten links und rechts einzelne Werte ansteuern.');
+    box.setAttribute('aria-label', (cfg.title || 'Chart') + '. Use the left and right arrow keys to step through the values.');
     var tip = node('div', 'tip');
     tip.hidden = true;
     el.appendChild(box);
@@ -435,7 +435,7 @@
         /* Schätzwerte: Heißt die Reihe nach dem gemeldeten Stand (estName), tritt die Art der Schätzung an die Stelle des Namens. */
         var lv = estLevel(s, i), swap = lv && s.estName;
         rows.push({ s: swap ? { type: 'bar', color: s.colors && s.colors[i] ? s.colors[i] : s.color, opacity: EST_OPACITY[lv] } : s, name: swap ? EST_NAME[lv] : s.name,
-          text: vfmt(v, s, i) + (lv ? (swap ? '' : EST_WORD[lv]) : isNum(s.estFrom) && !s.x && i >= s.estFrom ? (s.estWord || ' (Schätzung)') : '') });
+          text: vfmt(v, s, i) + (lv ? (swap ? '' : EST_WORD[lv]) : isNum(s.estFrom) && !s.x && i >= s.estFrom ? (s.estWord || ' (estimate)') : '') });
       });
       h.querySelector('.hdots').innerHTML = dots;
       tip.textContent = '';
@@ -483,18 +483,18 @@
     function lastShown() { var m = -1; S.forEach(function (s) { if (!s.x) m = Math.max(m, lastIndex(s.y)); }); return m < 0 ? n - 1 : m; }
 
     /* Tabellenansicht: dieselben Zahlen ohne Diagramm, erst beim Aufklappen gebaut */
-    var det = node('details', 'ctable'), sum = node('summary', '', 'Werte als Tabelle');
+    var det = node('details', 'ctable'), sum = node('summary', '', 'Values as a table');
     det.appendChild(sum);
     det.addEventListener('toggle', function () {
       if (!det.open || det.querySelector('table')) return;
       var wrap = node('div', 'scroll'), tb = node('table'), hr = node('tr'), cols = S.concat(cfg.tableExtra || []);
-      hr.appendChild(node('th', '', cfg.xname || (band ? 'Jahr' : 'Datum')));
+      hr.appendChild(node('th', '', cfg.xname || (band ? 'Year' : 'Date')));
       cols.forEach(function (s) { hr.appendChild(node('th', '', s.tableName || s.name)); });
       tb.appendChild(hr);
       for (var i = n - 1; i >= 0; i--) {
         var tr = node('tr'), any = false;
         tr.appendChild(node('td', '', band ? String(cfg.xfmt ? cfg.xfmt(xs[i], i) : xs[i]) : dateLabel(xs[i])));
-        cols.forEach(function (s) { var v = yAt(s, i); if (isNum(v)) any = true; tr.appendChild(node('td', '', isNum(v) ? (s.fmt || vfmt)(v, s, i) + (estLevel(s, i) ? EST_WORD[estLevel(s, i)] : isNum(s.estFrom) && !s.x && i >= s.estFrom ? (s.estWord || ' (Schätzung)') : '') : '–')); });
+        cols.forEach(function (s) { var v = yAt(s, i); if (isNum(v)) any = true; tr.appendChild(node('td', '', isNum(v) ? (s.fmt || vfmt)(v, s, i) + (estLevel(s, i) ? EST_WORD[estLevel(s, i)] : isNum(s.estFrom) && !s.x && i >= s.estFrom ? (s.estWord || ' (estimate)') : '') : '–')); });
         if (any) tb.appendChild(tr);
       }
       wrap.appendChild(tb);
@@ -532,9 +532,9 @@
     rows.forEach(function (r) {
       var ok = isNum(r.rank), pk = isNum(r.peer);
       h += '<div class="mrow"><div class="mname">' + (r.label || attr(r.name)) + '<small>' + attr(r.detail || '') + '</small></div>' +
-        '<div class="mbar" role="img" aria-label="' + attr(r.name + (ok ? ': Rang ' + r.rank + ' von 100' : ': nicht berechenbar') + (pk ? ', Vergleichsgruppe ' + r.peer : '')) + '">' +
+        '<div class="mbar" role="img" aria-label="' + attr(r.name + (ok ? ': rank ' + r.rank + ' of 100' : ': not available') + (pk ? ', peer group ' + r.peer : '')) + '">' +
         (ok ? '<i style="width:' + Math.max(1.5, r.rank) + '%"></i>' : '') + (pk ? '<u style="left:' + Math.max(0, Math.min(100, r.peer)) + '%"></u>' : '') + '</div>' +
-        '<div class="mval">' + (ok ? '<b>' + r.rank + '</b><small>' + attr(rankWord(r.rank)) + '</small>' : '<small>nicht berechenbar</small>') + '</div></div>';
+        '<div class="mval">' + (ok ? '<b>' + r.rank + '</b><small>' + attr(rankWord(r.rank)) + '</small>' : '<small>not available</small>') + '</div></div>';
     });
     return h + '</div>';
   }
@@ -564,7 +564,7 @@
     var A = cfg.axes, n = A.length, S = cfg.series.filter(function (s) { return s && countValid(s.values) >= 3; });
     el.innerHTML = '';
     el.className = 'chart radar';
-    if (!S.length) { el.appendChild(node('p', 'note', cfg.empty || 'Für das Spinnennetz fehlen die Daten.')); return null; }
+    if (!S.length) { el.appendChild(node('p', 'note', cfg.empty || 'There is no data for the spider chart.')); return null; }
     var c = { el: el, i: -1, w: 0 };
     if (S.length >= 2) {
       var lg = node('div', 'legend');
@@ -574,7 +574,7 @@
     var box = node('div', 'plot');
     box.tabIndex = 0;
     box.setAttribute('role', 'group');
-    box.setAttribute('aria-label', (cfg.title || 'Spinnennetz') + '. Mit den Pfeiltasten die Achsen ansteuern.');
+    box.setAttribute('aria-label', (cfg.title || 'Spider chart') + '. Use the arrow keys to step through the axes.');
     var tip = node('div', 'tip');
     tip.hidden = true;
     el.appendChild(box);
@@ -684,7 +684,7 @@
     if (hi === lo) hi = lo + 1;
     return { lo: lo, hi: hi, pos: function (x) { return +(3 + (x - lo) / (hi - lo) * 94).toFixed(2); } };
   }
-  var TRACK_KINDS = { now: 'Heute', past: 'Früher', peer: 'Branche (Median)', all: 'Alle Aktien (Median)' };
+  var TRACK_KINDS = { now: 'Today', past: 'Earlier', peer: 'Industry (median)', all: 'All stocks (median)' };
   /* rows: [{ name, label, marks: { now, past, peer, all }, text, aria }]; label ist die Bezeichnung als fertiges HTML,
      opt.labels überschreibt die Namen in der Legende. */
   function tracks(rows, opt) {

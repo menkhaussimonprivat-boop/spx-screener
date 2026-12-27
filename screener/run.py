@@ -557,7 +557,7 @@ def status_of(meta: dict, rows: list[dict]) -> dict[str, Any]:
     pick = [r for r in by_weight if r.get("ctry") != "US"][:70] + [r for r in by_weight if r.get("ctry") == "US"][:10]
     out["sample_cols"] = list(keys)
     out["sample"] = [[r.get(k) for k in keys] for r in pick]
-    out.update({"countries": dict(sorted(by_ctry.items(), key=lambda kv: -kv[1][0])), "countries_cols": ["Aktien", "mit Bilanzdaten", "mit Schätzungen", "mit Signal"],
+    out.update({"countries": dict(sorted(by_ctry.items(), key=lambda kv: -kv[1][0])), "countries_cols": ["stocks", "with statements", "with estimates", "with a signal"],
                 "fundamentals_source": src, "notes": dict(sorted(notes.items(), key=lambda kv: -kv[1])[:25])})
     return out
 
@@ -568,11 +568,11 @@ def _refresh_text(stats: dict) -> str:
         st = stats.get(name)
         if st:
             rest = max(0, int(st.get("fällig", 0)) - int(st.get("ok", 0)) - int(st.get("fehler", 0)))
-            parts.append(f"{label} {st.get('ok', 0)}" + (f", ohne Ergebnis {st['fehler']}" if st.get("fehler") else "")
-                         + (f", wiederholt {st['wiederholt']}" if st.get("wiederholt") else "")
-                         + (f", noch fällig {rest}" if rest else "")
-                         + (f", Abschlüsse {st['abschlüsse']}" if st.get("abschlüsse") else ""))
-    return "; ".join(parts) or "nichts"
+            parts.append(f"{label} {st.get('ok', 0)}" + (f", no result {st['fehler']}" if st.get("fehler") else "")
+                         + (f", retried {st['wiederholt']}" if st.get("wiederholt") else "")
+                         + (f", still due {rest}" if rest else "")
+                         + (f", statements {st['abschlüsse']}" if st.get("abschlüsse") else ""))
+    return "; ".join(parts) or "nothing"
 
 
 def summary_markdown(meta: dict, rows: list[dict], cand: dict | None = None, mail: str | None = None,
@@ -583,46 +583,46 @@ def summary_markdown(meta: dict, rows: list[dict], cand: dict | None = None, mai
             counts[s] = counts.get(s, 0) + 1
     labels = {s["code"]: s["label"] for s in meta["signals"]}
     uni = meta.get("universe") or {}
-    lines = [f"## Screener-Lauf {meta['generated_at']}", "",
-             f"- Aktien mit Ergebnis: **{meta['n_rows']}** von {meta['n_universe']}"
+    lines = [f"## Screener run {meta['generated_at']}", "",
+             f"- Stocks with a result: **{meta['n_rows']}** of {meta['n_universe']}"
              + (f" (S&P 500: {uni.get('sp500')}, Vanguard FTSE All-World: {uni.get('etf')}"
                 + (f", Vanguard FTSE Global All Cap: {uni.get('allcap')}" if uni.get("allcap") else "")
-                + f", Bestände vom {uni.get('etf_as_of')})" if uni.get("etf") or uni.get("allcap") else ""),
-             f"- Kursdatum: {meta['data_date']}",
-             f"- Ohne Kursdaten: {len(meta['missing'])}" + (f" ({', '.join(meta['missing'][:20])})" if meta["missing"] else "")
+                + f", holdings as of {uni.get('etf_as_of')})" if uni.get("etf") or uni.get("allcap") else ""),
+             f"- Price date: {meta['data_date']}",
+             f"- Without prices: {len(meta['missing'])}" + (f" ({', '.join(meta['missing'][:20])})" if meta["missing"] else "")
              + "".join(f"\n  - {why}: {len(syms)}" for why, syms in (meta.get("missing_why") or {}).items()),
-             f"- Mit Bilanzdaten: {meta['n_with_fundamentals']}, mit Schätzungen: {meta['n_with_estimates']}",
-             f"- Aufgefrischt in diesem Lauf: {_refresh_text(meta.get('refresh') or {})}",
-             f"- Aktienseiten mit Zeitreihen: {meta.get('n_detail', 0)}",
-             f"- Rechenfehler: {len(meta['errors'])}", "", "| Signal | Aktien |", "|---|---|"]
+             f"- With financial statements: {meta['n_with_fundamentals']}, with estimates: {meta['n_with_estimates']}",
+             f"- Refreshed in this run: {_refresh_text(meta.get('refresh') or {})}",
+             f"- Stock pages with time series: {meta.get('n_detail', 0)}",
+             f"- Calculation errors: {len(meta['errors'])}", "", "| Signal | Stocks |", "|---|---|"]
     for code, _lab, _g in signals.SIGNALS:
         lines.append(f"| {labels[code]} | {counts.get(code, 0)} |")
     if meta.get("partial"):
-        lines.insert(2, "- **Testlauf** mit ausgewählten Aktien")
+        lines.insert(2, "- **Test run** with selected stocks")
     if cand is not None or mail:
-        lines += ["", "### Kandidaten", ""]
+        lines += ["", "### Candidates", ""]
         if cand is not None:
             new = [it["ticker"] for it in cand.get("items", []) if it.get("new")]
-            lines.append(f"- Neu: **{len(new)}**" + (f" ({', '.join(new[:15])})" if new else "") + f", aktiv: {cand.get('n_active', 0)}, "
-                         f"nah am Auslöser: {len(cand.get('near', []))}")
+            lines.append(f"- New: **{len(new)}**" + (f" ({', '.join(new[:15])})" if new else "") + f", active: {cand.get('n_active', 0)}, "
+                         f"near the trigger: {len(cand.get('near', []))}")
             if cand.get("note"):
                 lines.append(f"- {cand['note']}")
         if mail:
-            lines.append(f"- E-Mail: {mail}")
+            lines.append(f"- Email: {mail}")
     if makro:
-        lines += ["", "### Makro", "", f"- Indikatoren mit Wert: **{makro['ok']}** von {makro['n']}"]
-        for key, label in (("stale", "Veraltet"), ("missing", "Ohne Daten"), ("failed", "Quellen ohne Antwort")):
+        lines += ["", "### Macro", "", f"- Indicators with a value: **{makro['ok']}** of {makro['n']}"]
+        for key, label in (("stale", "Outdated"), ("missing", "No data"), ("failed", "Sources without a reply")):
             if makro.get(key):
                 lines.append(f"- {label}: {', '.join(makro[key])}")
     if 0 < len(rows) <= 30:                      # kleine Läufe: Werte je Aktie zum Gegenprüfen
         def num(v: Any, nd: int = 1, suffix: str = "") -> str:
             return "–" if v is None or (isinstance(v, float) and not math.isfinite(v)) else f"{v:.{nd}f}{suffix}"
 
-        lines += ["", "| Aktie | Kurs | Signale | Qualität | Fair Value | zum Fair Value | KGV +1 | KGV +5 | RSI Woche |", "|---|---|---|---|---|---|---|---|---|"]
+        lines += ["", "| Stock | Price | Signals | Quality | Fair value | to fair value | P/E +1 | P/E +5 | RSI weekly |", "|---|---|---|---|---|---|---|---|---|"]
         for r in sorted(rows, key=lambda r: r["ticker"]):
             q = "–" if r.get("quality") is None else f"{r['quality']}/10"
             lines.append(f"| {r['ticker']} | {num(r.get('price'), 2)} | {', '.join(r.get('signals') or []) or '–'} | {q} | "
-                         f"{num(r.get('fv'), 2)} | {num(r.get('upside'), 0, ' %')} | {num(r.get('fpe1'))} | {num(r.get('fpe5'))} | {num(r.get('rsi_w'), 0)} |")
+                         f"{num(r.get('fv'), 2)} | {num(r.get('upside'), 0, '%')} | {num(r.get('fpe1'))} | {num(r.get('fpe5'))} | {num(r.get('rsi_w'), 0)} |")
     return "\n".join(lines) + "\n"
 
 
@@ -636,11 +636,11 @@ def missing_reasons(uni: pd.DataFrame, px: dict[str, pd.DataFrame], missing: lis
     for sym in missing:
         t = ticker_of.get(sym, sym)
         if t in short or (t in px and len(px[t]) < int(cfg["prices"]["min_bars"])):
-            why = f"zu kurze Kurshistorie (unter {int(cfg['prices']['min_bars'])} Handelstagen)"
+            why = f"price history too short (under {int(cfg['prices']['min_bars'])} trading days)"
         elif t in px:
-            why = f"kein Kurs seit über {int(cfg['prices'].get('stale_days', 10))} Tagen"
+            why = f"no price for more than {int(cfg['prices'].get('stale_days', 10))} days"
         else:
-            why = "keine Kurse von Yahoo erhalten"
+            why = "no prices received from Yahoo"
         out.setdefault(why, []).append(sym)
     return out
 
@@ -690,9 +690,9 @@ def run(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: di
                        "tabellen": sum(1 for v in (stmt_cache or {}).values() if v.get("via") == "tabellen"),
                        "leer": sum(1 for v in (stmt_cache or {}).values() if v.get("empty"))},
         "seconds": round(time.time() - t0, 1),
-        "sources": "Kurse, Schätzungen und Abschlüsse außerhalb der USA: Yahoo Finance (über yfinance). Bilanzdaten USA: SEC EDGAR. "
-                   "Aktienliste: S&P 500 (github.com/datasets/s-and-p-500-companies) und die Bestände des "
-                   "Vanguard FTSE All-World UCITS ETF und des Vanguard FTSE Global All Cap Index Fund laut Fondsseite.",
+        "sources": "Prices, estimates and non-US financial statements: Yahoo Finance (via yfinance). US financial statements: SEC EDGAR. "
+                   "Stock list: S&P 500 (github.com/datasets/s-and-p-500-companies) and the holdings of the "
+                   "Vanguard FTSE All-World UCITS ETF and the Vanguard FTSE Global All Cap Index Fund according to the fund pages.",
     }
     return meta, rows, details
 
@@ -804,7 +804,7 @@ def main(argv: list[str] | None = None) -> int:
             candidates.note_mail(cfg, cand, mail)
         except Exception:                        # die Daten des Laufs sind geschrieben und bleiben gültig
             log.exception("Kandidaten oder E-Mail fehlgeschlagen")
-            mail = mail or "Fehler bei den Kandidaten, es wurde keine Mail gesendet (Einzelheiten im Protokoll)"
+            mail = mail or "Error in the candidates, no email was sent (details in the log)"
     md = summary_markdown(meta, rows, cand, mail, makro)
     log.info("Fertig: %d Aktien, %d ohne Kurse, %d Rechenfehler, %.0f s Rechenzeit",
              meta["n_rows"], len(meta["missing"]), len(meta["errors"]), meta["seconds"])

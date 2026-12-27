@@ -56,11 +56,11 @@ test('Treffer nach einer Kennzahl sortieren, fehlende Werte am Ende', () => {
 
 test('Bedingungen in Worten, einzeln entfernbar', () => {
   const f = S.filter({ rules: ['r1', 'weg'], signals: ['s2'], minQuality: 7, below200: 30, minPeg: 0.5, maxPeg: 1, land: 'DE', liste: 'S', growth: true, completeOnly: true, onlyNew: true, minSig: 2,
-    q: 'sap', sector: 'Energy', region: 'Europa', ranges: { div_yield: [3, null], mcap_usd: [0.5, null], div_streak: [5, null] }, net: [60, null, null, 50, null, null] });
+    q: 'sap', sector: 'Energy', region: 'Europe', ranges: { div_yield: [3, null], mcap_usd: [0.5, null], div_streak: [5, null] }, net: [60, null, null, 50, null, null] });
   const all = S.conditions(f, n);
-  assert.deepEqual(all.map((c) => c.text), ['Regel eins', 'weg', 'Signal zwei', 'Neues Signal seit dem letzten Lauf', 'Mindestens 2 Signale', '„sap“', 'Qualitätsscore ab 7', 'PEG-Verhältnis 0,5 bis 1',
-    'Dividendenrendite ab 3\u00a0%', 'Erhöhungen in Folge ab 5\u00a0Jahren', '30\u00a0% unter 200-Wochen-Schnitt', 'Börsenwert ab 0,5\u00a0Mrd. $', 'Wachstum laut Prognose',
-    'Spinnennetz: Bewertung ab 60, Rentabilität ab 50', 'Vollständige Daten', 'S&P 500', 'Europa', 'Deutschland', 'Energy']);
+  assert.deepEqual(all.map((c) => c.text), ['Regel eins', 'weg', 'Signal zwei', 'New signal since the last run', 'At least 2 signals', '“sap”', 'Quality score from 7', 'PEG ratio 0.5 to 1',
+    'Dividend yield from 3%', 'Consecutive increases from 5\u00a0years', '30% below 200-week average', 'Market cap from $0.5bn', 'Forecast growth',
+    'Spider chart: Valuation from 60, Profitability from 50', 'Complete data', 'S&P 500', 'Europe', 'Germany', 'Energy']);
   let rest = f;
   all.forEach((c, i) => { rest = S.without(rest, c.id); assert.equal(S.conditions(rest, n).length, all.length - i - 1, c.id); });
   assert.deepEqual(rest, S.filter({}));
@@ -68,27 +68,28 @@ test('Bedingungen in Worten, einzeln entfernbar', () => {
 });
 
 test('Zusammenfassung einer Suche in einem Satz', () => {
-  assert.equal(S.summary(S.filter({ rules: ['r1'], days: 1 }), n), 'Regel eins am letzten Handelstag');
-  assert.equal(S.summary(S.filter({ rules: ['r1', 'r2', 'r3'], minQuality: 6 }), n), 'Regel eins oder 2 weitere in den letzten 10 Handelstagen. Qualitätsscore ab 6');
-  assert.equal(S.summary(S.filter({ rules: ['r1', 'r2'], ruleMode: 'all', days: 5 }), n), 'Regel eins und Regel zwei in den letzten 5 Handelstagen');
-  assert.equal(S.summary(S.filter({ net: [55, 55, 55, 55, 55, 55] }), n), 'Spinnennetz: auf allen Achsen ab 55');
-  assert.equal(S.summary(S.filter({ net: [55, null, 0, null, null, null], netMode: 'like' }), n), 'Profil zu 85\u00a0% wie Bewertung 55, Wachstum bisher 0');
-  assert.equal(S.rangeText(S.filter({ fvMethod: 'fv_dcf' }), 'upside', 20, null), '20\u00a0% unter Fair Value (DCF)');
-  assert.equal(S.rangeText(S.filter({ peYear: 2 }), 'fpe_sel', null, 15), 'Erwartetes KGV +2 bis 15');
-  assert.equal(S.rangeText(S.filter({}), 'sma200w_dist', -5, 10), 'Abstand zum 200-Wochen-Schnitt -5 bis 10\u00a0%');
+  assert.equal(S.summary(S.filter({ rules: ['r1'], days: 1 }), n), 'Regel eins on the last trading day');
+  assert.equal(S.summary(S.filter({ rules: ['r1', 'r2', 'r3'], minQuality: 6 }), n), 'Regel eins or 2 more in the last 10 trading days. Quality score from 6');
+  assert.equal(S.summary(S.filter({ rules: ['r1', 'r2'], ruleMode: 'all', days: 5 }), n), 'Regel eins and Regel zwei in the last 5 trading days');
+  assert.equal(S.summary(S.filter({ net: [55, 55, 55, 55, 55, 55] }), n), 'Spider chart: on all axes from 55');
+  assert.equal(S.summary(S.filter({ net: [55, null, 0, null, null, null], netMode: 'like' }), n), 'Profile 85% like Valuation 55, Past growth 0');
+  assert.equal(S.rangeText(S.filter({ fvMethod: 'fv_dcf' }), 'upside', 20, null), 'Fair value (DCF) at least 20% above the price');
+  assert.equal(S.rangeText(S.filter({ peYear: 2 }), 'fpe_sel', null, 15), 'Forward P/E +2 up to 15');
+  assert.equal(S.rangeText(S.filter({}), 'sma200w_dist', -5, 10), 'Distance to the 200-week average -5 to 10%');
 });
 
 test('bei jedem Treffer stehen die Werte, nach denen gesucht wurde', () => {
   const f = S.filter({ minQuality: 5, minUpside: 20, ranges: { div_yield: [3, null], mcap_usd: [1, null] } });
   const row = { ticker: 'A', price: 10, fv: 15, quality: 8, div_yield: 3.25, mcap_usd: 2.5e9 };
-  assert.deepEqual(S.facts(row, f), [['Qualitätsscore', '8/10'], ['Abstand zum Fair Value', '+50\u00a0%'], ['Dividendenrendite', '3,3\u00a0%'], ['Börsenwert', '2,5 Mrd.\u00a0$']]);
+  assert.deepEqual(S.facts(row, f), [['Quality score', '8/10'], ['Distance to fair value', '+50%'], ['Dividend yield', '3.3%'], ['Market cap', '$2.5bn']]);
   assert.equal(S.metricText({}, 'roe', f), '–');
   L.METRICS.forEach((m) => assert.doesNotMatch(S.metricText({ [m.key]: 5, price: 10, fv: 10, fpe1: 5 }, m.key, f), /–|NaN|undefined/, m.key));
 });
 
 test('die Standard-Suche als eigener Filter: dieselben Regeln und Grenzen wie in config.yaml', () => {
-  const f = S.standardFilter({ setups: [{ key: 'r1' }, { key: 'r2' }], window: 10, min_quality: 6, min_mcap_musd: 500, forecast_growth: true });
-  assert.deepEqual(f, S.filter({ rules: ['r1', 'r2'], days: 10, minQuality: 6, growth: true, ranges: { mcap_usd: [0.5, null] } }));
+  const f = S.standardFilter({ setups: [{ key: 'r1' }, { key: 'r2' }], window: 10, min_quality: 6, min_mcap_musd: 500, forecast_growth: true, min_growth: 10 });
+  assert.deepEqual(f, S.filter({ rules: ['r1', 'r2'], days: 10, minQuality: 6, growth: true, ranges: { mcap_usd: [0.5, null], fc_min: [10, null] } }));
+  assert.ok(S.conditions(f, n).some((c) => c.text === 'Expected growth, weakest year from 10%'));      // die Bedingung ist zu lesen und zu ändern
   assert.deepEqual(S.standardFilter(null), S.filter({}));
 });
 

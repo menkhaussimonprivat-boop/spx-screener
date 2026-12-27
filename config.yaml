@@ -40,6 +40,8 @@ candidates:
                           # Andere Währungen rechnet der Lauf zum aktuellen Wechselkurs um.
   forecast_growth: true   # nur Aktien, deren Umsatz und Gewinn je Aktie laut Prognose in jedem der nächsten drei Geschäftsjahre
                           # wachsen. Zwei Jahre schätzen Analysten, das dritte ist fortgeschrieben. false = ohne diese Bedingung.
+  min_growth: 10          # und zusätzlich: Umsatz und Gewinn je Aktie wachsen laut Analysten in jedem der nächsten zwei Geschäftsjahre um
+                          # mindestens so viele Prozent. 0 = ohne diese Bedingung.
   window_days: 10         # so viele Handelstage bleibt eine Aktie nach dem Auslöser auf der Liste
   near_points: 5          # "Nah am Auslöser": höchstens so viele Prozentpunkte fehlen
 

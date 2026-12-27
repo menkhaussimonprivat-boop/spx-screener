@@ -24,6 +24,8 @@ const PATHS = {
     suche: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
     zurueck: '<path d="M14.5 5 7.5 12l7 7"/>',
     auf: '<path d="m9 6 6 6-6 6"/>',
+    runter: '<path d="m6 9.5 6 6 6-6"/>',
+    haken: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     mehr: '<g fill="currentColor" stroke="none"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></g>',
     tausch: '<path d="M4 8.5h15M15.5 5 19 8.5 15.5 12M20 15.5H5M8.5 12 5 15.5 8.5 19"/>',
@@ -39,7 +41,7 @@ export function ask({ title, text, ok, danger = false }) {
         let yes = false;
         const button = (label, className, value) => el('button', { type: 'button', className, onclick: () => { yes = value; dialog.close(); } }, label);
         const dialog = el('dialog', { className: 'cs-alert', 'aria-label': title }, el('h2', {}, title), text ? el('p', {}, text) : null,
-            el('div', { className: 'cs-alert-b' }, button('Abbrechen', '', false), button(ok, danger ? 'danger' : 'main', true)));
+            el('div', { className: 'cs-alert-b' }, button('Cancel', '', false), button(ok, danger ? 'danger' : 'main', true)));
         dialog.addEventListener('keydown', (e) => e.stopPropagation()); // sonst reagieren die Tasten des Charts
         dialog.addEventListener('close', () => { dialog.remove(); done(yes); });
         document.body.append(dialog);
@@ -47,9 +49,14 @@ export function ask({ title, text, ok, danger = false }) {
     });
 }
 
-/** Kleines Menü an einem Knopf. items: [{ label, icon, danger, run }] */
+/** Kleines Menü an einem Knopf. items: [{ label, icon, danger, run }], zum Auswählen { label, detail, on, run } mit Haken vor dem gewählten. */
 export function menu(anchor, items) {
-    const node = el('div', { className: 'cs-menu', role: 'menu', popover: 'auto' }, ...items.map((i) => el('button', { type: 'button', role: 'menuitem', className: i.danger ? 'danger' : '', onclick: () => { node.hidePopover(); i.run(); } }, icon(i.icon), i.label)));
+    const node = el('div', { className: 'cs-menu', role: 'menu', popover: 'auto' }, ...items.map((i) => {
+        const b = el('button', { type: 'button', role: i.on == null ? 'menuitem' : 'menuitemradio', className: i.danger ? 'danger' : '', onclick: () => { node.hidePopover(); i.run(); } },
+            i.on == null ? icon(i.icon) : i.on ? icon('haken') : el('i', { className: 'cs-ic' }), i.on == null ? i.label : el('span', {}, i.label), i.detail ? el('small', {}, i.detail) : null);
+        if (i.on != null) b.setAttribute('aria-checked', String(Boolean(i.on)));
+        return b;
+    }));
     node.addEventListener('toggle', (e) => { if (e.newState === 'closed') { node.remove(); anchor.setAttribute('aria-expanded', 'false'); } });
     node.addEventListener('keydown', (e) => {
         const list = [...node.children];
@@ -63,15 +70,14 @@ export function menu(anchor, items) {
     const a = anchor.getBoundingClientRect();
     const { offsetWidth: w, offsetHeight: h } = node;
     const below = a.bottom + 6 + h <= innerHeight - 8;
-    node.style.left = `${Math.max(8, Math.min(a.right - w, innerWidth - w - 8))}px`;
+    node.style.left = `${Math.max(8, Math.min(a.left < innerWidth / 2 ? a.left : a.right - w, innerWidth - w - 8))}px`;
     node.style.top = `${below ? a.bottom + 6 : Math.max(8, a.top - 6 - h)}px`;
-    node.style.transformOrigin = `100% ${below ? 0 : 100}%`;
-    node.firstChild.focus({ focusVisible: false });
+    (node.querySelector('[aria-checked=true]') ?? node.firstChild).focus({ focusVisible: false });
 }
 
-const int = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
-const big = new Intl.NumberFormat('de-DE', { notation: 'compact', maximumFractionDigits: 2 });
-const pct = new Intl.NumberFormat('de-DE', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const int = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const big = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
+const pct = new Intl.NumberFormat('en-US', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const fmtInt = (n) => (n == null ? '–' : int.format(n));
 export const fmtBig = (n) => (n == null ? '–' : big.format(n));
 export const fmtPct = (n) => (n == null || !Number.isFinite(n) ? '–' : pct.format(n));

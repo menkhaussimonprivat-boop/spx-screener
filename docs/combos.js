@@ -12,9 +12,9 @@
   var esc = S.esc, de = S.de, signed = S.signed, pct = S.pct, list = S.list;
   function lab(html, key) { return I ? I.label(html, key) : html; }
 
-  var KEY = ['6 Monate', '12 Monate'];                              /* die Haltedauer des Nutzers: sechs Monate und länger */
-  var LONG = ['6 Monate', '12 Monate', '24 Monate'];
-  var SHORT = ['1 Woche', '2 Wochen', '1 Monat', '2 Monate', '3 Monate'];
+  var KEY = ['6 months', '12 months'];                              /* die Haltedauer des Nutzers: sechs Monate und länger */
+  var LONG = ['6 months', '12 months', '24 months'];
+  var SHORT = ['1 week', '2 weeks', '1 month', '2 months', '3 months'];
   var T_BOLD = 3;                                                   /* fett ab diesem t-Wert, wie T_MIN in screener/combos.py: bei über tausend Zeilen reicht 2 nicht */
   var MIN_N = 40;
   var TOP = 10;                                                     /* so viele Kombinationen je Haltedauer in der Bestenliste */
@@ -22,7 +22,6 @@
 
   function isNum(v) { return typeof v === 'number' && isFinite(v); }
   function num(x) { return de(x, 0); }
-  function after(h) { return h.replace(/Monate$/, 'Monaten'); }       /* »nach 6 Monaten« */
   function tag(code, label) { return '<span class="tag v-' + esc(code) + '">' + esc(label) + '</span>'; }
   function single(rows, key) { return rows.filter(function (r) { return r.size === 1 && !r.ladder && r.keys[0] === key; })[0] || null; }
 
@@ -30,11 +29,11 @@
   function cell(x) {
     if (!x || !isNum(x.excess)) return '<td class="dim">–</td>';
     var strong = isNum(x.t) && Math.abs(x.t) >= T_BOLD;
-    return '<td class="num' + (strong ? ' strong' : '') + '" title="' + esc('t-Wert ' + de(x.t, 1) + ', z-Wert ' + de(x.z, 1) + ', ' + de(x.win, 0) + ' % im Plus') + '">' + signed(x.excess, 1) + '</td>';
+    return '<td class="num' + (strong ? ' strong' : '') + '" title="' + esc('t-value ' + de(x.t, 1) + ', z-score ' + de(x.z, 1) + ', ' + de(x.win, 0) + '% positive') + '">' + signed(x.excess, 1) + '</td>';
   }
 
   function signalTable(rows, hs) {
-    var h = '<div class="tablewrap"><table class="study"><thead><tr><th class="name plain">Signal</th><th class="plain">' + lab('Fälle', 'cb_cases') + '</th>' +
+    var h = '<div class="tablewrap"><table class="study"><thead><tr><th class="name plain">Signal</th><th class="plain">' + lab('Cases', 'cb_cases') + '</th>' +
       hs.map(function (x) { return '<th class="plain">' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>';
     rows.forEach(function (r) {
       h += '<tr><td class="name">' + esc(r.label) + '</td><td class="num">' + de(r.n, 0) + '</td>' + hs.map(function (x) { return cell((r.h || {})[x]); }).join('') + '</tr>';
@@ -48,14 +47,14 @@
     rows.forEach(function (r) {
       var m = r.ladder && r.size === 1 ? SMA_KEY.exec(r.keys[0]) : null;
       if (!m) return;
-      var name = 'SMA ' + m[1] + (m[2] === 'd' ? ' Tage' : ' Wochen'), d = parseInt(m[3], 10);
+      var name = 'SMA ' + m[1] + (m[2] === 'd' ? ' days' : ' weeks'), d = parseInt(m[3], 10);
       if (avgs.indexOf(name) < 0) avgs.push(name);
       if (depths.indexOf(d) < 0) depths.push(d);
       at[name + '|' + d] = (r.h || {})[hz];
     });
     if (!avgs.length) return '';
     depths.sort(function (a, b) { return a - b; });
-    var h = '<div class="tablewrap"><table class="study"><thead><tr><th class="name plain">Kurs liegt unter dem …</th>' + depths.map(function (d) { return '<th class="plain">ab ' + d + ' %</th>'; }).join('') + '</tr></thead><tbody>';
+    var h = '<div class="tablewrap"><table class="study"><thead><tr><th class="name plain">Price is below the …</th>' + depths.map(function (d) { return '<th class="plain">from ' + d + '%</th>'; }).join('') + '</tr></thead><tbody>';
     avgs.forEach(function (a) {
       h += '<tr><td class="name">' + esc(a) + '</td>' + depths.map(function (d) {
         var x = at[a + '|' + d];
@@ -67,8 +66,8 @@
 
   /* Was ein Signal gegenüber den Zufallstagen derselben Aktien leistet, und ob es mehr bringt als sein bester Baustein. */
   function verdictOf(r, hz) {
-    if (r.robust && r.robust[hz]) return r.adds && r.adds[hz] ? ['gestuetzt', 'Mehrwert'] : r.sma ? ['hinweis', 'Abstand trägt'] : ['hinweis', 'ohne Mehrwert'];
-    return ['kein_vorteil', 'nicht gesichert'];
+    if (r.robust && r.robust[hz]) return r.adds && r.adds[hz] ? ['gestuetzt', 'Adds value'] : r.sma ? ['hinweis', 'Distance carries it'] : ['hinweis', 'no added value'];
+    return ['kein_vorteil', 'not confirmed'];
   }
 
   /* Die besten Kombinationen nach z. Kombinationen mit denselben Fällen und Zahlen zählen einmal, die kürzere zuerst (die Datei enthält sie
@@ -89,12 +88,12 @@
   function comboTable(rows, hz) {
     var best = topCombos(rows, hz);
     if (!best.length) return '';
-    var h = '<div class="tablewrap"><table class="study"><thead><tr><th class="name plain">Kombination</th><th class="plain">' + lab('Fälle', 'cb_cases') + '</th><th class="plain">' + lab('Punkte', 'cb_points') +
-      '</th><th class="plain">' + lab('Zeitpunkt', 'cb_timing') + '</th><th class="plain">t-Wert</th><th class="plain">' + lab('Urteil', 'cb_verdict') + '</th></tr></thead><tbody>';
+    var h = '<div class="tablewrap"><table class="study"><thead><tr><th class="name plain">Combination</th><th class="plain">' + lab('Cases', 'cb_cases') + '</th><th class="plain">' + lab('Points', 'cb_points') +
+      '</th><th class="plain">' + lab('Timing', 'cb_timing') + '</th><th class="plain">t-value</th><th class="plain">' + lab('Verdict', 'cb_verdict') + '</th></tr></thead><tbody>';
     best.forEach(function (r) {
       var x = r.h[hz], v = verdictOf(r, hz);
       var k = r.same && r.same[hz];
-      h += '<tr><td class="name">' + esc(r.label) + (k ? ' <span class="dim">(' + (k === 1 ? 'eine weitere Kombination trifft' : k + ' weitere Kombinationen treffen') + ' dieselben Fälle)</span>' : '') + '</td><td class="num">' + de(x.n, 0) + '</td><td class="num">' + signed(x.excess, 1) + '</td><td class="num">' + signed(x.timing, 1) +
+      h += '<tr><td class="name">' + esc(r.label) + (k ? ' <span class="dim">(' + (k === 1 ? 'one more combination hits' : k + ' more combinations hit') + ' the same cases)</span>' : '') + '</td><td class="num">' + de(x.n, 0) + '</td><td class="num">' + signed(x.excess, 1) + '</td><td class="num">' + signed(x.timing, 1) +
         '</td><td class="num">' + de(x.t, 1) + '</td><td>' + tag(v[0], v[1]) + '</td></tr>';
     });
     return h + '</tbody></table></div>';
@@ -124,13 +123,13 @@
   function addsHtml(rows, hz) {
     var groups = addsGroups(rows, hz);
     if (!groups.length) {
-      return '<p>Nach ' + esc(after(hz)) + ' bringt keine Kombination mehr als ihr bester Baustein allein, wenn man den Einstieg mit den übrigen Tagen derselben Absturzphase vergleicht.</p>';
+      return '<p>After ' + esc(hz) + ' no combination beats its best single component once the entry is compared with the other days of the same sell-off.</p>';
     }
     return groups.map(function (g) {
-      var r = g.row, x = r.h[hz], a = bestPart(rows, r, hz), ep = r.episode && r.episode[hz], t = '<div class="rule"><p class="rule-name"><b>' + esc(r.label) + '</b> ' + tag('gestuetzt', 'Mehrwert') + ' nach ' + esc(after(hz)) + '</p><p class="dim">' +
-        de(x.n, 0) + ' Fälle: ' + signed(x.excess, 1) + ' Punkte' + (a ? ', der beste Baustein allein ' + signed(a.excess, 1) + ' Punkte (' + esc(a.label) + ')' : '') + '.';
-      if (ep && isNum(ep.lift)) t += ' Gegen die übrigen Tage derselben Absturzphase bleiben ' + signed(ep.lift, 1) + ' Punkte (t-Wert ' + de(ep.t, 1) + ', ' + de(ep.n, 0) + ' Phasen)' + (isNum(ep.t) && ep.t < 3 ? ': ein Hinweis, kein Beweis' : '') + '.';
-      if (g.also.length) t += ' Dieselben Fälle ergeben sich mit: ' + esc(g.also.map(function (o) { return o.label; }).join('; ')) + '.';
+      var r = g.row, x = r.h[hz], a = bestPart(rows, r, hz), ep = r.episode && r.episode[hz], t = '<div class="rule"><p class="rule-name"><b>' + esc(r.label) + '</b> ' + tag('gestuetzt', 'Adds value') + ' after ' + esc(hz) + '</p><p class="dim">' +
+        de(x.n, 0) + ' cases: ' + signed(x.excess, 1) + ' points' + (a ? ', the best component alone ' + signed(a.excess, 1) + ' points (' + esc(a.label) + ')' : '') + '.';
+      if (ep && isNum(ep.lift)) t += ' Against the other days of the same sell-off that leaves ' + signed(ep.lift, 1) + ' points (t-value ' + de(ep.t, 1) + ', ' + de(ep.n, 0) + ' phases)' + (isNum(ep.t) && ep.t < 3 ? ': an indication, not proof' : '') + '.';
+      if (g.also.length) t += ' The same cases also result from: ' + esc(g.also.map(function (o) { return o.label; }).join('; ')) + '.';
       return t + '</p></div>';
     }).join('');
   }
@@ -140,17 +139,17 @@
     if (!s) return '';
     var t = '<li><b>' + esc(hz) + ':</b> ';
     if (isNum(s.tested) && isNum(s.real_hits)) {
-      t += num(s.real_hits) + ' von ' + num(s.tested) + ' Zeilen liegen klar über dem, was dieselben Aktien an Zufallstagen brachten';
-      if (isNum(s.null_hits)) t += ' (der Zufall allein ergäbe im Schnitt ' + de(s.null_hits, 1) + ')';
+      t += num(s.real_hits) + ' of ' + num(s.tested) + ' rows are clearly above what the same stocks returned on random days';
+      if (isNum(s.null_hits)) t += ' (chance alone would give on average ' + de(s.null_hits, 1) + ')';
       t += '. ';
     }
-    t += 'Alle Prüfungen zugleich bestehen ' + num(s.robust) + ', davon ' + num(s.robust_combos) + ' Kombinationen. ';
+    t += 'Passing all checks at once: ' + num(s.robust) + ', of which ' + num(s.robust_combos) + ' combinations. ';
     if (s.robust_combos > 0) {
       var without = s.robust_combos_without_sma || 0;
-      t += without === 0 ? 'Alle diese Kombinationen enthalten den Abstand zu einem Durchschnitt. ' : without === s.robust_combos ? 'Keine davon enthält den Abstand zu einem Durchschnitt. ' : num(without) + ' davon kommen ohne den Abstand zu einem Durchschnitt aus. ';
+      t += without === 0 ? 'All of these combinations include the distance to an average. ' : without === s.robust_combos ? 'None of them includes the distance to an average. ' : num(without) + ' of them work without the distance to an average. ';
     }
-    var adds = addsGroups(rows, hz).map(function (g) { return g.row.label + (g.also.length ? ' (ebenso mit ' + g.also.map(function (o) { return o.label.split(' + ').pop(); }).join(', ') + ')' : ''); });
-    t += adds.length ? 'Mehr als der beste Baustein allein bringt: ' + esc(adds.join('; ')) + '.' : 'Mehr als ihr bester Baustein allein bringt keine.';
+    var adds = addsGroups(rows, hz).map(function (g) { return g.row.label + (g.also.length ? ' (likewise with ' + g.also.map(function (o) { return o.label.split(' + ').pop(); }).join(', ') + ')' : ''); });
+    t += adds.length ? 'Better than the best single component: ' + esc(adds.join('; ')) + '.' : 'None does better than its best single component.';
     return t + '</li>';
   }
 
@@ -165,9 +164,9 @@
         if (x && isNum(x.t) && x.t >= T_BOLD && x.excess > 0) short.push(r.label + ' (' + hz + ' ' + signed(x.excess, 1) + ')');
       });
     });
-    var t = '<li><b>Ohne den Abstand zu einem Durchschnitt:</b> ';
-    t += longRun.length ? 'Nach sechs oder zwölf Monaten besteht ' + esc(list(longRun)) + '. ' : 'Nach sechs oder zwölf Monaten besteht kein Einzelsignal alle Prüfungen. ';
-    t += short.length ? 'Kurzfristig (eine Woche bis drei Monate) fällt auf: ' + esc(list(short.slice(0, 6))) + (short.length > 6 ? ' und ' + (short.length - 6) + ' weitere' : '') + '.' : 'Auch kurzfristig (eine Woche bis drei Monate) zeigt keines einen auffälligen Vorsprung.';
+    var t = '<li><b>Without the distance to an average:</b> ';
+    t += longRun.length ? 'After six or twelve months these pass all checks: ' + esc(list(longRun)) + '. ' : 'After six or twelve months no single signal passes all checks. ';
+    t += short.length ? 'Short term (one week to three months) these stand out: ' + esc(list(short.slice(0, 6))) + (short.length > 6 ? ' and ' + (short.length - 6) + ' more' : '') + '.' : 'Short term (one week to three months) none shows a notable edge either.';
     return t + '</li>';
   }
 
@@ -175,8 +174,8 @@
   function calmTable(rows) {
     var pick = rows.filter(function (r) { return r.size === 1 && r.sma && (!r.ladder || /_50$/.test(r.keys[0])) && KEY.some(function (hz) { return r.h && r.h[hz] && r.h[hz].calm; }); });
     if (!pick.length) return '';
-    var h = '<div class="tablewrap"><table class="study"><thead><tr><th class="name plain" rowspan="2">Signal</th>' + KEY.map(function (hz) { return '<th class="plain" colspan="3">nach ' + esc(after(hz)) + '</th>'; }).join('') + '</tr><tr>' +
-      KEY.map(function () { return '<th class="plain">Fälle</th><th class="plain">davon ohne Krisenjahre</th><th class="plain">Punkte dort</th>'; }).join('') + '</tr></thead><tbody>';
+    var h = '<div class="tablewrap"><table class="study"><thead><tr><th class="name plain" rowspan="2">Signal</th>' + KEY.map(function (hz) { return '<th class="plain" colspan="3">After ' + esc(hz) + '</th>'; }).join('') + '</tr><tr>' +
+      KEY.map(function () { return '<th class="plain">Cases</th><th class="plain">of these outside crisis years</th><th class="plain">Points there</th>'; }).join('') + '</tr></thead><tbody>';
     pick.forEach(function (r) {
       h += '<tr><td class="name">' + esc(r.label) + '</td>' + KEY.map(function (hz) {
         var x = (r.h || {})[hz], c = x && x.calm;
@@ -187,60 +186,60 @@
   }
 
   function crisisSentence(rows) {
-    var r = single(rows, 'sma_d50'), x = r && r.h && r.h['12 Monate'], c = x && x.calm;
+    var r = single(rows, 'sma_d50'), x = r && r.h && r.h['12 months'], c = x && x.calm;
     if (!c || !isNum(x.n) || !isNum(c.n) || x.n <= 0) return '';
-    return 'Beim Abstand von 50 % unter einem der drei Tages-Durchschnitte liegen ' + de(x.n - c.n, 0) + ' von ' + de(x.n, 0) + ' Fällen (nach zwölf Monaten) in den Krisenjahren 2008/09 und 2020. Ohne sie bleiben ' +
-      de(c.n, 0) + ' Fälle mit ' + signed(c.excess, 1) + ' Punkten.';
+    return 'For prices 50% below one of the three daily averages, ' + de(x.n - c.n, 0) + ' of ' + de(x.n, 0) + ' cases (after twelve months) fall into the crisis years 2008/09 and 2020. Without them that leaves ' +
+      de(c.n, 0) + ' cases with ' + signed(c.excess, 1) + ' points.';
   }
 
   function limits(r, rows) {
-    var m = r.meta || {}, a = single(rows, 'sma_d50'), be = a && a.h && a.h['6 Monate'] ? a.h['6 Monate'].breakeven : null, be12 = a && a.h && a.h['12 Monate'] ? a.h['12 Monate'].breakeven : null;
+    var m = r.meta || {}, a = single(rows, 'sma_d50'), be = a && a.h && a.h['6 months'] ? a.h['6 months'].breakeven : null, be12 = a && a.h && a.h['12 months'] ? a.h['12 months'].breakeven : null;
     return [
-      ['Nur heutige Indexmitglieder.', 'Firmen, die ausgeschieden oder untergegangen sind, fehlen. Das schönt jede Regel, die gefallene Aktien kauft, und je länger die Haltedauer, desto mehr.' +
-        (isNum(be) && isNum(be12) ? ' Beim Abstand von 50 % unter einem Tages-Durchschnitt wäre der Vorsprung weg, wenn ' + pct(be) + ' (nach 6 Monaten) beziehungsweise ' + pct(be12) + ' (nach 12 Monaten) der Fälle ein Totalverlust gewesen wären.' : '')],
-      ['Wenige Krisen tragen das Ergebnis.', 'Tiefe Abstände entstehen fast nur 2008/09 und 2020. „In jedem Zeitabschnitt positiv“ heißt deshalb praktisch: in zwei Erholungen. Siehe die Tabelle der Krisenjahre.'],
-      ['Viele Versuche.', 'Geprüft wurden ' + num(m.n_rows) + ' Zeilen. Bei so vielen Tests liefert der Zufall allein einzelne Treffer, deshalb gilt die Zufallsprobe und erst ein t-Wert ab ' + T_BOLD + ' als auffällig. Außerdem sind viele Zeilen Varianten desselben Musters, keine unabhängigen Funde.'],
-      ['Begriffe.', '„Volume Hole“ sind die Hole-Signale (entsteht, S1). Die graue „Volumenlücke“ des Indikators ist im Screener nicht nachgebaut und deshalb ungetestet. „Rote Balken unter der Hälfte“ heißt: Weniger als die Hälfte des Volumens liegt klar unter dem Kurs; das trifft an gut der Hälfte aller Tage zu und ist kaum ein Filter. Abwärts- und Aufwärtstrend: Kurs unter dem fallenden beziehungsweise über dem steigenden 200-Tage-Schnitt. Der Abstands-Baustein in Kombinationen heißt: einer der drei Durchschnitte (50, 100 oder 200).'],
-      ['Bilanzdaten erst ab 2013.', 'Fair Value und Qualitätsscore laufen deshalb kürzer. Analystenschätzungen gibt es nicht rückwirkend.'],
-      ['Ohne Kosten, ohne Steuern.', 'Alle Zahlen sind Renditen vor Handelskosten. Gekauft wird zur Eröffnung des Tages nach dem Signal.'],
-      ['Vergangenheit.', 'Kein Ergebnis hier sagt, was künftig geschieht. Keine Anlageberatung.']
+      ['Current index members only.', 'Companies that left the index or failed are missing. That flatters every rule that buys fallen stocks, and more so the longer the holding period.' +
+        (isNum(be) && isNum(be12) ? ' For prices 50% below a daily average, the edge would be gone if ' + pct(be) + ' (after 6 months) or ' + pct(be12) + ' (after 12 months) of the cases had been a total loss.' : '')],
+      ['A few crises carry the result.', 'Large distances occur almost only in 2008/09 and 2020. “Positive in every period” therefore really means: in two recoveries. See the table of crisis years.'],
+      ['Many attempts.', 'The study tested ' + num(m.n_rows) + ' rows. With that many tests, chance alone produces some hits, so the random test applies and only a t-value of ' + T_BOLD + ' or more counts as notable. Many rows are also variations of the same pattern, not independent findings.'],
+      ['Terms.', '“Volume hole” means the hole signals (forming, S1). The indicator’s gray “volume gap” is not rebuilt in the screener and therefore untested. “Red bars below half” means that less than half of the volume lies clearly below the price; this is true on about half of all days and is hardly a filter. Downtrend and uptrend: price below the falling or above the rising 200-day average. The distance component in combinations means: any of the three averages (50, 100 or 200).'],
+      ['Fundamentals only since 2013.', 'Fair value and quality score therefore cover a shorter period. Analyst estimates are not available for the past.'],
+      ['No costs, no taxes.', 'All figures are returns before trading costs. Purchases are made at the open on the day after the signal.'],
+      ['The past.', 'No result here tells you what will happen next. Not investment advice.']
     ];
   }
 
   function html(r) {
-    if (!r || !r.rows || !r.rows.length) return '<div class="empty"><p>Die Kombinationsstudie fehlt.</p><p>Sie entsteht im Repository unter „Actions“ mit dem Workflow „Backtest“.</p></div>';
+    if (!r || !r.rows || !r.rows.length) return '<div class="empty"><p>The combination study is missing.</p><p>It is created in the repository under “Actions” by the “Backtest” workflow.</p></div>';
     var m = r.meta || {}, rows = r.rows, y0 = String(m.start || m.from || '').slice(0, 4), y1 = String(m.to || '').slice(0, 4), sum = r.summary || {};
-    var h = '<div class="page"><h2>Kombinationen von Signalen</h2>';
-    h += '<p class="lead">Was bringt ein Signal allein, was bringt eine Kombination, und nach welcher Haltedauer? Geprüft wurden ' + num(m.n_atoms) + ' Bausteine, einzeln, als Paar und als Dreier (' + num(m.n_rows) + ' Zeilen), an ' + num(m.n_tickers) +
-      ' Aktien des heutigen S&amp;P 500 von ' + esc(y0) + ' bis ' + esc(y1) + '. Maßstab ist die Durchschnittsaktie über dieselben Tage. Alle Zahlen sind ' + lab('Punkte', 'cb_points') + ' darüber, vor Kosten. Gekauft wird zur Eröffnung des Tages nach dem Signal. Die Haltedauer von sechs Monaten und länger steht vorn, kurze Zeiträume kommen als Zusatz.</p>';
+    var h = '<div class="page"><h2>Signal combinations</h2>';
+    h += '<p class="lead">What does a signal achieve on its own, what does a combination achieve, and after which holding period? The study tested ' + num(m.n_atoms) + ' components, on their own, in pairs and in threes (' + num(m.n_rows) + ' rows), on ' + num(m.n_tickers) +
+      ' stocks of today’s S&amp;P 500 from ' + esc(y0) + ' to ' + esc(y1) + '. The benchmark is the average stock over the same days. All figures are ' + lab('Points', 'cb_points') + ' above it, before costs. Purchases are made at the open on the day after the signal. Holding periods of six months and longer come first, short periods are an extra.</p>';
 
-    h += '<h3>Ergebnis in Kürze</h3><ul class="findings">' + KEY.map(function (hz) { return briefLine(hz, sum[hz], rows); }).join('') + plainLine(rows) + '</ul>';
-    h += '<p class="note">' + lab('Zufallsprobe', 'cb_null') + ': dieselben Auslöser mit zeitlich verschobenen Renditen. Ein Signal zählt nur, wenn es klar über dem liegt, was dieselben Aktien an Zufallstagen brachten.</p>';
+    h += '<h3>Results in brief</h3><ul class="findings">' + KEY.map(function (hz) { return briefLine(hz, sum[hz], rows); }).join('') + plainLine(rows) + '</ul>';
+    h += '<p class="note">' + lab('Random test', 'cb_null') + ': the same triggers with returns shifted in time. A signal only counts if it is clearly above what the same stocks returned on random days.</p>';
 
     var singles = rows.filter(function (r) { return r.size === 1 && !r.ladder; });
-    h += '<h3>Die einzelnen Signale</h3><p class="note">Mehrrendite gegenüber der Durchschnittsaktie in Prozentpunkten, jedes Signal für sich gekauft und fest gehalten. Fett: t-Wert ab ' + T_BOLD + '.</p>';
-    h += '<h4>Nach sechs Monaten und länger</h4>' + signalTable(singles, LONG.filter(function (x) { return m.horizons && x in m.horizons; }));
-    h += '<h4>Kurzfristig</h4>' + signalTable(singles, SHORT.filter(function (x) { return m.horizons && x in m.horizons; }));
+    h += '<h3>The individual signals</h3><p class="note">Excess return over the average stock in percentage points, each signal bought on its own and held for a fixed time. Bold: t-value from ' + T_BOLD + '.</p>';
+    h += '<h4>After six months and longer</h4>' + signalTable(singles, LONG.filter(function (x) { return m.horizons && x in m.horizons; }));
+    h += '<h4>Short term</h4>' + signalTable(singles, SHORT.filter(function (x) { return m.horizons && x in m.horizons; }));
 
-    var ladders = KEY.map(function (hz) { var t = ladderTable(rows, hz); return t ? '<h4>Nach ' + esc(after(hz)) + '</h4>' + t : ''; }).join('');
-    if (ladders) h += '<h3>Wie tief unter dem Durchschnitt?</h3><p class="note">Mehrrendite in Prozentpunkten, in Klammern die Zahl der Fälle. Gezählt wird der erste Tag, an dem der Kurs so weit unter dem jeweiligen Durchschnitt liegt. Ein großer Teil davon ist höheres Marktrisiko und der Überlebenden-Effekt.</p>' + ladders;
+    var ladders = KEY.map(function (hz) { var t = ladderTable(rows, hz); return t ? '<h4>After ' + esc(hz) + '</h4>' + t : ''; }).join('');
+    if (ladders) h += '<h3>How far below the average?</h3><p class="note">Excess return in percentage points, number of cases in brackets. The first day on which the price is this far below the average counts. A large part of this is higher market risk and survivorship bias.</p>' + ladders;
     var other = rows.filter(function (r) { return r.ladder && r.size === 1 && !r.sma; });
-    if (other.length) h += '<h3>Andere Schwellen</h3><p class="note">Fair Value, Qualitätsscore und rote Balken mit strengeren und lockereren Grenzen.</p>' + signalTable(other, LONG.filter(function (x) { return m.horizons && x in m.horizons; }));
+    if (other.length) h += '<h3>Other thresholds</h3><p class="note">Fair value, quality score and red bars with stricter and looser limits.</p>' + signalTable(other, LONG.filter(function (x) { return m.horizons && x in m.horizons; }));
 
-    h += '<h3>Kombinationen</h3><p class="note">Die zehn besten je Haltedauer, gereiht nach ' + lab('Zeitpunkt', 'cb_timing') + ' (z-Wert der Zufallsprobe). ' + lab('Urteil', 'cb_verdict') + ': „Mehrwert“ heißt, jeder Baustein bringt mit den anderen mehr als ohne sie. „Abstand trägt“ heißt, der Vorsprung stammt vom Abstand zum Durchschnitt, die anderen Bausteine ändern nichts.</p>';
+    h += '<h3>Combinations</h3><p class="note">The ten best per holding period, ranked by ' + lab('Timing', 'cb_timing') + ' (z-score of the random test). ' + lab('Verdict', 'cb_verdict') + ': “Adds value” means each component does better with the others than without them. “Distance carries it” means the edge comes from the distance to the average and the other components change nothing.</p>';
     KEY.forEach(function (hz) {
       var t = comboTable(rows, hz);
-      if (t) h += '<h4>Nach ' + esc(after(hz)) + '</h4>' + t;
+      if (t) h += '<h4>After ' + esc(hz) + '</h4>' + t;
     });
 
-    h += '<h3>Bringt eine Kombination wirklich mehr?</h3>' + KEY.map(function (hz) { return '<h4>Nach ' + esc(after(hz)) + '</h4>' + addsHtml(rows, hz); }).join('');
-    h += '<p class="note">Viele Bausteine melden sich erst Wochen nach dem Absturz. Die Kombination steigt dann später und damit näher am Tief ein. Deshalb wird jede Kombination mit den übrigen Tagen derselben Absturzphase verglichen, nicht nur mit anderen Aktien.</p>';
+    h += '<h3>Does a combination really do better?</h3>' + KEY.map(function (hz) { return '<h4>After ' + esc(hz) + '</h4>' + addsHtml(rows, hz); }).join('');
+    h += '<p class="note">Many components only appear weeks after the drop. The combination then buys later and closer to the low. That is why each combination is compared with the other days of the same sell-off, not just with other stocks.</p>';
 
     var calm = calmTable(rows);
-    if (calm) h += '<h3>Wie viel kommt aus Krisenerholungen?</h3><p class="note">' + esc(crisisSentence(rows)) + ' Die Tabelle zeigt für die Abstands-Signale die Fälle insgesamt, die Fälle außerhalb von 2008/09 und 2020 und deren Mehrrendite.</p>' + calm;
+    if (calm) h += '<h3>How much comes from crisis recoveries?</h3><p class="note">' + esc(crisisSentence(rows)) + ' For the distance signals the table shows all cases, the cases outside 2008/09 and 2020, and their excess return.</p>' + calm;
 
-    h += '<h3>Grenzen dieser Studie</h3><ul class="limits">' + limits(r, rows).map(function (l) { return '<li><b>' + esc(l[0]) + '</b> ' + esc(l[1]) + '</li>'; }).join('') + '</ul>';
-    return h + '<p class="note">Stand der Rechnung: ' + esc(m.generated_at || '–') + '. Die besten Zeilen stehen auch in der Zusammenfassung des Workflows „Backtest“ auf GitHub, alle ' + num(m.n_rows) + ' rechnet der Befehl aus der README lokal aus.</p></div>';
+    h += '<h3>Limits of this study</h3><ul class="limits">' + limits(r, rows).map(function (l) { return '<li><b>' + esc(l[0]) + '</b> ' + esc(l[1]) + '</li>'; }).join('') + '</ul>';
+    return h + '<p class="note">Calculated on: ' + esc(m.generated_at || '–') + '. The best rows are also in the summary of the “Backtest” workflow on GitHub; all ' + num(m.n_rows) + ' can be calculated locally with the command in the README.</p></div>';
   }
 
   return { html: html, cell: cell, signalTable: signalTable, ladderTable: ladderTable, comboTable: comboTable, topCombos: topCombos, verdictOf: verdictOf, bestPart: bestPart,

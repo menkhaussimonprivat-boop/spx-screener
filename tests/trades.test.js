@@ -10,12 +10,13 @@ const vals = (o) => { const p = T.parse(form(o), NOW); assert.equal(p.error, und
 const build = (...list) => list.reduce((d, o) => T.add(d, vals(o), NOW).data, T.empty());
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} statt ${b}`);
 
-test('Eingabe: deutsche Zahlen, Kürzel wie bei Yahoo, Fehler nennen das Feld', () => {
+test('Eingabe: Zahlen in englischer und deutscher Schreibweise, Kürzel wie bei Yahoo, Fehler nennen das Feld', () => {
   assert.deepEqual([vals().symbol, vals().preis, vals().waehrung, vals().gebuehr], ['SAP.DE', 187.5, 'EUR', '']);
   assert.equal(vals({ symbol: 'brk.b' }).symbol, 'BRK-B');
   assert.equal(vals({ waehrung: 'GBp' }).waehrung, 'GBp');
   assert.equal(vals({ preis: '1.234,50' }).preis, 1234.5);
-  for (const [o, field] of [[{ menge: '' }, 'menge'], [{ menge: '0' }, 'menge'], [{ preis: '1.234' }, 'preis'], [{ preis: '-3' }, 'preis'], [{ datum: '2026-12-28' }, 'datum'],
+  assert.deepEqual([vals({ preis: '1,234.50' }).preis, vals({ preis: '1.234' }).preis, vals({ preis: '187.5' }).preis], [1234.5, 1.234, 187.5]);   // nur „1,234“ ist zweideutig
+  for (const [o, field] of [[{ menge: '' }, 'menge'], [{ menge: '0' }, 'menge'], [{ preis: '1,234' }, 'preis'], [{ preis: '-3' }, 'preis'], [{ datum: '2026-12-28' }, 'datum'],
     [{ datum: '2026-02-30' }, 'datum'], [{ symbol: '<b>' }, 'symbol'], [{ seite: '' }, 'seite'], [{ waehrung: 'Euro' }, 'waehrung'], [{ zeit: '25:00' }, 'zeit']]) assert.equal(T.parse(form(o), NOW).field, field);
   assert.equal(T.parse(form({ datum: '2026-12-28' }), new Date('2026-12-27T23:30:00Z')).error, undefined);   // in Berlin ist schon der 28.
 });

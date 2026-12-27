@@ -81,7 +81,7 @@ def synth_fundamentals(seed: int, price: float, sector: str, last_bar: pd.Timest
     eps_ttm = ni_now / shares
     g = _clip(growth + rnd.gauss(0, 0.03), -0.05, 0.25)
     yh = {
-        "shortName": f"Demo AG {seed:02d}", "sector": sector, "marketCap": mcap, "sharesOutstanding": shares,
+        "shortName": f"Demo Corp {seed:02d}", "sector": sector, "marketCap": mcap, "sharesOutstanding": shares,
         "floatShares": shares * 0.95, "totalDebt": years[-1]["debt"], "totalCash": years[-1]["cash"],
         "trailingEps": eps_ttm, "eps_year_ago": eps_ttm, "eps_0y": eps_ttm * (1 + g), "eps_1y": eps_ttm * (1 + g) ** 2,
         "rev_year_ago": rev_now, "rev_0y": rev_now * (1 + g * 0.8), "rev_1y": rev_now * (1 + g * 0.8) ** 2,
@@ -94,7 +94,7 @@ def synth_fundamentals(seed: int, price: float, sector: str, last_bar: pd.Timest
         "targetMeanPrice": tgt, "targetLowPrice": tgt * rnd.uniform(0.6, 0.85), "targetHighPrice": tgt * rnd.uniform(1.15, 1.5),
         "numberOfAnalystOpinions": rnd.randint(6, 42), "recommendationMean": rec,
         "recommendationKey": "strong_buy" if rec < 1.5 else "buy" if rec < 2.5 else "hold",
-        "industry": "Beispielbranche", "fullTimeEmployees": rnd.randint(2, 180) * 1000, "country": "United States",
+        "industry": "Sample industry", "fullTimeEmployees": rnd.randint(2, 180) * 1000, "country": "United States",
     })
     return sec, yh
 
@@ -139,5 +139,5 @@ def build(n_tickers: int = 40, seed: int = 11, end: str | None = None) -> tuple[
         _add_payouts(rnd, df, s, y, growth)
         sec_cache[t], yh_cache[t] = s, y
         uni_rows.append({"symbol": t, "ticker": t, "name": y["shortName"], "sector": sector,
-                         "sub_industry": "Beispiel", "cik": float("nan")})
+                         "sub_industry": "Sample", "cik": float("nan")})
     return pd.DataFrame(uni_rows), px, sec_cache, yh_cache

@@ -114,7 +114,7 @@ def test_signal_labels_carry_thresholds():
     from screener.config import DEFAULTS
 
     labels = {s["code"]: s["label"] for s in signals.signal_list(DEFAULTS)}
-    assert labels["u_sma200w"] == "50 % unter SMA 200 Wochen" and labels["rsi_w_os"] == "Wochen-RSI unter 30"
+    assert labels["u_sma200w"] == "50% below the 200-week SMA" and labels["rsi_w_os"] == "Weekly RSI below 30"
     assert len(labels) == 16
 
 
@@ -147,10 +147,10 @@ def test_summary_shows_values_per_stock_for_small_runs(fake_world):
     assert run.main(["--config", w["cfg"], "--tickers", "DEMO01,DEMO02"]) == 0
     data = run.read_latest(str(w["tmp"] / "out" / "latest.json"))
     md = run.summary_markdown(data["meta"], data["rows"])
-    assert "**Testlauf**" in md and "| DEMO01 |" in md and "| DEMO02 |" in md
+    assert "**Test run**" in md and "| DEMO01 |" in md and "| DEMO02 |" in md
     assert md.count("\n| DEMO") == 2
     big = run.summary_markdown(dict(data["meta"], partial=False), data["rows"] * 20)
-    assert "| DEMO01 |" not in big and "Testlauf" not in big
+    assert "| DEMO01 |" not in big and "Test run" not in big
 
 
 def test_full_run_writes_macro_file_even_without_sources(fake_world):

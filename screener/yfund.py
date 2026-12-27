@@ -293,7 +293,7 @@ def localise(rec: dict | None, yh: dict | None, fx: Fx) -> tuple[dict | None, di
         stmt_cur = (rec.get("currency") or yh_fin) if rec.get("source") == "yahoo" else "USD"     # SEC-Daten stehen in Dollar
     if q_cur is None:
         if rec is not None and rec.get("source") == "yahoo":
-            notes.append("Währung des Kurses unbekannt: Bilanzdaten vorerst nicht verwendbar")
+            notes.append("Price currency unknown: financial statements cannot be used for now")
             rec = None
         return rec, yh, notes
     info_cur = yh_fin or stmt_cur or q_cur
@@ -318,7 +318,7 @@ def localise(rec: dict | None, yh: dict | None, fx: Fx) -> tuple[dict | None, di
         v = _num(yh.get(k))
         yh[k] = v * k_ps if v is not None and k_ps is not None else None
     if k_ps is None and had_ps:
-        notes.append("Gewinn je Aktie von Yahoo nicht sicher in die Einheit des Kurses umrechenbar: bleibt leer")
+        notes.append("Yahoo’s EPS cannot be converted reliably into the price unit: left empty")
 
     # ── Schätzungen der Analysten ──
     had_eps = any(_num(yh.get(k)) is not None for k in EST_EPS)
@@ -331,20 +331,20 @@ def localise(rec: dict | None, yh: dict | None, fx: Fx) -> tuple[dict | None, di
             v = _num(yh.get(key))
             yh[key] = v * k * unit if v is not None and k is not None else None
     if (had_eps and e_cur is None) or (had_rev and r_cur is None):
-        notes.append("Währung der Analystenschätzungen von Yahoo unklar: Schätzungen und erwartetes KGV bleiben leer")
+        notes.append("Currency of Yahoo’s analyst estimates unclear: estimates and forward P/E left empty")
     elif (had_eps and k_eps is None) or (had_rev and k_rev is None):
-        notes.append(f"Kein Wechselkurs {e_cur if had_eps and k_eps is None else r_cur}/{q_cur}: Schätzungen und erwartetes KGV bleiben leer")
+        notes.append(f"No exchange rate {e_cur if had_eps and k_eps is None else r_cur}/{q_cur}: estimates and forward P/E left empty")
     # Größenordnung gegenprüfen: Liegt der geschätzte Gewinn um mehr als das 25-Fache neben dem der letzten zwölf
     # Monate, stimmt Währung oder Stückelung nicht (Yen statt Dollar, Pence statt Pfund).
     ttm, eya = _num(yh.get("trailingEps")), _num(yh.get("eps_year_ago"))
     if ttm and eya and ttm > 0 and eya > 0 and not 1 / 25 <= eya / ttm <= 25:
         for key in EST_EPS + EST_REV:
             yh[key] = None
-        notes.append("Analystenschätzungen von Yahoo passen nicht zur Größenordnung des Gewinns: Schätzungen und erwartetes KGV bleiben leer")
+        notes.append("Yahoo’s analyst estimates do not match the scale of earnings: estimates and forward P/E left empty")
 
     cur_note = stmt_cur if rec is not None else info_cur
     if cur_note != q_cur:
-        notes.append(f"Abschluss in {cur_note}, Kurs in {q_cur}: zum Wechselkurs umgerechnet")
+        notes.append(f"Statements in {cur_note}, price in {q_cur}: converted at the exchange rate")
 
     # ── Abschluss ──
     if rec is None:
@@ -353,7 +353,7 @@ def localise(rec: dict | None, yh: dict | None, fx: Fx) -> tuple[dict | None, di
         return rec, yh, notes
     base = fx.rate(stmt_cur, q_cur)
     if base is None:
-        notes.append(f"Kein Wechselkurs {stmt_cur}/{q_cur}: Bilanzdaten nicht verwendbar")
+        notes.append(f"No exchange rate {stmt_cur}/{q_cur}: financial statements cannot be used")
         return None, yh, notes
     years = []
     for y in rec.get("years") or []:

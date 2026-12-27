@@ -121,7 +121,7 @@ def test_localise_drops_what_cannot_be_converted():
     yh = {"currency": "USD", "financialCurrency": "TWD", "marketCap": 9.0, "trailingEps": 40.0, "eps_0y": 44.0}       # kein KGV zum Eichen
     rec, out, notes = yfund.localise(rec0, yh, fx())                                                                   # kein Kurs für TWD
     assert rec is None and out["trailingEps"] is None and out["eps_0y"] is None and out["marketCap"] == 9.0
-    assert any("Wechselkurs" in n for n in notes) and any("Gewinn je Aktie" in n for n in notes)
+    assert any("exchange rate" in n for n in notes) and any("EPS cannot be converted" in n for n in notes)
 
 
 def test_localise_without_quote_currency_keeps_statements_out():
@@ -212,7 +212,7 @@ def test_estimates_in_the_statement_currency_are_converted_at_the_exchange_rate(
     assert out["eps_0y"] == pytest.approx(0.780 * 7.85) and out["eps_1y"] == pytest.approx(0.872 * 7.85)
     assert 73.85 / out["eps_1y"] == pytest.approx(73.85 / 6.839, rel=0.01)   # dasselbe KGV wie bei Yahoo
     assert out["rev_1y"] == pytest.approx(23e9 * 7.85) and out["totalRevenue"] == pytest.approx(20e9 * 7.85)
-    assert not any("Schätzungen" in n for n in notes)
+    assert not any("estimates" in n for n in notes)
 
 
 def test_old_records_without_the_currency_are_read_from_the_forward_eps():
@@ -232,17 +232,17 @@ def test_estimates_in_the_quote_currency_only_get_the_unit(label):
     _rec, out, notes = yfund.localise(None, yh, fx(**RATES))
     assert out["trailingEps"] == pytest.approx(12752.0) and out["eps_1y"] == pytest.approx(16309.0)
     assert 138943.0 / out["eps_1y"] == pytest.approx(8.52, abs=0.01)
-    assert not any("Schätzungen" in n for n in notes)
+    assert not any("estimates" in n for n in notes)
 
 
 def test_close_currencies_stay_open_without_yahoos_label():
     """UBS: »Forward EPS« gleich der Schätzung, Franken und Dollar liegen zu nah beieinander, um es an den Zahlen zu erkennen."""
     _rec, out, notes = yfund.localise(None, UBS, fx(**RATES))
     assert out["eps_0y"] is None and out["eps_1y"] is None and out["trailingEps"] == pytest.approx(2.45)
-    assert any("Währung der Analystenschätzungen" in n for n in notes)
+    assert any("Currency of Yahoo’s analyst estimates" in n for n in notes)
     _rec, out, notes = yfund.localise(None, dict(UBS, eps_cur="USD"), fx(**RATES))
     assert out["eps_1y"] == pytest.approx(3.604 * 0.824)                     # Yahoos eigenes »Forward KGV« mischt hier die Währungen
-    assert not any("Schätzungen" in n for n in notes)
+    assert not any("estimates" in n for n in notes)
 
 
 @pytest.mark.parametrize("label", ["GBP", "GBp"])
@@ -260,9 +260,9 @@ def test_estimates_of_the_wrong_magnitude_are_dropped():
     _rec, out, notes = yfund.localise(None, yh, fx(**RATES))
     assert out["trailingEps"] == pytest.approx(200.0)
     assert out["eps_0y"] is None and out["eps_1y"] is None and out["rev_0y"] is None
-    assert any("Größenordnung" in n for n in notes)
+    assert any("do not match the scale" in n for n in notes)
     _rec, out, notes = yfund.localise(None, dict(yh, eps_cur="JPY", rev_cur="JPY"), fx(**RATES))
-    assert out["eps_0y"] == pytest.approx(210.0) and out["rev_0y"] == pytest.approx(5e11) and not any("Größenordnung" in n for n in notes)
+    assert out["eps_0y"] == pytest.approx(210.0) and out["rev_0y"] == pytest.approx(5e11) and not any("do not match the scale" in n for n in notes)
 
 
 def test_estimates_in_a_third_currency_are_converted_even_if_quote_and_statement_agree():
@@ -271,7 +271,7 @@ def test_estimates_in_a_third_currency_are_converted_even_if_quote_and_statement
     rec, out, notes = yfund.localise(sec, yh, fx(**RATES))
     assert rec is sec and out["eps_0y"] == pytest.approx(2.0 / 0.89) and out["rev_1y"] == pytest.approx(100.0 / 0.89)
     _rec, out, notes = yfund.localise(sec, dict(yh, eps_cur="XXX"), fx(**RATES))
-    assert out["eps_0y"] is None and any("Wechselkurs XXX/USD" in n for n in notes)
+    assert out["eps_0y"] is None and any("No exchange rate XXX/USD" in n for n in notes)
 
 
 def test_yahoo_figures_use_yahoos_currency_even_next_to_sec_statements():

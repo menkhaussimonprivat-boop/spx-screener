@@ -20,7 +20,7 @@ export function createDiary({ session, cloud, applyTrades, changed }) {
         for (let i = 0; i < 5; i++) {
             const file = await api('trades/roh');
             const here = T.sanitize({ trades: file.trades });
-            if (here.trades.length !== file.trades.length) throw new Error('Ein Trade in daten/trades.json ist nicht lesbar. Es wurde nichts übertragen.');
+            if (here.trades.length !== file.trades.length) throw new Error('A trade in daten/trades.json can’t be read. Nothing was transferred.');
             try {
                 // Ab dem ersten Versuch gehören die Trades zu diesem Konto. So bekommt sie nie der nächste, der sich hier anmeldet.
                 if (!file.uid) { await put({ trades: file.trades, stand: file.stand, uid, basis: null }); file.uid = uid; }
@@ -46,7 +46,7 @@ export function createDiary({ session, cloud, applyTrades, changed }) {
                 if (e.status !== 409) throw e; // sonst: inzwischen im Terminal geändert, noch einmal von vorn
             }
         }
-        throw new Error('Die Trades ändern sich gerade laufend.');
+        throw new Error('The trades keep changing at the moment.');
     }
     function sync() {
         if (stopped || !user()) return Promise.resolve(false);

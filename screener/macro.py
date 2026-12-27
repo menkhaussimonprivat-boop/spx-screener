@@ -41,14 +41,14 @@ FINRA_PAGE = "https://www.finra.org/rules-guidance/key-topics/margin-accounts/ma
 FRED = {"GDP": "q", "NCBEILQ027S": "q", "M2SL": "m", "SAHMREALTIME": "m", "T10Y2Y": "d", "T10Y3M": "d",
         "BAA10Y": "d", "BAMLH0A0HYM2": "d", "VIXCLS": "d", "DFII10": "d"}
 
-SECTORS = [("XLK", "Technologie"), ("XLC", "Kommunikation"), ("XLY", "Zyklischer Konsum"), ("XLP", "Basiskonsum"),
-           ("XLV", "Gesundheit"), ("XLF", "Finanzen"), ("XLI", "Industrie"), ("XLB", "Grundstoffe"), ("XLE", "Energie"),
-           ("XLU", "Versorger"), ("XLRE", "Immobilien")]
+SECTORS = [("XLK", "Technology"), ("XLC", "Communication services"), ("XLY", "Consumer discretionary"), ("XLP", "Consumer staples"),
+           ("XLV", "Health care"), ("XLF", "Financials"), ("XLI", "Industrials"), ("XLB", "Materials"), ("XLE", "Energy"),
+           ("XLU", "Utilities"), ("XLRE", "Real estate")]
 CYCLICAL, DEFENSIVE = ["XLY", "XLI", "XLF", "XLB"], ["XLP", "XLV", "XLU"]
 YAHOO = {"W5000": "^W5000", "RSP": "RSP", "SPY": "SPY", **{s: s for s, _ in SECTORS}}
 
-GROUPS = [("bewertung", "Bewertung"), ("breite", "Breite und Konzentration"), ("sektoren", "Sektoren"),
-          ("geld", "Hebel und Geldmenge"), ("zinsen", "Zinsen und Kredit"), ("lage", "Stimmung und Konjunktur")]
+GROUPS = [("bewertung", "Valuation"), ("breite", "Breadth and concentration"), ("sektoren", "Sectors"),
+          ("geld", "Leverage and money supply"), ("zinsen", "Rates and credit"), ("lage", "Sentiment and economy")]
 
 BREADTH_DAYS = 200
 BREADTH_COVERAGE = 0.6              # an so vielen der Aktien muss ein Tag Werte haben, sonst zählt er nicht
@@ -394,10 +394,14 @@ def chart(title: str, series: list[tuple[str, pd.Series]], unit: str = "", digit
             "refs": [{"y": _round(y), "label": label} for y, label in (refs or []) if _round(y) is not None]}
 
 
-def _de(v: float, digits: int = 1, signed: bool = False) -> str:
-    s = f"{abs(v):,.{digits}f}".replace(",", " ").replace(".", ",").replace(" ", ".")
+def _text(v: float, digits: int = 1, signed: bool = False) -> str:
+    s = f"{abs(v):,.{digits}f}"
     sign = "−" if v < 0 and float(f"{abs(v):.{digits}f}") != 0 else "+" if signed and v > 0 else ""
     return sign + s
+
+
+def _day(d: pd.Timestamp) -> str:
+    return f"{d.day} {d.strftime('%b %Y')}"
 
 
 def _quarter(d: pd.Timestamp) -> str:
@@ -465,22 +469,22 @@ def ind_buffett(data: Data) -> dict[str, Any]:
         raise Missing("fred_GDP")
     q_end, official = ratio.index[-1], float(ratio.iloc[-1])
     value, day, estimated = official, q_end, False
-    facts = [f"Letzter amtlicher Stand, {_quarter(q_end)}: {_de(official, 0)} %."]
+    facts = [f"Latest official figure, {_quarter(q_end)}: {_text(official, 0)}%."]
     index = data.get("yahoo_W5000", {}).get("close")
     if index is not None and len(index) and index.index[-1] > q_end:
         base = _at(index, equity.index[-1])
         if math.isfinite(base):
             day, estimated = index.index[-1], True
             value = 100.0 * float(equity.iloc[-1]) * float(index.iloc[-1]) / base / 1000.0 / float(gdp.iloc[-1])
-            facts.append(f"Heutiger Wert geschätzt: Börsenwert vom Ende {_quarter(equity.index[-1])}, mit dem Wilshire 5000 fortgeschrieben, "
-                         f"geteilt durch das BIP von {_quarter(gdp.index[-1])}.")
+            facts.append(f"Today’s value is an estimate: market cap at the end of {_quarter(equity.index[-1])}, carried forward with the Wilshire 5000, "
+                         f"divided by GDP for {_quarter(gdp.index[-1])}.")
     line = ratio.copy()
     if estimated:
         line.loc[day] = value
     return _result(value, day, ratio, "%", 0, estimated=estimated, facts=facts, freq="d" if estimated else "q",
-                   charts=[chart("Börsenwert zu BIP", [("Buffett-Indikator", line)], "%", 0, True, "Quartalswerte, logarithmisch",
+                   charts=[chart("Market cap to GDP", [("Buffett indicator", line)], "%", 0, True, "Quarterly values, logarithmic",
                                  _median_ref(ratio))],
-                   checks=[("Z.1-Börsenwert", equity.index[-1], 200)] + ([("Wilshire 5000", day, 10)] if estimated else []))
+                   checks=[("Z.1 market cap", equity.index[-1], 200)] + ([("Wilshire 5000", day, 10)] if estimated else []))
 
 
 def ind_cape(data: Data) -> dict[str, Any]:
@@ -488,9 +492,9 @@ def ind_cape(data: Data) -> dict[str, Any]:
     value, day = float(cape.iloc[-1]), cape.index[-1]
     recent = cape.loc[day - pd.DateOffset(years=30):]
     return _result(value, day, cape, "", 1, freq="m",
-                   facts=[f"Median der letzten 30 Jahre: {_de(float(recent.median()))}; dort liegt der heutige Wert im Perzentil {percentile(recent, value)}."],
-                   charts=[chart("Shiller-KGV (CAPE)", [("CAPE", cape)], "", 1, True, "Monatswerte, logarithmisch", _median_ref(cape))],
-                   checks=[("Shiller-Daten", day, 75)])
+                   facts=[f"Median of the last 30 years: {_text(float(recent.median()))}. Within that period today’s value is at percentile {percentile(recent, value)}."],
+                   charts=[chart("Shiller P/E (CAPE)", [("CAPE", cape)], "", 1, True, "Monthly values, logarithmic", _median_ref(cape))],
+                   checks=[("Shiller data", day, 75)])
 
 
 def ind_ecy(data: Data) -> dict[str, Any]:
@@ -503,11 +507,11 @@ def ind_ecy(data: Data) -> dict[str, Any]:
         raise Missing("shiller")
     value, day = float(ecy.iloc[-1]), ecy.index[-1]
     return _result(value, day, ecy, "%", 2, freq="m",
-                   facts=[f"Gewinnrendite (1 / CAPE): {_de(100.0 / float(cape.loc[day]), 2)} %, realer 10-Jahres-Zins nach Shiller: "
-                          f"{_de(100.0 / float(cape.loc[day]) - value, 2)} %."],
-                   charts=[chart("Excess CAPE Yield", [("Risikoprämie", ecy)], "%", 2, False, "Monatswerte",
-                                 [(0.0, "null"), (float(ecy.median()), "Median")])],
-                   checks=[("Shiller-Daten", day, 75)])
+                   facts=[f"Earnings yield (1 / CAPE): {_text(100.0 / float(cape.loc[day]), 2)}%, real 10-year yield according to Shiller: "
+                          f"{_text(100.0 / float(cape.loc[day]) - value, 2)}%."],
+                   charts=[chart("Excess CAPE Yield", [("Risk premium", ecy)], "%", 2, False, "Monthly values",
+                                 [(0.0, "zero"), (float(ecy.median()), "Median")])],
+                   checks=[("Shiller data", day, 75)])
 
 
 def ind_rsp(data: Data) -> dict[str, Any]:
@@ -518,14 +522,14 @@ def ind_rsp(data: Data) -> dict[str, Any]:
     ratio = 100.0 * ratio / float(ratio.iloc[0])
     value, day = float(ratio.iloc[-1]), ratio.index[-1]
     facts = []
-    for years, word in ((1, "einem Jahr"), (5, "fünf Jahren")):
+    for years, word in ((1, "one year"), (5, "five years")):
         past = _at(ratio, day - pd.DateOffset(years=years))
         if math.isfinite(past):
-            facts.append(f"Gleichgewichtet gegen Börsenwert-gewichtet seit {word}: {_de(100.0 * (value / past - 1.0), 1, True)} %.")
+            facts.append(f"Equal weight against cap weight over {word}: {_text(100.0 * (value / past - 1.0), 1, True)}%.")
     return _result(value, day, ratio, "", 1, facts=facts,
-                   charts=[chart("Gleichgewichtet zu Börsenwert-gewichtet (RSP / SPY)", [("RSP / SPY", ratio)], "", 1, False,
-                                 "Start = 100, mit Dividenden", _median_ref(ratio))],
-                   checks=[("RSP und SPY", day, 10)])
+                   charts=[chart("Equal weight to cap weight (RSP / SPY)", [("RSP / SPY", ratio)], "", 1, False,
+                                 "Start = 100, with dividends", _median_ref(ratio))],
+                   checks=[("RSP and SPY", day, 10)])
 
 
 def ind_breadth(data: Data) -> dict[str, Any]:
@@ -535,12 +539,12 @@ def ind_breadth(data: Data) -> dict[str, Any]:
     facts = []
     every = data["breite"].get("all")
     if every is not None and len(every):
-        series.append(("alle Aktien des Screeners", every))
-        facts.append(f"Alle Aktien des Screeners: {_de(float(every.iloc[-1]), 0)} %.")
+        series.append(("all stocks in the screener", every))
+        facts.append(f"All stocks in the screener: {_text(float(every.iloc[-1]), 0)}%.")
     return _result(value, day, sp, "%", 0, facts=facts,
-                   charts=[chart("Aktien über ihrem 200-Tage-Schnitt", series, "%", 0, False, "Wochenwerte, heutige Mitglieder",
-                                 [(50.0, "Hälfte")], bounds=(0.0, 100.0))],
-                   checks=[("eigene Kursdaten", day, 10)])
+                   charts=[chart("Stocks above their 200-day average", series, "%", 0, False, "Weekly values, current members",
+                                 [(50.0, "half")], bounds=(0.0, 100.0))],
+                   checks=[("own price data", day, 10)])
 
 
 def ind_top10(data: Data) -> dict[str, Any]:
@@ -550,17 +554,17 @@ def ind_top10(data: Data) -> dict[str, Any]:
         raise Missing("top10")
     value, day = float(sp.iloc[-1]), sp.index[-1]
     series = [("S&P 500", sp)]
-    facts = [f"Stand der ETF-Bestände: {day.strftime('%d.%m.%Y')}."]
+    facts = [f"ETF holdings as of {_day(day)}."]
     world = hist.get("world")
     if world is not None and len(world):
         series.append(("FTSE All-World", world))
-        facts.append(f"Anteil der zehn größten Firmen am FTSE All-World: {_de(float(world.iloc[-1]))} %.")
+        facts.append(f"Share of the ten largest companies in the FTSE All-World: {_text(float(world.iloc[-1]))}%.")
     charts = []
     if len(sp) >= 2:
-        charts.append(chart("Gewicht der zehn größten Firmen", series, "%", 1, False, "je Stand der ETF-Bestände"))
+        charts.append(chart("Weight of the ten largest companies", series, "%", 1, False, "at each date of the ETF holdings"))
     else:
-        facts.append("Die Historie beginnt mit diesem Stand; ein Diagramm erscheint ab dem zweiten.")
-    return _result(value, day, sp, "%", 1, facts=facts, charts=charts, checks=[("ETF-Bestände", day, 100)])
+        facts.append("The history starts with this date. A chart appears once there is a second one.")
+    return _result(value, day, sp, "%", 1, facts=facts, charts=charts, checks=[("ETF holdings", day, 100)])
 
 
 def _basket(data: Data, symbols: list[str]) -> pd.Series:
@@ -588,8 +592,8 @@ def ind_sectors(data: Data) -> dict[str, Any]:
         raise Missing("yahoo_XLY")
     value, day = float(yearly.iloc[-1]), cyc.index[-1]
 
-    spans = [("1 Monat", pd.DateOffset(months=1)), ("3 Monate", pd.DateOffset(months=3)), ("1 Jahr", pd.DateOffset(years=1)),
-             ("5 Jahre", pd.DateOffset(years=5))]
+    spans = [("1 month", pd.DateOffset(months=1)), ("3 months", pd.DateOffset(months=3)), ("1 year", pd.DateOffset(years=1)),
+             ("5 years", pd.DateOffset(years=5))]
     rows, small = [], []
     for sym, name in SECTORS:
         s = data.get("yahoo_" + sym, {}).get("close")
@@ -599,18 +603,18 @@ def ind_sectors(data: Data) -> dict[str, Any]:
         if not len(rel):
             continue
         rows.append([name, sym] + [_round(_change(rel, off), 2) for _, off in spans])
-        small.append(chart(name, [(f"{sym} / SPY", rel)], "", 0, True, "gegen den S&P 500, Start = 100"))
+        small.append(chart(name, [(f"{sym} / SPY", rel)], "", 0, True, "against the S&P 500, start = 100"))
     rows.sort(key=lambda r: -(r[4] if r[4] is not None else -1e9))
 
-    main = [chart("Zyklische gegen defensive Sektoren", [("zyklisch / defensiv", cyc)], "", 0, True,
-                  "Konsum, Industrie, Finanzen, Grundstoffe gegen Basiskonsum, Gesundheit, Versorger; Start = 100", _median_ref(cyc))]
+    main = [chart("Cyclical against defensive sectors", [("cyclical / defensive", cyc)], "", 0, True,
+                  "Consumer discretionary, industrials, financials and materials against staples, health care and utilities. Start = 100", _median_ref(cyc))]
     tech, health = data.get("yahoo_XLK", {}).get("close"), data.get("yahoo_XLV", {}).get("close")
     if tech is not None and health is not None:
-        main.append(chart("Technologie gegen Gesundheit", [("XLK / XLV", _relative(tech, health))], "", 0, True, "Start = 100"))
+        main.append(chart("Technology against health care", [("XLK / XLV", _relative(tech, health))], "", 0, True, "Start = 100"))
     return _result(value, day, yearly, "%", 1, signed=True, facts=[], charts=main, small=small,
-                   table={"cols": ["Sektor", "ETF"] + [n for n, _ in spans], "rows": rows,
-                          "note": "Mehr (+) oder weniger (−) als der S&P 500 im selben Zeitraum, in Prozent."},
-                   checks=[("Sektor-ETFs", day, 10)])
+                   table={"cols": ["Sector", "ETF"] + [n for n, _ in spans], "rows": rows,
+                          "note": "More (+) or less (−) than the S&P 500 over the same period, in percent."},
+                   checks=[("Sector ETFs", day, 10)])
 
 
 def ind_margin(data: Data) -> dict[str, Any]:
@@ -622,13 +626,13 @@ def ind_margin(data: Data) -> dict[str, Any]:
     value, day = float(ratio.iloc[-1]), ratio.index[-1]
     absolute = debit / 1000.0                                  # Milliarden
     yearly = (100.0 * (debit / debit.shift(12) - 1.0)).dropna()
-    facts = [f"Margin Debt: {_de(float(absolute.iloc[-1]), 0)} Mrd. Dollar" +
-             (f", {_de(float(yearly.iloc[-1]), 1, True)} % zum Vorjahr." if len(yearly) else ".")]
+    facts = [f"Margin debt: ${_text(float(absolute.iloc[-1]), 0)}bn" +
+             (f", {_text(float(yearly.iloc[-1]), 1, True)}% year on year." if len(yearly) else ".")]
     return _result(value, day, ratio, "%", 2, freq="m", facts=facts,
-                   charts=[chart("Margin Debt zum Börsenwert", [("Anteil", ratio)], "%", 2, False, "Monatswerte", _median_ref(ratio)),
-                           chart("Margin Debt in Milliarden Dollar", [("Margin Debt", absolute)], "Mrd.", 0, True, "Monatswerte, logarithmisch"),
-                           chart("Margin Debt zum Vorjahr", [("Veränderung", yearly)], "%", 0, False, "", [(0.0, "null")])],
-                   checks=[("FINRA", debit.index[-1], 75), ("Z.1-Börsenwert", _quarter_end(_need(data, "fred_NCBEILQ027S")).index[-1], 200)])
+                   charts=[chart("Margin debt to market cap", [("Share", ratio)], "%", 2, False, "Monthly values", _median_ref(ratio)),
+                           chart("Margin debt in billions of dollars", [("Margin debt", absolute)], "$bn", 0, True, "Monthly values, logarithmic"),
+                           chart("Margin debt year on year", [("Change", yearly)], "%", 0, False, "", [(0.0, "zero")])],
+                   checks=[("FINRA", debit.index[-1], 75), ("Z.1 market cap", _quarter_end(_need(data, "fred_NCBEILQ027S")).index[-1], 200)])
 
 
 def ind_m2(data: Data) -> dict[str, Any]:
@@ -638,22 +642,22 @@ def ind_m2(data: Data) -> dict[str, Any]:
     yoy = (100.0 * (m2 / before.reindex(m2.index) - 1.0)).dropna()
     value, day = float(yoy.iloc[-1]), yoy.index[-1]
     return _result(value, day, yoy, "%", 1, freq="m", signed=True,
-                   facts=[f"Stand: {_de(float(m2.iloc[-1]) / 1000.0, 2)} Bio. Dollar."],
-                   charts=[chart("M2: Wachstum zum Vorjahr", [("M2 zum Vorjahr", yoy)], "%", 1, False, "Monatswerte",
-                                 [(0.0, "null"), (float(yoy.median()), "Median")]),
-                           chart("M2: Stand in Milliarden Dollar", [("M2", m2)], "Mrd.", 0, True, "saisonbereinigt, logarithmisch")],
+                   facts=[f"Level: ${_text(float(m2.iloc[-1]) / 1000.0, 2)}tn."],
+                   charts=[chart("M2: growth year on year", [("M2 year on year", yoy)], "%", 1, False, "Monthly values",
+                                 [(0.0, "zero"), (float(yoy.median()), "Median")]),
+                           chart("M2: level in billions of dollars", [("M2", m2)], "$bn", 0, True, "Seasonally adjusted, logarithmic")],
                    checks=[("M2", day, 100)])
 
 
 def ind_curve(data: Data) -> dict[str, Any]:
     short, mid = _need(data, "fred_T10Y3M"), _need(data, "fred_T10Y2Y")
     value, day = float(short.iloc[-1]), short.index[-1]
-    word = "invertiert: kurze Zinsen über den langen" if value < 0 else "flach" if value < 0.5 else "normal: lange Zinsen über den kurzen"
-    return _result(value, day, short, "Pkt.", 2, signed=True, word=word,
-                   facts=[f"10 Jahre minus 2 Jahre: {_de(float(mid.iloc[-1]), 2, True)} Prozentpunkte."],
-                   charts=[chart("Zinsabstand US-Staatsanleihen", [("10 J − 3 M", short), ("10 J − 2 J", mid)], "Pkt.", 2, False,
-                                 "Wochenwerte in Prozentpunkten", [(0.0, "invertiert darunter")])],
-                   checks=[("Zinsabstände", day, 10)])
+    word = "inverted: short rates above long rates" if value < 0 else "flat" if value < 0.5 else "normal: long rates above short rates"
+    return _result(value, day, short, "pts", 2, signed=True, word=word,
+                   facts=[f"10 years minus 2 years: {_text(float(mid.iloc[-1]), 2, True)} percentage points."],
+                   charts=[chart("US Treasury yield spread", [("10Y − 3M", short), ("10Y − 2Y", mid)], "pts", 2, False,
+                                 "Weekly values in percentage points", [(0.0, "inverted below")])],
+                   checks=[("Yield spreads", day, 10)])
 
 
 def _simple(key: str, title: str, name: str, unit: str, digits: int, log_scale: bool = False) -> Callable[[Data], dict[str, Any]]:
@@ -662,29 +666,29 @@ def _simple(key: str, title: str, name: str, unit: str, digits: int, log_scale: 
         s = _need(data, "fred_" + key)
         value, day = float(s.iloc[-1]), s.index[-1]
         return _result(value, day, s, unit, digits, facts=[],
-                       charts=[chart(title, [(name, s)], unit, digits, log_scale, "Wochenwerte" + (", logarithmisch" if log_scale else ""),
+                       charts=[chart(title, [(name, s)], unit, digits, log_scale, "Weekly values" + (", logarithmic" if log_scale else ""),
                                      _median_ref(s))],
                        checks=[(name, day, 10)])
     return build
 
 
 def ind_credit(data: Data) -> dict[str, Any]:
-    out = _simple("BAA10Y", "Aufschlag für Baa-Anleihen", "Baa − 10 J", "Pkt.", 2)(data)
+    out = _simple("BAA10Y", "Spread of Baa bonds", "Baa − 10Y", "pts", 2)(data)
     high = data.get("fred_BAMLH0A0HYM2", {}).get("value")
     if high is not None and len(high):
-        out["facts"].append(f"Hochzinsanleihen (ICE BofA US High Yield): {_de(float(high.iloc[-1]), 2)} Prozentpunkte. "
-                            "FRED zeigt davon nur die letzten Jahre, deshalb ohne Perzentil.")
-        out["charts"].append(chart("Aufschlag für Hochzinsanleihen", [("High Yield", high)], "Pkt.", 2, False, "nur die letzten Jahre"))
+        out["facts"].append(f"High-yield bonds (ICE BofA US High Yield): {_text(float(high.iloc[-1]), 2)} percentage points. "
+                            "FRED only shows the last few years, so there is no percentile.")
+        out["charts"].append(chart("Spread of high-yield bonds", [("High yield", high)], "pts", 2, False, "last few years only"))
     return out
 
 
 def ind_sahm(data: Data) -> dict[str, Any]:
     s = _need(data, "fred_SAHMREALTIME")
     value, day = float(s.iloc[-1]), s.index[-1]
-    return _result(value, day, None, "Pkt.", 2, freq="m", since=int(s.index[0].year), facts=["Schwelle der Regel: 0,50 Prozentpunkte."],
-                   word="Schwelle von 0,5 erreicht" if value >= 0.5 else "unter der Schwelle von 0,5",
-                   charts=[chart("Sahm-Regel", [("Sahm-Wert", s)], "Pkt.", 2, False, "Echtzeit-Werte je Monat", [(0.5, "Schwelle 0,5")])],
-                   checks=[("Sahm-Regel", day, 80)])
+    return _result(value, day, None, "pts", 2, freq="m", since=int(s.index[0].year), facts=["The rule’s threshold is 0.50 percentage points."],
+                   word="threshold of 0.5 reached" if value >= 0.5 else "below the threshold of 0.5",
+                   charts=[chart("Sahm rule", [("Sahm value", s)], "pts", 2, False, "Real-time values per month", [(0.5, "threshold 0.5")])],
+                   checks=[("Sahm rule", day, 80)])
 
 
 def _src(name: str, url: str) -> dict[str, str]:
@@ -696,28 +700,28 @@ def _fred_src(*ids: str) -> list[dict[str, str]]:
 
 
 _W5000 = _src("Yahoo Finance ^W5000", "https://finance.yahoo.com/quote/%5EW5000")
-_SHILLER = [_src("Robert Shiller", SHILLER_PAGE), _src("CSV-Spiegel datasets/s-and-p-500", "https://github.com/datasets/s-and-p-500")]
+_SHILLER = [_src("Robert Shiller", SHILLER_PAGE), _src("CSV mirror datasets/s-and-p-500", "https://github.com/datasets/s-and-p-500")]
 
 # Schlüssel, Gruppe, Name, Rechnung, Rohquellen, Quellenangabe. Zu jedem Schlüssel gehört der Glossar-Eintrag mk_<Schlüssel>.
 INDICATORS: list[tuple[str, str, str, Callable[[Data], dict[str, Any]], list[str], list[dict[str, str]]]] = [
-    ("buffett", "bewertung", "Buffett-Indikator", ind_buffett, ["fred_NCBEILQ027S", "fred_GDP", "yahoo_W5000"], _fred_src("NCBEILQ027S", "GDP") + [_W5000]),
-    ("cape", "bewertung", "Shiller-KGV (CAPE)", ind_cape, ["shiller"], _SHILLER),
-    ("ecy", "bewertung", "Aktien-Risikoprämie (ECY)", ind_ecy, ["shiller"], _SHILLER),
-    ("rsp", "breite", "Gleich- zu Börsenwert-gewichtet", ind_rsp, ["yahoo_RSP", "yahoo_SPY"],
+    ("buffett", "bewertung", "Buffett indicator", ind_buffett, ["fred_NCBEILQ027S", "fred_GDP", "yahoo_W5000"], _fred_src("NCBEILQ027S", "GDP") + [_W5000]),
+    ("cape", "bewertung", "Shiller P/E (CAPE)", ind_cape, ["shiller"], _SHILLER),
+    ("ecy", "bewertung", "Equity risk premium (ECY)", ind_ecy, ["shiller"], _SHILLER),
+    ("rsp", "breite", "Equal weight to cap weight", ind_rsp, ["yahoo_RSP", "yahoo_SPY"],
      [_src("Yahoo Finance RSP", "https://finance.yahoo.com/quote/RSP"), _src("SPY", "https://finance.yahoo.com/quote/SPY")]),
-    ("breadth", "breite", "Aktien über dem 200-Tage-Schnitt", ind_breadth, [], [_src("eigene Kursdaten (Yahoo Finance)", "https://finance.yahoo.com/")]),
-    ("top10", "breite", "Gewicht der 10 größten Firmen", ind_top10, [],
-     [_src("Bestände des Vanguard FTSE All-World UCITS ETF", "https://www.vanguard.co.uk/professional/product/etf/equity/9679/ftse-all-world-ucits-etf-usd-accumulating")]),
-    ("sectors", "sektoren", "Zyklische gegen defensive Sektoren", ind_sectors, ["yahoo_" + s for s, _ in SECTORS] + ["yahoo_SPY"],
+    ("breadth", "breite", "Stocks above the 200-day average", ind_breadth, [], [_src("own price data (Yahoo Finance)", "https://finance.yahoo.com/")]),
+    ("top10", "breite", "Weight of the 10 largest companies", ind_top10, [],
+     [_src("Holdings of the Vanguard FTSE All-World UCITS ETF", "https://www.vanguard.co.uk/professional/product/etf/equity/9679/ftse-all-world-ucits-etf-usd-accumulating")]),
+    ("sectors", "sektoren", "Cyclical against defensive sectors", ind_sectors, ["yahoo_" + s for s, _ in SECTORS] + ["yahoo_SPY"],
      [_src("Yahoo Finance, Select Sector SPDR ETFs", "https://www.ssga.com/us/en/intermediary/capabilities/equities/sector-investing/select-sector-etfs")]),
-    ("margin", "geld", "Margin Debt zum Börsenwert", ind_margin, ["finra", "fred_NCBEILQ027S", "yahoo_W5000"],
+    ("margin", "geld", "Margin debt to market cap", ind_margin, ["finra", "fred_NCBEILQ027S", "yahoo_W5000"],
      [_src("FINRA Margin Statistics", FINRA_PAGE)] + _fred_src("NCBEILQ027S") + [_W5000]),
-    ("m2", "geld", "Geldmenge M2 zum Vorjahr", ind_m2, ["fred_M2SL"], _fred_src("M2SL")),
-    ("curve", "zinsen", "Zinskurve (10 J − 3 M)", ind_curve, ["fred_T10Y3M", "fred_T10Y2Y"], _fred_src("T10Y3M", "T10Y2Y")),
-    ("real", "zinsen", "Realzins 10 Jahre", _simple("DFII10", "Rendite inflationsgeschützter Staatsanleihen", "TIPS 10 J", "%", 2), ["fred_DFII10"], _fred_src("DFII10")),
-    ("credit", "zinsen", "Kreditaufschlag (Baa)", ind_credit, ["fred_BAA10Y", "fred_BAMLH0A0HYM2"], _fred_src("BAA10Y", "BAMLH0A0HYM2")),
-    ("vix", "lage", "VIX", _simple("VIXCLS", "VIX: erwartete Schwankung des S&P 500", "VIX", "", 1, True), ["fred_VIXCLS"], _fred_src("VIXCLS")),
-    ("sahm", "lage", "Sahm-Regel", ind_sahm, ["fred_SAHMREALTIME"], _fred_src("SAHMREALTIME")),
+    ("m2", "geld", "M2 money supply year on year", ind_m2, ["fred_M2SL"], _fred_src("M2SL")),
+    ("curve", "zinsen", "Yield curve (10Y − 3M)", ind_curve, ["fred_T10Y3M", "fred_T10Y2Y"], _fred_src("T10Y3M", "T10Y2Y")),
+    ("real", "zinsen", "10-year real yield", _simple("DFII10", "Yield of inflation-protected Treasuries", "TIPS 10Y", "%", 2), ["fred_DFII10"], _fred_src("DFII10")),
+    ("credit", "zinsen", "Credit spread (Baa)", ind_credit, ["fred_BAA10Y", "fred_BAMLH0A0HYM2"], _fred_src("BAA10Y", "BAMLH0A0HYM2")),
+    ("vix", "lage", "VIX", _simple("VIXCLS", "VIX: expected volatility of the S&P 500", "VIX", "", 1, True), ["fred_VIXCLS"], _fred_src("VIXCLS")),
+    ("sahm", "lage", "Sahm rule", ind_sahm, ["fred_SAHMREALTIME"], _fred_src("SAHMREALTIME")),
 ]
 
 
@@ -730,22 +734,22 @@ def compute(data: Data, failed: dict[str, str], today: dt.date | None = None) ->
         try:
             res = build(data)
         except Missing:
-            item.update({"value": None, "note": "Noch keine Daten: Die Quelle war bisher nicht erreichbar."
-                         if needs else "Noch keine Daten: Sie entstehen beim nächsten vollen Lauf."})
+            item.update({"value": None, "note": "No data yet: the source has not been reachable so far."
+                         if needs else "No data yet: they are created with the next full run."})
             out.append(item)
             continue
         except Exception:
             log.exception("Makro: %s ließ sich nicht berechnen", key)
-            item.update({"value": None, "note": "Berechnung in diesem Lauf fehlgeschlagen."})
+            item.update({"value": None, "note": "The calculation failed in this run."})
             out.append(item)
             continue
         reasons = []
         broken = [s for s in needs if s in failed]
         if broken:
-            reasons.append("Abruf in diesem Lauf fehlgeschlagen (" + ", ".join(s.split("_", 1)[-1] for s in broken) + "), gezeigt wird der letzte Stand")
-        old = [f"{label} vom {day.strftime('%d.%m.%Y')}" for label, day, max_days in res.pop("checks", []) if (today - day.date()).days > max_days]
+            reasons.append("Download failed in this run (" + ", ".join(s.split("_", 1)[-1] for s in broken) + "), showing the latest stored values")
+        old = [f"{label} from {_day(day)}" for label, day, max_days in res.pop("checks", []) if (today - day.date()).days > max_days]
         if old:
-            reasons.append("ungewöhnlich alt: " + ", ".join(old))
+            reasons.append("Unusually old: " + ", ".join(old))
         if reasons:
             item["stale"], item["note"] = True, "; ".join(reasons) + "."
         item.update(res)

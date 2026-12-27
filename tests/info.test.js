@@ -52,16 +52,16 @@ test('jeder Schlüssel, den Aktienseite, Kandidaten und Backtest nennen, ist im 
 
 test('der Knopf: nur mit Erklärung, mit Namen für Vorleseprogramme', () => {
   const b = I.btn('roic');
-  assert.ok(b.startsWith('<button type="button" class="info" data-info="roic"') && b.includes('aria-label="Erklärung: ROIC"') && b.includes('aria-expanded="false"'));
+  assert.ok(b.startsWith('<button type="button" class="info" data-info="roic"') && b.includes('aria-label="Explanation: ROIC"') && b.includes('aria-expanded="false"'));
   assert.ok(I.btn('fpe3').includes('data-info="fpe"'));                        // mehrere Felder teilen sich eine Erklärung
   assert.strictEqual(I.btn('gibt_es_nicht'), '');
-  assert.strictEqual(I.title('rk_roe'), 'Rentabilität');
-  assert.ok(I.text('fv_dcf').includes('9 %'));
+  assert.strictEqual(I.title('rk_roe'), 'Profitability');
+  assert.ok(I.text('fv_dcf').includes('9%'));
 });
 
 test('Bezeichnung mit Knopf: letztes Wort und Knopf brechen nicht auseinander', () => {
-  const one = I.label('Umsatz', 'g_rev'), two = I.label('Abstand zum SMA 200 Wochen', 'sma200w_dist');
-  assert.ok(one.startsWith('<nw-x>Umsatz<button') && one.endsWith('</button></nw-x>'));
+  const one = I.label('Revenue', 'g_rev'), two = I.label('Abstand zum SMA 200 Wochen', 'sma200w_dist');
+  assert.ok(one.startsWith('<nw-x>Revenue<button') && one.endsWith('</button></nw-x>'));
   assert.ok(two.startsWith('Abstand zum SMA 200 <nw-x>Wochen<button') && two.endsWith('</nw-x>'));
   assert.strictEqual(I.label('Ohne Erklärung', 'gibt_es_nicht'), 'Ohne Erklärung');
   const html = I.label('Kurs <b>heute</b>', 'price');                          // Tags am Ende: Knopf wird nur angehängt
@@ -85,7 +85,7 @@ test('Erklärung öffnet beim Antippen, schließt bei Escape und beim zweiten An
   const click = (target) => listeners.click.forEach((fn) => fn({ target, preventDefault() {}, stopPropagation() { stopped += 1; } }));
   click(button);
   const pop = body.children[0];
-  assert.ok(pop && pop.className === 'infopop' && pop.children[0].textContent === 'ROIC' && /investierte Kapital/.test(pop.children[1].textContent));
+  assert.ok(pop && pop.className === 'infopop' && pop.children[0].textContent === 'ROIC' && /invested capital/.test(pop.children[1].textContent));
   assert.strictEqual(button.attrs['aria-expanded'], 'true');
   assert.strictEqual(stopped, 1);                                              // der Klick öffnet nicht nebenbei die Zeile oder sortiert die Spalte
   assert.ok(parseFloat(pop.style.left) + parseFloat(pop.style.width) <= 390 - 8);   // bleibt im Bild, auch am rechten Rand
@@ -104,7 +104,7 @@ test('Erklärung öffnet beim Antippen, schließt bei Escape und beim zweiten An
 
 test('PEG: der Eintrag nennt Rechnung, Wachstum und Grenzen, beide Werte teilen ihn sich', () => {
   const text = I.TEXT.peg[1];
-  assert.ok(/KGV geteilt durch/.test(text) && /langfristige Analystenschätzung/.test(text) && /Jahr \+1 auf \+2/.test(text) && /Grenzen:/.test(text));
+  assert.ok(/P\/E divided by/.test(text) && /long-term analyst estimate/.test(text) && /year \+1 to \+2/.test(text) && /Limits:/.test(text));
   assert.ok(I.btn('peg_ttm').includes('data-info="peg"'));
 });
 
@@ -117,6 +117,6 @@ test('jeder Makro-Indikator hat einen Eintrag mit Lesart, Grenzen und Quelle', (
   keys.forEach((k) => {
     assert.ok(I.has('mk_' + k), `Indikator ${k} ohne Erklärung`);
     const text = I.text('mk_' + k);
-    assert.ok(/Lesart: /.test(text) && /Grenzen: /.test(text) && /Quelle: /.test(text), `${k}: Lesart, Grenzen oder Quelle fehlt`);
+    assert.ok(/How to read it: /.test(text) && /Limits: /.test(text) && /Source: /.test(text), `${k}: Lesart, Grenzen oder Quelle fehlt`);
   });
 });

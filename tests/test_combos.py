@@ -313,39 +313,39 @@ def row_of(report: dict, *keys: str) -> dict:
 
 def test_study_finds_the_planted_effect(planted_report):
     r = row_of(planted_report, "sweep_d")
-    h = r["h"]["6 Monate"]
+    h = r["h"]["6 months"]
     assert h["n"] > 200 and h["excess"] > 15 and h["t"] > 5
-    assert h["z"] > cb.Z_MIN and h["timing"] > 10 and r["robust"]["6 Monate"]
-    assert h["excess"] > r["h"]["3 Monate"]["excess"] > r["h"]["1 Monat"]["excess"] > r["h"]["1 Woche"]["excess"] > 0      # baut sich über die Haltedauer auf
+    assert h["z"] > cb.Z_MIN and h["timing"] > 10 and r["robust"]["6 months"]
+    assert h["excess"] > r["h"]["3 months"]["excess"] > r["h"]["1 month"]["excess"] > r["h"]["1 week"]["excess"] > 0      # baut sich über die Haltedauer auf
 
 
 def test_study_does_not_reward_noise(planted_report):
     for key in ("div_d", "hole_w", "whale_d"):
         r = row_of(planted_report, key)
-        assert not r["robust"]["6 Monate"] and not r["robust"]["12 Monate"], key
-        assert abs(r["h"]["6 Monate"]["excess"]) < 5
+        assert not r["robust"]["6 months"] and not r["robust"]["12 months"], key
+        assert abs(r["h"]["6 months"]["excess"]) < 5
 
 
 def test_study_does_not_credit_a_useless_second_atom(planted_report):
     """sweep_d + Rauschen erbt den Vorteil des Sweeps, aber das Rauschen bringt nichts hinzu."""
     r = row_of(planted_report, "div_d", "sweep_d")
-    assert r["h"]["6 Monate"]["excess"] > 10
-    assert not r["adds"]["6 Monate"]
-    assert r["marg"]["6 Monate"]["div_d"]["diff"] < 15 or r["marg"]["6 Monate"]["div_d"]["t"] < 2
+    assert r["h"]["6 months"]["excess"] > 10
+    assert not r["adds"]["6 months"]
+    assert r["marg"]["6 months"]["div_d"]["diff"] < 15 or r["marg"]["6 months"]["div_d"]["t"] < 2
 
 
 def test_study_runs_the_entry_control_for_a_state_and_an_event(planted_report):
     r = row_of(planted_report, "sweep_d", "whale_d")
-    ep = r["episode"]["6 Monate"]
+    ep = r["episode"]["6 months"]
     assert ep and ep["lift"] > 10 and ep["t"] > 3                          # der Sweep-Tag ist besser als andere Tage derselben Phase (so gebaut)
-    assert not r["adds"]["6 Monate"]                                         # aber der Zustandsbaustein (Rauschen) bringt nichts, also kein Mehrwert
-    assert row_of(planted_report, "div_d", "sweep_d")["episode"]["6 Monate"] is False      # zwei Ereignisse: Kontrolle trifft nicht zu
+    assert not r["adds"]["6 months"]                                         # aber der Zustandsbaustein (Rauschen) bringt nichts, also kein Mehrwert
+    assert row_of(planted_report, "div_d", "sweep_d")["episode"]["6 months"] is False      # zwei Ereignisse: Kontrolle trifft nicht zu
 
 
 def test_shift_test_sees_few_chance_hits_but_many_real_ones(planted_report):
     nl = planted_report["null"]
-    assert nl["real_hits"]["6 Monate"] >= 1 and nl["null_hits"]["6 Monate"] <= 3
-    assert nl["tested"]["6 Monate"] > 5
+    assert nl["real_hits"]["6 months"] >= 1 and nl["null_hits"]["6 months"] <= 3
+    assert nl["tested"]["6 months"] > 5
 
 
 def test_report_is_json_and_summary_renders(planted_report):
@@ -354,11 +354,11 @@ def test_report_is_json_and_summary_renders(planted_report):
                                                 "n_rows": len(planted_report["rows"])})
     text = json.dumps(bt.clean(planted_report))
     assert "NaN" not in text
-    assert "Kombinationsstudie" in cb.summary_markdown(bt.clean(planted_report))
+    assert "Combination study" in cb.summary_markdown(bt.clean(planted_report))
 
 
 def test_selection_test_picks_by_early_period_and_judges_by_late(planted_report):
-    sel = planted_report["selection"]["6 Monate"]
+    sel = planted_report["selection"]["6 months"]
     assert sel is not None and sel["k"] > 0
     assert sel["oos_excess"] >= sel["all_oos_excess"] > -10                     # die früh ausgewählten Kombinationen tragen auch später
 
@@ -392,27 +392,27 @@ def test_web_report_keeps_every_single_signal_and_only_the_best_combinations(ful
     assert [r["keys"] for r in w["rows"] if r["size"] == 1] == singles
     combos = [r for r in w["rows"] if r["size"] >= 2]
     assert 0 < len(combos) <= 2 * len(cb.KEY_HORIZONS) + 2 and len(combos) < sum(1 for r in full_report["rows"] if r["size"] >= 2)
-    best = max((r for r in full_report["rows"] if r["size"] >= 2 and r["h"]["6 Monate"]["n"] >= cb.MIN_N), key=lambda r: r["h"]["6 Monate"]["z"])
+    best = max((r for r in full_report["rows"] if r["size"] >= 2 and r["h"]["6 months"]["n"] >= cb.MIN_N), key=lambda r: r["h"]["6 months"]["z"])
     assert best["keys"] in [r["keys"] for r in combos]
 
 
 def test_web_report_always_keeps_a_combination_that_adds_value(full_report):
     rows = [dict(r) for r in full_report["rows"]]
-    rated = [r for r in rows if r["size"] >= 2 and r["h"]["12 Monate"]["n"] >= cb.MIN_N and r["h"]["12 Monate"]["z"] is not None]
-    weak = min(rated, key=lambda r: r["h"]["12 Monate"]["z"])
-    assert len(rated) >= 2 and weak is not max(rated, key=lambda r: r["h"]["12 Monate"]["z"])
-    weak["robust"] = dict(weak["robust"], **{"12 Monate": True})
-    weak["adds"] = dict(weak["adds"], **{"12 Monate": True})
+    rated = [r for r in rows if r["size"] >= 2 and r["h"]["12 months"]["n"] >= cb.MIN_N and r["h"]["12 months"]["z"] is not None]
+    weak = min(rated, key=lambda r: r["h"]["12 months"]["z"])
+    assert len(rated) >= 2 and weak is not max(rated, key=lambda r: r["h"]["12 months"]["z"])
+    weak["robust"] = dict(weak["robust"], **{"12 months": True})
+    weak["adds"] = dict(weak["adds"], **{"12 months": True})
     w = cb.web_report(dict(full_report, rows=rows), top=1)
     assert weak["keys"] in [r["keys"] for r in w["rows"]]
-    assert w["summary"]["12 Monate"]["adds"] == [weak["keys"]]
+    assert w["summary"]["12 months"]["adds"] == [weak["keys"]]
 
 
 def test_web_report_gives_details_only_for_the_holding_periods_that_matter(full_report):
     w = cb.web_report(full_report)
     r = next(r for r in w["rows"] if r["keys"] == ["sweep_d"])
-    assert {"periods", "calm", "oos"} <= set(r["h"]["6 Monate"]) and {"periods", "calm", "oos"} <= set(r["h"]["12 Monate"])
-    for label in ("1 Woche", "3 Monate", "24 Monate"):
+    assert {"periods", "calm", "oos"} <= set(r["h"]["6 months"]) and {"periods", "calm", "oos"} <= set(r["h"]["12 months"])
+    for label in ("1 week", "3 months", "24 months"):
         assert "periods" not in r["h"][label] and "excess" in r["h"][label] and "timing" in r["h"][label]
     assert set(r["robust"]) == set(cb.KEY_HORIZONS) and r["sma"] is False
 
@@ -460,4 +460,4 @@ def test_web_report_lists_combinations_with_identical_cases_once():
     w = cb.web_report(report, top=2)
     combos = {tuple(r["keys"]): r for r in w["rows"] if r["size"] >= 2}
     assert set(combos) == {("sma_d50", "hole_w"), ("sma_d50", "div_w")}                         # das kürzere Paar bleibt, die zwei Gleichen und die Nummer drei fallen weg
-    assert combos[("sma_d50", "hole_w")]["same"] == {"6 Monate": 2, "12 Monate": 2} and combos[("sma_d50", "div_w")]["same"] == {}
+    assert combos[("sma_d50", "hole_w")]["same"] == {"6 months": 2, "12 months": 2} and combos[("sma_d50", "div_w")]["same"] == {}

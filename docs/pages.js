@@ -14,7 +14,7 @@
   }
   A.DIARY = root.ScreenerDiary.create({
     ui: UI, store: A.TS, rows: function () { return A.ROWS; }, rowOf: function (s) { return A.BY[A.resolve(s)] || null; }, account: account, canSign: !!root.SCREENER_FIREBASE,
-    dateText: function () { return A.META && A.META.data_date ? A.deDate(A.META.data_date) : ''; }, pick: function (o) { A.pickStock(o); },
+    dateText: function () { return A.META && A.META.data_date ? A.date(A.META.data_date) : ''; }, pick: function (o) { A.pickStock(o); },
     touch: function () { if (A.KONTO) A.KONTO.touch(); }, changed: function () { A.diaryChanged(); },
     lists: function (fn) { A.wlUpdate(fn); A.wlAlign(); A.listsChanged(); }
   });
@@ -38,7 +38,7 @@
       Array.prototype.forEach.call(out.querySelectorAll('details[data-k]'), function (d) { d.open = open.indexOf(d.dataset.k) >= 0; });
     },
     head: function () {
-      return { title: 'Trading Journal', sub: 'Käufe und Verkäufe mit den Gründen dahinter', right: '<button type="button" class="round' + (UI.phone.matches ? '' : ' wide') + '" data-act="trNew"' + (UI.phone.matches ? ' aria-label="Trade eintragen"' : '') + '>' + icon('plus') + (UI.phone.matches ? '' : 'Trade eintragen') + '</button>' };
+      return { title: 'Trading Journal', sub: 'Buys and sells with the reasons behind them', right: '<button type="button" class="round' + (UI.phone.matches ? '' : ' wide') + '" data-act="trNew"' + (UI.phone.matches ? ' aria-label="Add trade"' : '') + '>' + icon('plus') + (UI.phone.matches ? '' : 'Add trade') + '</button>' };
     }
   };
 
@@ -56,10 +56,10 @@
     key: function () { return 'analyse-' + A.STATE.view; },
     build: function (out) {
       var view = A.STATE.view;
-      out.innerHTML = (UI.phone.matches && A.EVAL.length > 1 ? '<div class="tools">' + UI.seg('analyse', A.EVAL.map(function (k) { return [k, A.ANALYSE[k].label]; }), view, 'Analyse') + '</div>' : '') + '<div data-page>' + A.wait() + '</div>';
+      out.innerHTML = (UI.phone.matches && A.EVAL.length > 1 ? '<div class="tools">' + UI.seg('analyse', A.EVAL.map(function (k) { return [k, A.ANALYSE[k].label]; }), view, 'Analysis') + '</div>' : '') + '<div data-page>' + A.wait() + '</div>';
       A.load(view).then(function (d) { if (A.STATE.view === view && out.dataset.key === 'analyse-' + view) show(view, out.querySelector('[data-page]'), d); });
     },
-    head: function () { return { title: UI.phone.matches && A.EVAL.length > 1 ? 'Analyse' : A.ANALYSE[A.STATE.view].label }; }
+    head: function () { return { title: UI.phone.matches && A.EVAL.length > 1 ? 'Analysis' : A.ANALYSE[A.STATE.view].label }; }
   };
   doc.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-seg=analyse] > button');

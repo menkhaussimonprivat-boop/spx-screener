@@ -38,11 +38,19 @@ test('helle Layouts und Unbekanntes gehen unverändert durch', async () => {
   assert.deepEqual(brighten(bare), bare);
 });
 
+test('Vorgaben des vorigen hellen Schemas weichen den heutigen, Selbstgewähltes bleibt', async () => {
+  const { brighten } = await import('../chart/theme.js');
+  const config = { layout: { background: '#FFFFFF', textColor: '#66666B', fontFamily: '-apple-system, BlinkMacSystemFont, Inter, sans-serif', fontSize: 12 },
+    grid: { vertLines: { color: '#F0F0F3', visible: true } }, candles: { upColor: '#1C8238', downColor: '#FFAA00', wickUpColor: 'rgba(28, 130, 56, .5)' } };
+  const out = brighten({ charts: [{ symbol: 'KO', rendererConfig: config }] }).charts[0];
+  assert.deepEqual(out, { symbol: 'KO', rendererConfig: { layout: { background: '#FFFFFF', fontSize: 12 }, grid: { vertLines: { visible: true } }, candles: { downColor: '#FFAA00' } } });
+});
+
 test('das Schema ist hell und nutzt die Farben des Dashboards', async () => {
   const { theme } = await import('../chart/theme.js');
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../docs/app.css'), 'utf8');
   const token = (name) => new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`).exec(css)[1].toUpperCase();
   assert.equal(theme.background, '#FFFFFF');
-  assert.deepEqual([theme.upColor, theme.downColor, theme.ui.accent], [token('up'), token('down'), token('blue')]);
+  assert.deepEqual([theme.upColor, theme.downColor, theme.ui.accent], [token('up'), token('down'), token('brand')]);
   assert.deepEqual([theme.ui.tokens.up, theme.ui.tokens.down], [token('pos'), token('neg')]);
 });

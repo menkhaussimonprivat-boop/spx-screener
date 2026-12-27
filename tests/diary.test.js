@@ -9,7 +9,7 @@ const ROWS = [
   { ticker: 'AAPL', name: 'Apple', price: 220, cur: 'USD', cur_m: 'USD', mcap: 5, mcap_usd: 5 },
   { ticker: 'BP.L', name: 'BP', price: 400, cur: 'GBp', cur_m: 'GBP', ctry: 'GB', mcap: 10, mcap_usd: 12.5 }];
 const rowOf = (s) => ROWS.find((r) => r.ticker === s) || null;
-const usd = D.rates(ROWS), ctx = { rowOf, usd, signed: false, canSign: true, filter: '', date: '25.12.2026' };
+const usd = D.rates(ROWS), ctx = { rowOf, usd, signed: false, canSign: true, filter: '', date: '25 Dec 2026' };
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} statt ${b}`);
 const add = (d, o) => T.add(d, T.parse({ seite: 'kauf', symbol: 'SAP.DE', menge: '10', preis: '100', waehrung: 'EUR', datum: '2026-12-01', ...o }).values).data;
 
@@ -38,17 +38,28 @@ test('Texte aus Trades werden nie zu HTML', () => {
 
 test('ohne Trades: Hinweis statt leerer Tabellen, Aktienseite ohne Abschnitt', () => {
   const h = D.html(T.empty(), ctx);
-  assert.match(h, /Noch keine Trades/);
+  assert.match(h, /No trades yet/);
   assert.ok(h.includes('data-act="trNew"') && h.includes('data-act="trImport"') && h.includes('trades.json'));   // vorhandene Trades nachladen, ohne zu suchen
   assert.equal(D.stockHtml(T.empty(), 'SAP.DE', ctx), '');
 });
 
 test('leeres Journal mit Konto: abgeglichen, unterwegs oder gescheitert ist nicht dasselbe', () => {
   const at = (o) => D.html(T.empty(), { ...ctx, signed: true, sync: 'ok', message: '', ...o });
-  assert.match(at({}), /In deinem Konto sind noch keine Trades/);
-  for (const sync of ['', 'läuft', 'offen']) assert.ok(/wird abgeglichen/.test(at({ sync })) && !/keine Trades/.test(at({ sync })), sync);
+  assert.match(at({}), /There are no trades in your account yet/);
+  for (const sync of ['', 'läuft', 'offen']) assert.ok(/Syncing your account/.test(at({ sync })) && !/no trades/i.test(at({ sync })), sync);
   const bad = at({ sync: 'fehler', message: 'Kein <Netz>.' });
-  assert.ok(/nicht abgeglichen/.test(bad) && bad.includes('Kein &lt;Netz&gt;.') && bad.includes('data-act="kontoSync"') && !/In deinem Konto/.test(bad));
+  assert.ok(/not synced/.test(bad) && bad.includes('Kein &lt;Netz&gt;.') && bad.includes('data-act="kontoSync"') && !/no trades in your account/.test(bad));
+});
+
+test('Währung zum Auswählen: geläufige zuerst, dann die der Aktienliste, eine unbekannte bleibt wählbar', () => {
+  const list = D.currencies(ROWS.concat([{ cur: 'SEK', cur_m: 'SEK' }, { cur: 'GBX' }, { cur: null }, {}]));
+  assert.deepEqual(list, ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'GBp', 'SEK']);
+  const pick = (cur) => /<select name="waehrung">(.*?)<\/select>/.exec(D.formHtml({ seite: 'kauf', waehrung: cur }, { today: '2026-12-27', currencies: list }))[1];
+  const chosen = (h) => [...h.matchAll(/<option value="([^"]*)" selected>/g)].map((m) => m[1]);
+  assert.deepEqual([chosen(pick('GBp')), chosen(pick('EUR'))], [['GBp'], ['EUR']]);          // Pence und Pfund sind zweierlei
+  assert.match(pick('EUR'), /^<option value="EUR" selected>EUR – Euro<\/option>/);
+  assert.match(pick('GBp'), /Pence \(London\)/);
+  assert.ok(pick('XTS').startsWith('<option value="XTS" selected>') && !/<b>/.test(pick('<b>')));
 });
 
 test('mit lazy zeichnet die Seite die Trades selbst, sonst stehen sie gleich da', () => {
@@ -62,6 +73,6 @@ test('Punkte sitzen am Handelstag, sonst am letzten Handelstag davor', () => {
   const day = (s) => Date.parse(s) / 864e5, days = ['2026-12-01', '2026-12-04', '2026-12-07'].map(day);
   const d = [{ datum: '2026-12-01' }, { datum: '2026-12-05' }, { datum: '2026-12-04', menge: '5' }, { seite: 'verkauf', datum: '2026-12-20', menge: '1' }, { datum: '2026-11-30' }].reduce(add, T.empty());
   const p = D.pins(d, 'SAP.DE', days);
-  assert.deepEqual(p.map((x) => [x.i, x.label, x.text.length]), [[0, 'K', 1], [1, 'K', 2], [2, 'V', 1]]);
+  assert.deepEqual(p.map((x) => [x.i, x.label, x.text.length]), [[0, 'B', 1], [1, 'B', 2], [2, 'S', 1]]);
   assert.equal(D.pins(d, 'SAP', days).length, 3);                             // andere Notierung derselben Aktie
 });

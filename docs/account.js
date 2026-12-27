@@ -81,25 +81,25 @@
   }
 
   var TEXTS = {
-    'auth/popup-blocked': 'Der Browser hat das Anmeldefenster blockiert. Erlaube Pop-ups für diese Seite und versuche es noch einmal.',
-    'auth/popup-closed-by-user': 'Die Anmeldung wurde abgebrochen.',
-    'auth/cancelled-popup-request': 'Die Anmeldung wurde abgebrochen.',
-    'auth/user-cancelled': 'Die Anmeldung wurde abgebrochen.',
-    'auth/user-mismatch': 'Das war ein anderes Google-Konto. Es wurde nichts gelöscht.',
-    'auth/unauthorized-domain': 'Diese Adresse ist in Firebase nicht als Domain für die Anmeldung freigegeben.',
-    'auth/operation-not-allowed': 'Die Anmeldung mit Google ist in Firebase nicht eingeschaltet.',
-    'auth/network-request-failed': 'Keine Verbindung zum Konto.',
-    'unavailable': 'Keine Verbindung zum Konto. Deine Änderungen sind in diesem Browser gespeichert und folgen später.',
-    'permission-denied': 'Das Konto hat den Zugriff abgelehnt. Vermutlich fehlen die Regeln aus firestore.rules.',
-    'resource-exhausted': 'Der Speicherdienst ist für heute ausgelastet. Deine Änderungen sind in diesem Browser gespeichert und folgen später.',
-    'konto/laden': 'Die Anmeldung ließ sich nicht laden. Prüfe die Verbindung und ob ein Werbeblocker gstatic.com sperrt.',
-    'konto/zu-gross': 'Deine Listen sind zu groß für das Konto. Lösche einige Aktien oder Listen.',
-    'konto/zu-viele': 'Browser und Konto haben zusammen zu viele Einträge (höchstens ' + W.MAX_LISTS + ' Listen mit je ' + W.MAX_TICKERS + ' Aktien und ' + F.MAX_FILTERS + ' Suchen). Lösche hier einige und gleiche noch einmal ab.',
-    'konto/trades-zu-gross': 'Das Trading Journal ist zu groß für das Konto. Kürze Texte oder lösche alte Trades.',
-    'konto/chart-zu-gross': 'Zeichnungen und Skripte sind zusammen zu groß für das Konto. Lösche im Chart einige davon.',
-    'konto/weg': 'Dieses Konto wurde gelöscht. Deine Listen und Suchen bleiben in diesem Browser.'
+    'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups for this page and try again.',
+    'auth/popup-closed-by-user': 'Sign-in was cancelled.',
+    'auth/cancelled-popup-request': 'Sign-in was cancelled.',
+    'auth/user-cancelled': 'Sign-in was cancelled.',
+    'auth/user-mismatch': 'That was a different Google account. Nothing was deleted.',
+    'auth/unauthorized-domain': 'This address is not listed in Firebase as an authorized domain for sign-in.',
+    'auth/operation-not-allowed': 'Google sign-in is not enabled in Firebase.',
+    'auth/network-request-failed': 'No connection to your account.',
+    'unavailable': 'No connection to your account. Your changes are saved in this browser and will follow later.',
+    'permission-denied': 'Your account refused access. The rules from firestore.rules are probably missing.',
+    'resource-exhausted': 'The storage service has reached its limit for today. Your changes are saved in this browser and will follow later.',
+    'konto/laden': 'Sign-in could not be loaded. Check your connection and whether an ad blocker blocks gstatic.com.',
+    'konto/zu-gross': 'Your lists are too large for the account. Delete some stocks or lists.',
+    'konto/zu-viele': 'This browser and your account hold too many entries together (at most ' + W.MAX_LISTS + ' lists with ' + W.MAX_TICKERS + ' stocks each and ' + F.MAX_FILTERS + ' searches). Delete some here and sync again.',
+    'konto/trades-zu-gross': 'The trading journal is too large for the account. Shorten some notes or delete old trades.',
+    'konto/chart-zu-gross': 'Drawings and scripts are too large for the account. Delete some of them in the chart.',
+    'konto/weg': 'This account was deleted. Your lists and searches stay in this browser.'
   };
-  function errorText(e) { var c = e && e.code; return TEXTS[c] || 'Das hat nicht geklappt' + (c ? ' (' + c + ')' : '') + '. Versuche es später noch einmal.'; }
+  function errorText(e) { var c = e && e.code; return TEXTS[c] || 'That didn’t work' + (c ? ' (' + c + ')' : '') + '. Please try again later.'; }
 
   /* Sitzung: o = { cloud, storage, read, write, changed, setTimer, clearTimer, parts }.
      read liefert den Stand der Seite, write übernimmt einen neuen, changed meldet, dass sich status() geändert hat.
