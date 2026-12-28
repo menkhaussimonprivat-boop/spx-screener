@@ -245,7 +245,8 @@ Im *Trading Journal* führt der Umschalter oben zum *Portfolio*. Es entsteht all
 - **Check a stock**: Aktie nennen, Größe des Kaufs wählen, und die Seite sagt, ob er das Portfolio streut (*Diversifies*), ballt
   (*Concentrates*) oder kaum ändert (*Hardly changes*), mit Begründung und den Werten vorher und nachher. *Diversifies* braucht einen
   Anstieg von mindestens 0,35 × Kaufanteil × Abstand zu 100 (bei 10 % Kauf und Wert 40 also 2,1 Punkte), *Concentrates* einen
-  Rückgang von mindestens 0,4 Punkten je 10 % Kauf.
+  Rückgang von mindestens 0,4 Punkten je 10 % Kauf. Wächst durch den Kauf eine Aktie auf 25 % oder mehr oder ein Sektor auf 40 %
+  oder mehr, heißt es nie *Diversifies*: Steigt der Wert trotzdem deutlich, lautet das Urteil *Mixed effect*, sonst *Concentrates*.
 - **Correlation**: Matrix der Korrelationen, höchstens die 25 größten Positionen, ähnliche nebeneinander.
 
 Korrelationen und Schwankungen kommen aus den Wochenrenditen der letzten zwei Jahre, jeweils in der Währung der Aktie, ohne

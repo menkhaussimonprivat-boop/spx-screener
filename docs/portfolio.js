@@ -155,7 +155,8 @@
   /* ── Eine weitere Aktie prüfen ──
      Rechnet einen Kauf, der danach x (0 bis 1) des Portfolios ausmacht. returns = Renditen der Bestände, own = die der Aktie.
      Ob er streut oder ballt, entscheidet der Streuungswert. Die Schwelle nach oben wächst mit der Größe des Kaufs und mit dem Abstand zu 100:
-     Einem breit gestreuten Portfolio kann keine einzelne Aktie mehr viel geben, und ein großer Kauf verschiebt immer etwas. */
+     Einem breit gestreuten Portfolio kann keine einzelne Aktie mehr viel geben, und ein großer Kauf verschiebt immer etwas.
+     Die Kurse sind aber nur die eine Hälfte: Wächst dabei ein Klumpen (lump) weiter, eine Aktie ab 25 % oder ein Sektor ab 40 %, heißt es nie „streut“. */
   function check(p, returns, row, own, x) {
     var key = T.family(row.ticker)[0], at = -1, items = p.items.slice(), rets = returns.slice();
     items.forEach(function (it, i) { if (it.key === key || it.ticker === row.ticker) at = i; });
@@ -187,7 +188,9 @@
     out.wild = rel.sd[at] / (top / sum);
     out.closest = { ticker: items[best].ticker, r: rel.r[best][at] };
     var d = B.score - A.score;
-    out.verdict = d >= 0.35 * x * (100 - A.score) ? 'up' : d <= -4 * x ? 'down' : 'flat';
+    out.move = d >= 0.35 * x * (100 - A.score) ? 'up' : d <= -4 * x ? 'down' : 'flat';
+    out.lump = b[at] >= LIMITS[0] && b[at] > a[at] ? 'self' : out.sectorShare[1] >= LIMITS[1] && out.sectorShare[1] - out.sectorShare[0] > 1e-6 ? 'sector' : '';
+    out.verdict = !out.lump ? out.move : out.move === 'up' ? 'mixed' : 'down';
     return out;
   }
   /* Vorauswahl der Größe: was dem Durchschnitt der Positionen am nächsten kommt */
@@ -291,15 +294,17 @@
     return 'Most alike: ' + pr(x.hi) + ' (' + corr(x.hi.r) + '). Least alike: ' + pr(x.lo) + ' (' + corr(x.lo.r) + ').';
   }
 
-  var WORD = { up: ['Diversifies your portfolio', 'streut'], down: ['Concentrates your portfolio', 'ballt'], flat: ['Hardly changes your diversification', 'gleich'] };
+  var WORD = { up: ['Diversifies your portfolio', 'streut'], down: ['Concentrates your portfolio', 'ballt'], flat: ['Hardly changes your diversification', 'gleich'], mixed: ['Mixed effect', 'halb'] };
   function reason(c) {
     var t = esc(c.ticker), rest = ' (correlation ' + corr(c.corr) + ')';
     if (c.only) return t + ' is your only holding. Buying more of it adds no diversification.';
-    if (c.verdict === 'down' && c.corr < 0.6) return c.wild >= 1.25 ? t + ' swings about ' + nf(c.wild, 1) + ' times as much as your other holdings on average. At ' + share(c.share) + ' of the portfolio that weighs heavily.'
-      : 'At ' + share(c.share) + ', ' + t + (c.isLargest ? ' would be your largest position' : ' would take up a lot of room') + ', and its own ups and downs would count more than the variety it adds.';
+    var self = c.lump === 'self', lump = c.lump ? (self ? t : esc(c.sector)) + ' would then make up ' + share(self ? c.share : c.sectorShare[1]) + ' of the portfolio' : '', from = self ? c.held : c.sectorShare[0];
+    if (c.lump && c.move === 'flat') return lump + (from ? ', up from ' + share(from) : '') + '. The score itself hardly changes.';
+    if (c.move === 'down' && c.corr < 0.6) return (c.wild >= 1.25 ? t + ' swings about ' + nf(c.wild, 1) + ' times as much as your other holdings on average. At ' + share(c.share) + ' of the portfolio that weighs heavily.'
+      : 'At ' + share(c.share) + ', ' + t + (c.isLargest ? ' would be your largest position' : ' would take up a lot of room') + ', and its own ups and downs would count more than the variety it adds.') + (c.lump === 'sector' ? ' ' + lump + '.' : '');
     var how = c.corr >= 0.7 ? 'moves almost in step with your other holdings' : c.corr >= 0.4 ? 'often moves with your other holdings' : c.corr >= 0.15 ? 'moves only loosely with your other holdings' : c.corr > -0.15 ? 'moves independently of your other holdings' : 'tends to move against your other holdings';
-    var more = c.sectorShare[1] >= LIMITS[1] && c.sectorShare[1] > c.sectorShare[0] ? ' But ' + esc(c.sector) + ' would then make up ' + share(c.sectorShare[1]) + ' of the portfolio.' : '';
-    return t + ' ' + how + rest + (c.verdict === 'up' ? ', so part of its ups and downs cancels out.' + more : c.verdict === 'down' ? ', so it adds more of what you already own.' : c.corr >= 0.6 ? ', so it adds little that is new.'
+    if (c.verdict === 'mixed') return t + ' ' + how + rest + ', and the score rises. But ' + lump + (from ? ', up from ' + share(from) : '') + '.';
+    return t + ' ' + how + rest + (c.verdict === 'up' ? ', so part of its ups and downs cancels out.' : c.verdict === 'down' ? ', so it adds more of what you already own.' : c.corr >= 0.6 ? ', so it adds little that is new.'
       : c.before >= 60 ? '. Your portfolio is already well diversified, so one purchase changes little.' : '. At this size the effect is small.');
   }
   /* Ergebnis der Prüfung. c = check(…) */

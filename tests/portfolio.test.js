@@ -86,9 +86,16 @@ test('Aktie prüfen: Gleichlauf ballt oder ändert nichts, Unabhängiges streut,
   const wide = book([['AAA', 10], ['BBB', 20], ['BP.L', 200, 'GBP'], ['SAP.DE', 5, 'EUR']]), all = [series(1, 0), series(2, 0), series(3, 0), series(5, 0)];
   const big = P.check(wide, all, ROWS[5], series(12, 0, 0.12), 0.2);                               // schwankt viermal so stark
   assert.equal(big.verdict, 'down'); assert.ok(big.wild > 3); assert.match(P.checkHtml(big, wide), /swings about \d\.\d times/);
+  // ein Sektor ab 40 % wächst weiter: nie „streut“, auch wenn sich die Kurse unabhängig bewegen
+  const tech = { ...ROWS[5], sector: 'Information Technology' }, mixed = P.check(p, returns, tech, series(11, 0), 0.1);
+  assert.deepEqual([mixed.move, mixed.lump, mixed.verdict], ['up', 'sector', 'mixed']);
+  assert.match(P.checkHtml(mixed, p), /Mixed effect.*the score rises\. But Information Technology would then make up 55% of the portfolio, up from 50%\./);
+  const same = P.check(p, returns, tech, series(1, 0.85), 0.02);
+  assert.deepEqual([same.move, same.verdict], ['flat', 'down']); assert.match(P.checkHtml(same, p), /Concentrates your portfolio.*The score itself hardly changes/);
+  assert.equal(P.check({ ...p, items: p.items.map((x) => ({ ...x, sector: 'Information Technology' })) }, returns, tech, series(1, 0.85), 0.02).lump, '');   // schon 100 %: Es wächst nichts mehr
   // schon im Portfolio: Der Anteil wächst, verglichen wird mit dem Rest
   const more = P.check(p, returns, ROWS[0], null, 0.1);
-  near(more.held, 0.5); near(more.share, 0.55); assert.equal(more.closest.ticker, 'BBB'); near(more.corr, P.relate(returns).r[0][1]);
+  near(more.held, 0.5); near(more.share, 0.55); assert.equal(more.lump, 'self'); assert.notEqual(more.verdict, 'up'); assert.equal(more.closest.ticker, 'BBB'); near(more.corr, P.relate(returns).r[0][1]);
   const single = book([['AAA', 1]]);
   assert.match(P.checkHtml(P.check(single, [series(1, 0)], ROWS[0], null, 0.1), single), /your only holding/);
   assert.equal(P.check(p, returns, ROWS[5], Object.create(null), 0.1).verdict, null);               // kein Kursverlauf: kein Urteil, Sektor und Land trotzdem
