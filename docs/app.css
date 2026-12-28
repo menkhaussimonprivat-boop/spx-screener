@@ -472,6 +472,10 @@ dialog.gone::backdrop { background: rgba(0, 0, 0, 0); transition: background .26
 .form textarea::placeholder { color: var(--ink2); opacity: 1; }
 .form input[type=date], .form input[type=time] { -webkit-appearance: none; appearance: none; }
 .form input::-webkit-date-and-time-value { text-align: right; }
+.tklist { margin-top: 20px; }
+.tklist textarea { max-height: 150px; overflow-y: auto; }
+.tklist ~ [data-found] { margin-top: 26px; }
+.tkmiss { overflow-wrap: anywhere; }
 .form .item:focus-within { background: #F6F9FA; }
 .form :focus-visible { outline: none; }
 form > .seg { margin-bottom: 18px; }

@@ -194,7 +194,7 @@
   function emptyHtml(wl, pool) {
     if (!A.ROWS.length) return A.empty('aktien', 'No results yet', 'Start the first run in the GitHub repository under “Actions”, workflow “Screener”, “Run workflow”.');
     if (wl && !pool.length) return wl.tickers.length ? A.empty('liste', 'No data for this list', 'No stock from “' + wl.name + '” is in the current data. The tickers stay in the list.')
-      : A.empty('liste', '“' + wl.name + '” is empty', wl.id === 'owned' ? 'This is where the stocks you own are listed. A buy in the trading journal puts them here automatically.' : 'Add stocks you want to keep an eye on.', '<button type="button" class="btn primary" data-act="wlAdd">' + icon('plus') + 'Add stocks</button>');
+      : A.empty('liste', '“' + wl.name + '” is empty', wl.id === 'owned' ? 'This is where the stocks you own are listed. A buy in the trading journal puts them here automatically.' : 'Add stocks you want to keep an eye on.', '<button type="button" class="btn primary" data-act="wlAdd">' + icon('plus') + 'Add stocks</button> <button type="button" class="btn" data-act="wlTickers">Import tickers</button>');
     return A.empty('suche', 'No results', A.STATE.filter.q ? 'No stock in this selection matches “' + A.STATE.filter.q + '”.' : 'No stock meets all selected conditions.', '<button type="button" class="btn" data-act="fReset">Reset filters</button>');
   }
   function draw() {

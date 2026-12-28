@@ -40,7 +40,7 @@
   /* ── Kontobogen ── */
   function row(act, ic, color, text, small, cls) { return '<button type="button" class="item' + (cls ? ' ' + cls : '') + '" data-act="' + act + '"><span class="tile ' + color + '">' + icon(ic) + '</span><span class="im">' + text + (small ? '<small>' + small + '</small>' : '') + '</span></button>'; }
   function filesHtml() {
-    return '<p class="gl">As a file</p><div class="group">' + row('wlExport', 'sichern', 'gray', 'Back up lists', 'A file to keep or to use in another browser') + row('wlImport', 'laden', 'gray', 'Load lists', 'Merges, deletes nothing') + '</div>';
+    return '<p class="gl">As a file</p><div class="group">' + row('wlExport', 'sichern', 'gray', 'Back up lists', 'A file to keep or to use in another browser') + row('wlImport', 'laden', 'gray', 'Load lists', 'A backup, or tickers as a text or CSV file. Nothing is deleted') + '</div>';
   }
   function body() {
     if (!A.KONTO) return '<p class="gf lead">Searches, lists and trading journal are only in this browser on this device.</p>' + filesHtml();

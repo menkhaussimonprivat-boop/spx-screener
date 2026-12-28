@@ -2,7 +2,7 @@
    Die gewählte Liste schränkt die Aktien ein, bevor die Filter greifen (poolRows). Darum folgen ihr alle Ansichten von allein. */
 (function (root) {
   'use strict';
-  var A = root.ScreenerApp, L = root.ScreenerLogic, W = root.ScreenerWatchlists, UI = root.ScreenerUI, esc = UI.esc, icon = UI.icon, $ = A.$, doc = root.document;
+  var A = root.ScreenerApp, L = root.ScreenerLogic, W = root.ScreenerWatchlists, K = root.ScreenerTickerList, UI = root.ScreenerUI, esc = UI.esc, icon = UI.icon, $ = A.$, doc = root.document;
   var WD = null;                                                    /* zuletzt gelesener Stand für die Anzeige; geändert wird immer über update, das vorher neu liest */
 
   A.wlData = function () { return WD || (WD = W.withOwned(A.WS.get())); };
@@ -71,22 +71,25 @@
     items.push('-');
     if (cur) items.push({ label: 'Edit list', icon: 'bearbeiten', on: undefined, act: function () { A.acts.wlEdit(); } });
     items.push({ label: 'New list', icon: 'plus', act: function () { A.acts.wlNew(); } });
+    items.push({ label: 'Import tickers', icon: 'laden', act: function () { importSheet({ into: cur ? cur.id : '' }); } });
     UI.menu(b, items);
   };
 
-  /* ── Kurze Eingabe: ein Bogen mit einem Textfeld ── o = { title, label, value, holder, ok, done(text) → Fehlertext oder nichts } */
+  /* ── Kurze Eingabe: ein Bogen mit einem Textfeld ── o = { title, label, value, holder, ok, done(text) → Fehlertext oder nichts, other: { label, sub, act(text) } } */
   A.askText = function (o) {
     var s = UI.sheet({ k: 'eingabe', cls: 'small', title: o.title, left: 'Cancel', right: { label: o.ok || 'Save' },
-      html: '<form class="group"><label class="item"><span class="sr">' + esc(o.label) + '</span><input type="text" name="t" maxlength="' + W.MAX_NAME + '" placeholder="' + esc(o.holder || '') + '" autocomplete="off" enterkeyhint="done"></label></form><p class="gf bad" role="alert"></p>', onRight: go });
+      html: '<form class="group"><label class="item"><span class="sr">' + esc(o.label) + '</span><input type="text" name="t" maxlength="' + W.MAX_NAME + '" placeholder="' + esc(o.holder || '') + '" autocomplete="off" enterkeyhint="done"></label></form><p class="gf bad" role="alert"></p>' + (o.other ? '<div class="group"><button type="button" class="item blue" data-other>' + icon('laden') + '<span class="im">' + esc(o.other.label) + '<small>' + esc(o.other.sub) + '</small></span></button></div>' : ''), onRight: go });
     var f = s.el.querySelector('form');
     f.t.value = o.value || '';
     f.addEventListener('submit', function (ev) { ev.preventDefault(); go(); });
+    if (o.other) s.el.querySelector('[data-other]').addEventListener('click', function () { var t = f.t.value; s.close(function () { o.other.act(t); }); });
     f.t.focus(); f.t.select();
     function go() { var err = o.done(f.t.value); if (err) { s.el.querySelector('.bad').textContent = err; f.t.focus(); } else s.close(o.after); }
   };
   A.acts.wlNew = function (b, ev, then) {
     var made = null;
     A.askText({ title: 'New list', label: 'Name of the list', holder: 'Name, e.g. Dividend stocks', ok: 'Create',
+      other: typeof then === 'function' ? null : { label: 'Import a ticker list', sub: 'Paste tickers or load a text or CSV file', act: function (name) { importSheet({ name: name }); } },
       done: function (name) { var res = update(function (d) { return W.createList(d, name); }); if (res.error) return res.error; made = W.find(res.data, res.id); A.listsChanged(); },
       after: function () { if (typeof then === 'function') then(made); else select(made.id); } });
   };
@@ -161,17 +164,18 @@
     function draw() {
       var l = W.find(A.wlData(), id);
       if (!l) { s.close(); return; }
-      box.innerHTML = '<button type="button" class="item blue" data-add>' + icon('plus') + '<span class="im">Add stocks</span></button>' + l.tickers.map(function (t) {
+      box.innerHTML = '<button type="button" class="item blue" data-add>' + icon('plus') + '<span class="im">Add stocks</span></button><button type="button" class="item blue" data-imp>' + icon('laden') + '<span class="im">Import tickers</span></button>' + l.tickers.map(function (t) {
         var r = A.get(t);
         return '<div class="item"><button type="button" class="minus" data-rm="' + esc(t) + '" aria-label="Remove ' + esc(t) + '">' + icon('minus') + '</button><span class="im">' + esc(t) + '<small>' + (r ? esc(r.name) : 'Not in the current data, but stays in the list') + '</small></span></div>';
       }).join('');
     }
     EDIT = { draw: draw };
     s.body.addEventListener('click', function (ev) {
-      var b = ev.target.closest('[data-rm], [data-add], [data-del]');
+      var b = ev.target.closest('[data-rm], [data-add], [data-imp], [data-del]');
       if (!b) return;
       if (b.dataset.rm) { update(function (d) { return W.removeTicker(d, id, b.dataset.rm); }); A.listsChanged(); }
       else if (b.dataset.add !== undefined) addTo(id);
+      else if (b.dataset.imp !== undefined) importSheet({ into: id });
       else {
         var l = W.find(A.wlData(), id);
         UI.ask({ title: 'Delete “' + l.name + '”?', text: l.tickers.length ? 'The list with ' + A.plural(l.tickers.length, 'stock', 'stocks') + ' disappears on all devices.' : '', ok: 'Delete', danger: true }).then(function (yes) {
@@ -198,25 +202,98 @@
     UI.save('watchlists.json', W.exportJson(d), 'application/json');
     UI.toast('Saved as watchlists.json');
   };
-  A.acts.wlImport = function () {
-    var inp = UI.node('<input type="file" accept="application/json,.json" hidden>');
+  /* Eine Sicherung (JSON) kommt sofort zu den Listen dazu, alles andere gilt als Tickerliste und wird vorher gezeigt. */
+  var ACCEPT = '.txt,.csv,.tsv,.json,text/plain,text/csv,text/tab-separated-values,text/comma-separated-values,application/vnd.ms-excel,application/json';
+  function chooseFiles(many, done) {
+    var inp = UI.node('<input type="file" accept="' + ACCEPT + '"' + (many ? ' multiple' : '') + ' hidden>');
     doc.body.appendChild(inp);
     inp.addEventListener('change', function () {
-      var file = inp.files[0];
+      var files = Array.prototype.slice.call(inp.files);
       inp.remove();
-      if (!file) return;
-      if (file.size > 1000000) { UI.toast('The file is too large for a backup of the lists.', { bad: true }); return; }
-      file.text().then(function (text) {
-        var res = update(function (d) { return W.importMerge(d, text); }), parts = [];
-        if (res.error) { UI.toast(res.error, { bad: true }); return; }
-        if (res.made) parts.push(A.plural(res.made, 'new list', 'new lists'));
-        if (res.merged) parts.push(A.plural(res.merged, 'list extended', 'lists extended'));
-        if (res.skipped) parts.push(A.plural(res.skipped, 'list skipped (limit reached)', 'lists skipped (limit reached)'));
-        A.wlAlign();
-        A.listsChanged();
-        UI.toast(parts.length ? 'Loaded: ' + parts.join(', ') + ', ' + A.plural(res.tickers, 'stock', 'stocks') : 'The file contains nothing new.');
+      if (!files.length) return;
+      Promise.all(files.map(function (f) {
+        if (f.size > K.MAX) return { error: 'The file is too large for a list of tickers.' };
+        return f.arrayBuffer().then(function (b) { return Object.assign(K.decode(b), { name: K.nameOf(f.name) }); });
+      })).then(function (list) {
+        var bad = list.filter(function (x) { return x.error; })[0], ok = list.filter(function (x) { return !x.error; });
+        if (bad) UI.toast(bad.error, { bad: true });
+        if (ok.length) done(ok);
       }, function () { UI.toast('The file could not be read.', { bad: true }); });
     });
     inp.click();
+  }
+  function isBackup(text) { return /^\uFEFF?\s*[{\[]/.test(text); }
+  function merge(text) {
+    var res = update(function (d) { return W.importMerge(d, text.replace(/^\uFEFF/, '')); }), parts = [];
+    if (res.error) { UI.toast(res.error, { bad: true }); return; }
+    if (res.made) parts.push(A.plural(res.made, 'new list', 'new lists'));
+    if (res.merged) parts.push(A.plural(res.merged, 'list extended', 'lists extended'));
+    if (res.skipped) parts.push(A.plural(res.skipped, 'list skipped (limit reached)', 'lists skipped (limit reached)'));
+    A.wlAlign();
+    A.listsChanged();
+    UI.toast(parts.length ? 'Loaded: ' + parts.join(', ') + ', ' + A.plural(res.tickers, 'stock', 'stocks') : 'The file contains nothing new.');
+  }
+  A.acts.wlImport = function () {
+    chooseFiles(true, function (files) {
+      files.filter(function (f) { return isBackup(f.text); }).forEach(function (f) { merge(f.text); });
+      /* Mehrere Tickerlisten nacheinander: Jede wird einzeln gezeigt und benannt. */
+      (function next(rest) { if (rest.length) importSheet({ name: rest[0].name, text: rest[0].text, then: function () { next(rest.slice(1)); } }); })(files.filter(function (f) { return !isBackup(f.text); }));
+    });
   };
+  A.acts.wlTickers = function () { var l = A.wlActive(); importSheet({ into: l ? l.id : '' }); };
+
+  /* ── Tickerliste einlesen ── o = { into: Kennung der Liste oder '' für eine neue, name, text, then }
+     Was erkannt wurde, steht vor dem Speichern mit Namen da, was nicht, wird genannt. */
+  function importSheet(o) {
+    var known = A.ROWS.map(function (r) { return r.ticker; }).concat(Object.keys(A.MORE)), got = { tickers: [], missing: [] }, timer = 0, auto = '';
+    var s = UI.sheet({ k: 'tickerliste', cls: 'tall', title: 'Import tickers', left: 'Cancel', right: { label: 'Import', off: true }, onRight: save,
+      html: '<div class="group"><button type="button" class="item blue" data-file>' + icon('laden') + '<span class="im">Choose a file<small>Text or CSV, for example a watchlist from TradingView or Yahoo Finance</small></span></button></div>' +
+        '<form class="tklist"><div class="group form"><label class="item col"><span class="im">Or paste tickers</span><textarea name="text" rows="5" placeholder="AAPL, MSFT, SAP.DE" autocapitalize="characters" autocomplete="off" spellcheck="false"></textarea></label></div>' +
+        '<div class="group form"><label class="item"><span class="im">Save to</span><select name="into"><option value="">New list</option>' + A.wlData().lists.map(function (l) { return '<option value="' + esc(l.id) + '">' + esc(l.name) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="item" data-newname><span class="im">Name</span><input type="text" name="title" maxlength="' + W.MAX_NAME + '" placeholder="e.g. Dividend stocks" autocomplete="off" enterkeyhint="done"></label></div></form><p class="gf bad" role="alert"></p><div data-found aria-live="polite"></div>' });
+    var f = s.el.querySelector('form'), box = s.el.querySelector('[data-found]'), err = s.el.querySelector('.gf.bad');
+    function names() { f.querySelector('[data-newname]').hidden = !!f.into.value; }
+    function draw() {
+      got = K.read(f.text.value, A.resolve, known);
+      var n = got.tickers.length, miss = got.missing, l = f.into.value && W.find(A.wlData(), f.into.value), fresh = l ? got.tickers.filter(function (t) { return l.tickers.indexOf(W.normTicker(t)) < 0; }).length : n;
+      s.buttons('Cancel', { label: 'Import', off: !n });
+      err.textContent = '';
+      box.innerHTML = !f.text.value.trim() ? '' : (miss.length ? '<h2 class="gh">Not found: ' + A.int(miss.length) + '</h2><div class="group pad"><p class="tkmiss">' + esc(miss.slice(0, 60).join(', ')) + (miss.length > 60 ? ' and ' + A.int(miss.length - 60) + ' more' : '') + '</p><p class="note">These are left out. Exchanges outside the US need a suffix such as SAP.DE or a prefix such as XETR:SAP. ISIN and WKN are not recognized.</p></div>' : '') +
+        (n ? '<h2 class="gh">Found: ' + A.plural(n, 'stock', 'stocks') + '</h2>' + (l && fresh < n ? '<p class="gf lead">' + (fresh ? A.int(n - fresh) + ' of them are already in “' + esc(l.name) + '”.' : 'All of them are already in “' + esc(l.name) + '”.') + '</p>' : '') +
+          '<div class="group">' + got.tickers.slice(0, 100).map(function (t) { var r = A.get(t); return '<div class="item"><span class="im">' + esc(t) + '<small>' + esc((r && r.name) || '') + '</small></span></div>'; }).join('') + '</div>' + (n > 100 ? '<p class="gf">and ' + A.int(n - 100) + ' more</p>' : '') : '');
+    }
+    /* Der Dateiname wird zum Vorschlag für den Namen, überschreibt aber nie etwas Selbstgeschriebenes. */
+    function fill(x) {
+      f.text.value = x.text;
+      if (!f.title.value.trim() || f.title.value === auto) f.title.value = auto = W.cleanName(x.name);
+      draw();
+    }
+    function save() {
+      clearTimeout(timer);
+      draw();
+      if (!got.tickers.length) return;
+      var id = f.into.value, res = update(function (d) {
+        var made = id ? { data: d, id: id } : W.createList(d, f.title.value);
+        return made.error ? made : Object.assign(W.addTickers(made.data, made.id, got.tickers), { id: made.id });
+      });
+      if (res.error) { err.textContent = res.error; if (!id) f.title.focus(); return; }
+      var name = W.find(res.data, res.id).name;
+      s.close(function () {
+        A.listsChanged();
+        if (!EDIT && !o.then) select(res.id);
+        UI.toast((res.added.length ? A.plural(res.added.length, 'stock', 'stocks') + ' added to “' + name + '”' : 'All of them are already in “' + name + '”') + (res.full.length ? '. The list is full, ' + A.int(res.full.length) + ' left out.' : ''), { bad: !!res.full.length });
+        if (o.then) o.then();
+      });
+    }
+    f.into.value = o.into || '';
+    f.title.value = W.cleanName(o.name);
+    names();
+    f.text.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(draw, 200); });
+    f.into.addEventListener('change', function () { names(); draw(); });
+    f.addEventListener('submit', function (ev) { ev.preventDefault(); save(); });
+    s.el.querySelector('[data-file]').addEventListener('click', function () {
+      chooseFiles(false, function (list) { if (isBackup(list[0].text)) s.close(function () { merge(list[0].text); }); else fill(list[0]); });
+    });
+    if (o.text) { auto = f.title.value; fill({ text: o.text, name: o.name }); }
+  }
 })(window);

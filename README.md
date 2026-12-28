@@ -136,6 +136,10 @@ Eintrag in `HIDDEN` streichen. Alte Links führen so lange zu *Macro* und *Signa
   Aktien eine Reihe mit allen Listen: antippen oder seitlich wischen wechselt die Liste. Am Rechner stehen sie in der
   Seitenleiste. Auf der Aktienseite legt *Save* die Aktie in beliebig viele Listen. Ein Kürzel, das in den Daten gerade
   fehlt, bleibt in der Liste.
+- **Tickerlisten einlesen**: *Import tickers* steht bei *New list*, im Listenmenü und unter *Edit list*. Kürzel lassen sich
+  einfügen oder als Text- oder CSV-Datei laden, auch als Export aus TradingView (`XETR:SAP`), Yahoo Finance oder Google Finance.
+  Vor dem Speichern steht da, welche Aktien erkannt wurden und welche Einträge fehlen; sie landen in einer neuen oder einer
+  vorhandenen Liste. ISIN, WKN und Excel-Arbeitsmappen werden nicht gelesen. Mehrere Dateien auf einmal nimmt *Load lists* im Konto.
 - **Durch eine Liste blättern**: Wer eine Aktie aus einer Liste, einer Suche oder den Kandidaten öffnet, geht mit den beiden
   Knöpfen am unteren Rand (am Rechner oben) oder mit den Pfeiltasten zur vorigen und nächsten Aktie. In der Mitte stehen Name
   und Position, dort springt man auch direkt zu einer Aktie oder in eine andere Liste. Im Chart macht das die Leiste über
@@ -839,6 +843,7 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `docs/performance.js`, `docs/performancepage.js` | Performance: Rendite der Einzelaktien gegen Indizes (ohne DOM, getestet), Anzeige und Bedienung |
 | `docs/example.js` | Beispielportfolio für Besucher ohne Anmeldung und ohne eigene Trades: ausgedachte Trades, nur zur Anzeige |
 | `docs/trades.js`, `docs/diary.js` | Trading Journal: Prüfen, Auswerten und Abgleichen (ohne DOM, getestet), Anzeige und Formular |
+| `docs/tickerlist.js` | Tickerlisten aus Text und CSV lesen und den Kürzeln des Screeners zuordnen (ohne DOM, getestet) |
 | `docs/watchlists.js` | Watchlists: Listen, Speicher im Browser, Sichern und Laden (ohne DOM, getestet) |
 | `docs/fonts/` | die Schrift Hanken Grotesk (SIL Open Font License, siehe `OFL.txt`). Sie liegt hier, damit die Seite nichts bei fremden Servern nachlädt (einzige Ausnahme ist Firebase bei der Anmeldung) |
 | `docs/stock.js`, `docs/charts.js` | die Aktienseite und ihre Diagramme (eigener Code, keine Fremdbibliothek) |
