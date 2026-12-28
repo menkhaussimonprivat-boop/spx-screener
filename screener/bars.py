@@ -34,7 +34,8 @@ def pack(df: pd.DataFrame) -> dict[str, Any]:
     """Kursreihe als ganze Zahlen. Abstände statt voller Werte: Kleine, ähnliche Zahlen packt gzip viel besser.
 
     k Nachkommastellen, d Tage seit 1970 und c Schlusskurs (jeweils Abstand zum Vortag), o, h, l Abstand zum Schlusskurs,
-    v Volumen mit fünf gültigen Ziffern.
+    v Volumen mit fünf gültigen Ziffern. dv und sp: Dividenden je Aktie und Aktiensplits mit ihrem Tag, für die Wertentwicklung
+    des Portfolios (docs/performance.js); die Dividenden sind wie die Kurse um spätere Splits bereinigt.
     """
     close = df["Close"].to_numpy(dtype=float)
     k = _digits(close)
@@ -49,16 +50,36 @@ def pack(df: pd.DataFrame) -> dict[str, Any]:
     v = np.nan_to_num(df["Volume"].to_numpy(dtype=float))
     unit = 10.0 ** np.maximum(0, np.floor(np.log10(np.maximum(v, 1))) - 4)
     days = pd.DatetimeIndex(df.index).values.astype("datetime64[D]").astype("int64")
-    return {"k": k, "d": _diff(days), "c": _diff(c), "o": (o - c).tolist(), "h": (h - c).tolist(), "l": (c - low).tolist(),
-            "v": (np.rint(v / unit) * unit).astype("int64").tolist()}
+    out = {"k": k, "d": _diff(days), "c": _diff(c), "o": (o - c).tolist(), "h": (h - c).tolist(), "l": (c - low).tolist(),
+           "v": (np.rint(v / unit) * unit).astype("int64").tolist()}
+    for key, col in (("dv", "Dividends"), ("sp", "Stock Splits")):
+        events = df[col].to_numpy(dtype=float) if col in df.columns else np.zeros(len(df))
+        if (events > 0).any():
+            out[key] = [[int(days[i]), float(f"{events[i]:.7g}")] for i in np.flatnonzero(events > 0)]
+    return out
+
+
+def save(folder: str, ticker: str, data: dict[str, Any]) -> None:
+    blob = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
+    with open(os.path.join(folder, f"{file_key(ticker)}.bin"), "wb") as fh:
+        fh.write(gzip.compress(blob, 6, mtime=0))
+
+
+def _pct(x: Any) -> float | None:
+    return round(x, 2) if isinstance(x, (int, float)) and math.isfinite(x) else None
 
 
 def _count(x: Any) -> int | None:
     return int(x) if isinstance(x, (int, float)) and math.isfinite(x) and x > 0 else None
 
 
-def write(uni: pd.DataFrame, px: dict[str, pd.DataFrame], yh_cache: dict, rows: list[dict], date: str | None, out_dir: str) -> int:
-    """Schreibt die Kursdateien aller Aktien mit Ergebnis und danach das Verzeichnis. Gibt die Zahl der Aktien zurück."""
+def write(uni: pd.DataFrame, px: dict[str, pd.DataFrame], yh_cache: dict, rows: list[dict], date: str | None, out_dir: str,
+          more: list[dict] | None = None) -> int:
+    """Schreibt die Kursdateien aller Aktien mit Ergebnis und danach das Verzeichnis. Gibt die Zahl der Aktien zurück.
+
+    `more` sind die ETFs und Zweitnotierungen (funds.build). Bei einer Zweitnotierung nennt das Verzeichnis als fünfte Angabe die
+    Aktie im Screener, damit der Chart den Weg dorthin findet.
+    """
     folder = os.path.join(out_dir, "bars")
     os.makedirs(folder, exist_ok=True)
     by_symbol = {r["ticker"]: r for r in rows}
@@ -71,13 +92,14 @@ def write(uni: pd.DataFrame, px: dict[str, pd.DataFrame], yh_cache: dict, rows: 
         shares = _count(yh.get("impliedSharesOutstanding")) or _count(yh.get("sharesOutstanding"))
         cur = row.get("cur") or ("USD" if (row.get("ctry") or "US") == "US" else None)
         data = {"n": row["name"], "cur": cur, "f": _count(yh.get("floatShares")), "s": shares, **pack(df)}
-        blob = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
-        with open(os.path.join(folder, f"{file_key(u.ticker)}.bin"), "wb") as fh:
-            fh.write(gzip.compress(blob, 6, mtime=0))
-        chg = row.get("chg_1d")
+        save(folder, u.ticker, data)
         isin = getattr(u, "isin", None)
-        index.append([u.ticker, row["name"], isin if isinstance(isin, str) else "",
-                      round(chg, 2) if isinstance(chg, (int, float)) and math.isfinite(chg) else None])
+        index.append([u.ticker, row["name"], isin if isinstance(isin, str) else "", _pct(row.get("chg_1d"))])
+    yahoo = dict(zip(uni["symbol"], uni["ticker"]))                           # der Chart kennt nur die Kürzel von Yahoo (BRK-B)
+    for x in more or []:
+        row = x["row"]
+        save(folder, row["ticker"], {"n": row["name"], "cur": row["cur"], "f": None, "s": None, **pack(x["df"])})
+        index.append([row["ticker"], row["name"], "", _pct(row.get("chg_1d"))] + ([yahoo.get(row["main"], row["main"])] if row.get("main") else []))
     # Das Verzeichnis zuletzt: Es nennt nur Aktien, deren Datei schon da ist.
     with open(os.path.join(folder, "index.json"), "w", encoding="utf-8") as fh:
         json.dump({"v": 1, "date": date, "rows": index}, fh, ensure_ascii=False, separators=(",", ":"), allow_nan=False)

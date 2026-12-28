@@ -212,6 +212,7 @@ def test_universe_with_the_all_cap_fund(tmp_path):
 def test_universe_falls_back_to_sp500_while_the_etf_list_is_missing(tmp_path):
     cfg = load_config(None)
     cfg["universe"]["etf"] = str(tmp_path / "fehlt.csv")
+    cfg["universe"]["extra"] = ""
     df = universe.load(cfg, offline=True)
     assert 480 <= len(df) <= 520 and set(df["idx"]) == {"S"}
 

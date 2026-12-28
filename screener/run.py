@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 
 from . import config as config_mod
-from . import estimates, fundamentals, prices, sec, signals, universe, yfund
+from . import estimates, fundamentals, funds, prices, sec, signals, universe, yfund
 from .store import Cache
 from .symbols import file_key
 
@@ -300,8 +300,8 @@ def refresh_yahoo(uni: pd.DataFrame, cache: dict, cfg: dict, hot: set[str] | Non
 
 
 def load_fx(yh_cache: dict, stmt_cache: dict, cfg: dict) -> yfund.Fx:
-    """Wechselkurse für alle Währungen, in denen Kurse oder Abschlüsse der Liste stehen."""
-    curs: set[str] = set()
+    """Wechselkurse für alle Währungen, in denen Kurse oder Abschlüsse der Liste stehen, und für die üblichen Währungen des Journals."""
+    curs: set[str] = set(funds.FX_ALWAYS)
     for rec in yh_cache.values():
         for key in ("currency", "financialCurrency", "eps_cur", "rev_cur"):
             v = rec.get(key)
@@ -737,19 +737,24 @@ def main(argv: list[str] | None = None) -> int:
     px_report: dict[str, Any] = {}
     stmt_cache: dict = {}
     fx = yfund.Fx()
+    extra = universe.load_extra(cfg["universe"].get("extra", ""))
+    extra_px: dict[str, Any] = {}
 
     if args.demo:
         from . import demo
 
         uni, px, sec_cache, yh_cache = demo.build()
+        extra, extra_px = demo.funds()
         log.info("Demo-Lauf mit %d erfundenen Aktien", len(uni))
     else:
         uni = universe.load(cfg)
         if args.tickers:
             wanted = {t.strip().upper() for t in args.tickers.split(",") if t.strip()}
             uni = uni[uni["symbol"].str.upper().isin(wanted) | uni["ticker"].str.upper().isin(wanted)]
+            extra = extra[extra["ticker"].str.upper().isin(wanted)]
         if args.limit:
             uni = uni.head(args.limit)
+            extra = extra.head(0)
         uni = uni.reset_index(drop=True)
         log.info("Aktienliste: %d Aktien", len(uni))
 
@@ -775,15 +780,27 @@ def main(argv: list[str] | None = None) -> int:
         for cache in (sec_cache, yh_cache, stmt_cache):
             cache.save(clean)
         fx = load_fx(yh_cache, stmt_cache, cfg)
+        try:
+            extra_px = funds.load(extra, cfg)
+        except Exception:                         # ohne ETFs bleibt der Screener selbst vollständig
+            log.exception("Kurse der ETFs und Zweitnotierungen fehlgeschlagen")
 
     partial = bool(args.tickers or args.limit) and not args.demo
     meta, rows, details = run(cfg, uni, px, sec_cache, yh_cache, demo=args.demo, refresh_stats=refresh_stats, partial=partial,
                               stmt_cache=stmt_cache, fx=fx, px_report=px_report)
     write_outputs(rows, meta, cfg, details)
+    more: list[dict] = []
+    try:
+        more = funds.build(extra, extra_px, rows, px, dict(zip(uni["symbol"], uni["ticker"])), cfg)
+        write_details({x["row"]["ticker"]: x["detail"] for x in more}, cfg["output"]["dir"])
+        funds.write(more, meta["data_date"], cfg["output"]["dir"])
+        funds.write_fx(fx, cfg["output"]["dir"])
+    except Exception:
+        log.exception("ETFs und Zweitnotierungen fehlgeschlagen")
     try:
         from . import bars
 
-        bars.write(uni, px, yh_cache, rows, meta["data_date"], cfg["output"]["dir"])
+        bars.write(uni, px, yh_cache, rows, meta["data_date"], cfg["output"]["dir"], more)
     except Exception:                             # der Screener selbst bleibt auch ohne neue Chartdaten brauchbar
         log.exception("Kursdateien für den Online-Chart fehlgeschlagen")
     cand, mail, makro = None, None, None

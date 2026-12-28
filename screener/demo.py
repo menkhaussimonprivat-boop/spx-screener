@@ -141,3 +141,12 @@ def build(n_tickers: int = 40, seed: int = 11, end: str | None = None) -> tuple[
         uni_rows.append({"symbol": t, "ticker": t, "name": y["shortName"], "sector": sector,
                          "sub_industry": "Sample", "cik": float("nan")})
     return pd.DataFrame(uni_rows), px, sec_cache, yh_cache
+
+
+def funds(seed: int = 7, end: str | None = None) -> tuple[pd.DataFrame, dict]:
+    """Zwei erfundene ETFs und eine Zweitnotierung für die Demo, wie universe.load_extra und funds.load sie liefern."""
+    rows = [("DEMOETF1", "Demo World ETF (Acc)", "etf", "Broad market", "World", "USD", ""),
+            ("DEMOETF2", "Demo Technology ETF (Acc)", "etf", SECTORS[1], "United States", "USD", ""),
+            ("DEMO01.L", "", "line", "", "", "GBp", "DEMO01")]
+    px = {r[0]: synth_prices(seed * 100 + i, vol=0.009, end=end, growth=0.07) for i, r in enumerate(rows)}
+    return pd.DataFrame(rows, columns=["ticker", "name", "kind", "sector", "region", "cur", "main"]), px

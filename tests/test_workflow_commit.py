@@ -185,6 +185,29 @@ def test_commit_step_keeps_code_pushed_during_the_run(repo, tmp_path):
     assert (work / "docs/stock.js").exists() and (work / "docs/data/detail/AAPL.json").exists()
 
 
+def test_commit_step_keeps_stock_lists_changed_during_the_run(repo, tmp_path):
+    """data/universe schreibt dieser Lauf nicht. Kommt dort währenddessen etwas dazu, gilt der Stand des Zweigs."""
+    work, env, after_run, commit_step, stored = repo
+    _as_in_production(work, env, commit_step)
+    (work / "data/universe").mkdir(parents=True)
+    (work / "data/universe/alt.csv").write_text("alt", encoding="utf-8")
+    git(work, "add", "-A", env=env)
+    git(work, "commit", "-q", "-m", "Listen", env=env)
+    git(work, "push", "-q", env=env)
+    other = tmp_path / "other"
+    git(tmp_path, "clone", "-q", str(tmp_path / "origin.git"), str(other), env=env)
+    (other / "data/universe/extra.csv").write_text("neu", encoding="utf-8")
+    (other / "data/universe/alt.csv").unlink()
+    git(other, "add", "-A", env=env)
+    git(other, "commit", "-q", "-m", "Listen geändert", env=env)
+    git(other, "push", "-q", env=env)
+    after_run()
+    res = commit_step()
+    assert res.returncode == 0, res.stdout + res.stderr
+    files = stored()
+    assert {"data/universe/extra.csv", "data/state/signals.json"} <= files and "data/universe/alt.csv" not in files
+
+
 def test_run_starts_from_the_head_of_the_branch():
     """Ein Lauf, der in der Warteschlange stand, soll auf dem Stand nach dem Lauf davor rechnen, nicht auf dem Commit,
     der ihn ausgelöst hat."""
@@ -200,7 +223,7 @@ def test_repository_ignores_what_the_run_must_not_store():
         ignored = fh.read().split()
     script = step_script("Ergebnis im Repository speichern")
     assert ":(exclude)" not in script
-    for rel in ("docs/data/detail", "docs/data/latest.json", "docs/data/latest.csv", "docs/data/macro.json"):
+    for rel in ("docs/data/detail", "docs/data/latest.json", "docs/data/latest.csv", "docs/data/macro.json", "docs/data/hits.json", "docs/data/funds.json", "docs/data/fx"):
         assert rel in ignored or rel + "/" in ignored, rel
         assert rel in script.split("--ignore-unmatch --")[1], rel
 

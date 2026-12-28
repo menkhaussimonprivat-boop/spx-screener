@@ -13,7 +13,9 @@ DEFAULTS: dict[str, Any] = {
         # Bestände des Vanguard FTSE All-World UCITS ETF und des Vanguard FTSE Global All Cap Index Fund in einer Datei,
         # erzeugt vom Ablauf »Aktienliste« (screener/holdings.py). Der Name stammt aus der Zeit mit nur dem ersten Fonds.
         "etf": "data/universe/ftse_all_world.csv",
-        "sources": ["sp500", "etf", "allcap"],  # sp500, etf (FTSE All-World), allcap (FTSE Global All Cap), beliebig kombiniert
+        # Von Hand gepflegt: ETFs, Zweitnotierungen und Aktien außerhalb dieser Listen (siehe universe.load_extra)
+        "extra": "data/universe/extra.csv",
+        "sources": ["sp500", "etf", "allcap", "extra"],  # sp500, etf (FTSE All-World), allcap (FTSE Global All Cap), extra (Ergänzung), beliebig kombiniert
     },
     "prices": {
         "period": "10y",       # Kurshistorie je Aktie

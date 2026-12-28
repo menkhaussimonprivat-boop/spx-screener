@@ -7,6 +7,9 @@ __pycache__/
 docs/data/detail/
 # Tageskerzen für den Online-Chart
 docs/data/bars/
+# ETFs und Zweitnotierungen, Wechselkurse für die Performance im Trading Journal
+docs/data/funds.json
+docs/data/fx/
 docs/data/latest.json
 docs/data/latest.csv
 # Auslöser aller Regeln für die eigenen Suchen

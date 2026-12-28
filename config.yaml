@@ -2,8 +2,10 @@
 # Nach einer Änderung wirkt der neue Wert beim nächsten Lauf.
 
 universe:
-  sources: [sp500, etf, allcap]   # sp500 = S&P 500, etf = alle Titel des Vanguard FTSE All-World UCITS ETF,
+  sources: [sp500, etf, allcap, extra]   # sp500 = S&P 500, etf = alle Titel des Vanguard FTSE All-World UCITS ETF,
                                   # allcap = alle Titel des Vanguard FTSE Global All Cap Index Fund (zusätzlich die Nebenwerte).
+                                  # extra = Aktien aus data/universe/extra.csv. Dort lassen sich von Hand weitere Aktien, ETFs und
+                                  # Zweitnotierungen eintragen.
                                   # Weniger Listen: die übrigen streichen
 
 signals:

@@ -83,12 +83,13 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Die große Ergebnisdatei (latest.json, latest.csv), die Zeitreihen je Aktie (docs/data/detail, docs/data/bars) und die
-          # Makro-Indikatoren (macro.json, ihr Rohstand liegt in data/state/macro) sowie die Auslöser für eigene Suchen (hits.json) werden
+          # Die große Ergebnisdatei (latest.json, latest.csv), die Zeitreihen je Aktie (docs/data/detail, docs/data/bars), die
+          # Makro-Indikatoren (macro.json, ihr Rohstand liegt in data/state/macro), die Auslöser für eigene Suchen (hits.json),
+          # ETFs und Zweitnotierungen (funds.json) und die Wechselkurse (fx) werden
           # veröffentlicht, aber nicht gespeichert: Bei tausenden Aktien wüchse das Repository sonst jede Nacht um mehrere Megabyte. .gitignore hält sie draußen; die zweite Zeile tut dasselbe, falls .gitignore einmal fehlt.
           # Ein Ausschluss im Pfad von "git add" verträgt sich nicht mit .gitignore: git bricht dann mit einem Fehler ab.
           git add -- data docs/data
-          git rm -r -q --cached --ignore-unmatch -- docs/data/detail docs/data/bars docs/data/latest.json docs/data/latest.csv docs/data/macro.json docs/data/hits.json
+          git rm -r -q --cached --ignore-unmatch -- docs/data/detail docs/data/bars docs/data/latest.json docs/data/latest.csv docs/data/macro.json docs/data/hits.json docs/data/funds.json docs/data/fx
           if git diff --cached --quiet; then
             echo "Keine Änderungen"
             exit 0
@@ -106,6 +107,11 @@ jobs:
           git reset -q --hard FETCH_HEAD
           git rm -r -q --ignore-unmatch -- data docs/data
           git checkout "$mine" -- data docs/data
+          # Die Aktienlisten schreibt dieser Lauf nicht: Dort gilt der Zweig, sonst ginge eine Zeile verloren, die inzwischen in extra.csv dazukam.
+          if git cat-file -e FETCH_HEAD:data/universe 2>/dev/null; then
+            git rm -r -f -q --ignore-unmatch -- data/universe
+            git checkout FETCH_HEAD -- data/universe
+          fi
           if git diff --cached --quiet; then
             echo "Keine Änderungen gegenüber dem Zweig"
             exit 0

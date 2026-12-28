@@ -1,0 +1,764 @@
+ticker,name,kind,sector,region,cur,main
+EUNL.DE,iShares Core MSCI World ETF (Acc),etf,Broad market,World,EUR,
+IQQW.DE,iShares MSCI World ETF (Dist),etf,Broad market,World,EUR,
+XDWD.DE,Xtrackers MSCI World ETF (Acc),etf,Broad market,World,EUR,
+VGWL.DE,Vanguard FTSE All-World ETF,etf,Broad market,World,EUR,
+VWCE.DE,Vanguard FTSE All-World ETF (Acc),etf,Broad market,World,EUR,
+SPPW.DE,SPDR MSCI World ETF,etf,Broad market,World,EUR,
+SPYI.DE,SPDR MSCI All Country World Investable Market ETF,etf,Broad market,World,EUR,
+IUSQ.DE,iShares MSCI All Country World ETF (Acc),etf,Broad market,World,EUR,
+LYYA.DE,Amundi MSCI World Swap II ETF (Dist),etf,Broad market,World,EUR,
+VGVF.DE,Vanguard FTSE Developed World ETF (Acc),etf,Broad market,World,EUR,
+IS3S.DE,iShares Edge MSCI World Value Factor ETF (Acc),etf,Broad market,World,EUR,
+IS3R.DE,iShares Edge MSCI World Momentum Factor ETF (Acc),etf,Broad market,World,EUR,
+IS3Q.DE,iShares Edge MSCI World Quality Factor ETF (Acc),etf,Broad market,World,EUR,
+XDEV.DE,Xtrackers MSCI World Value ETF (Acc),etf,Broad market,World,EUR,
+XDEM.DE,Xtrackers MSCI World Momentum ETF (Acc),etf,Broad market,World,EUR,
+XDEQ.DE,Xtrackers MSCI World Quality ETF (Acc),etf,Broad market,World,EUR,
+XDEB.DE,Xtrackers MSCI World Minimum Volatility ETF (Acc),etf,Broad market,World,EUR,
+IQQ0.DE,iShares Edge MSCI World Minimum Volatility ETF (Acc),etf,Broad market,World,EUR,
+IUSN.DE,iShares MSCI World Small Cap ETF (Acc),etf,Broad market,World,EUR,
+VGWD.DE,Vanguard FTSE All-World High Dividend Yield ETF (Dist),etf,Broad market,World,EUR,
+ISPA.DE,iShares STOXX Global Select Dividend 100 ETF (DE) (Dist),etf,Broad market,World,EUR,
+WEBN.DE,Amundi Prime All Country World ETF (Acc),etf,Broad market,World,EUR,
+WEBG.DE,Amundi Prime All Country World ETF Inc,etf,Broad market,World,EUR,
+QDVW.DE,iShares MSCI World Quality Dividend Advanced ETF (Dist),etf,Broad market,World,EUR,
+TDIV.AS,VanEck Morningstar Developed Markets Dividend Leaders ETF,etf,Broad market,World,EUR,
+IWDA.AS,iShares Core MSCI World ETF (Acc),etf,Broad market,World,EUR,
+VWRL.AS,Vanguard FTSE All-World ETF,etf,Broad market,World,EUR,
+IWDA.L,iShares Core MSCI World ETF (Acc),etf,Broad market,World,USD,
+SWDA.L,iShares Core MSCI World ETF (Acc),etf,Broad market,World,GBp,
+IWRD.L,iShares MSCI World ETF (Dist),etf,Broad market,World,GBp,
+VWRL.L,Vanguard FTSE All-World ETF,etf,Broad market,World,GBP,
+VWRP.L,Vanguard FTSE All-World ETF (Acc),etf,Broad market,World,GBP,
+VWRA.L,Vanguard FTSE All-World ETF (Acc),etf,Broad market,World,USD,
+VHYL.L,Vanguard FTSE All-World High Dividend Yield ETF (Dist),etf,Broad market,World,GBP,
+WSML.L,iShares MSCI World Small Cap ETF (Acc),etf,Broad market,World,USD,
+WLDS.L,iShares MSCI World Small Cap ETF (Acc),etf,Broad market,World,GBP,
+FWRG.L,Invesco FTSE All-World ETF (Acc),etf,Broad market,World,GBp,
+SSAC.L,iShares MSCI All Country World ETF (Acc),etf,Broad market,World,GBp,
+CW8.PA,Amundi MSCI World Swap ETF (Acc),etf,Broad market,World,EUR,
+WPEA.PA,iShares MSCI World Swap PEA ETF,etf,Broad market,World,EUR,
+EWLD.PA,Amundi MSCI World Swap ETF (Dist),etf,Broad market,World,EUR,
+SWDA.MI,iShares Core MSCI World ETF (Acc),etf,Broad market,World,EUR,
+VWCE.MI,Vanguard FTSE All-World ETF (Acc),etf,Broad market,World,EUR,
+VT,Vanguard Total World Stock ETF,etf,Broad market,World,USD,
+URTH,iShares MSCI World ETF,etf,Broad market,World,USD,
+ACWI,iShares MSCI ACWI ETF,etf,Broad market,World,USD,
+VXUS,Vanguard Total International Stock ETF,etf,Broad market,World,USD,
+VEA,Vanguard FTSE Developed Markets ETF,etf,Broad market,World,USD,
+EFA,iShares MSCI EAFE ETF,etf,Broad market,World,USD,
+IEFA,iShares Core MSCI EAFE ETF,etf,Broad market,World,USD,
+SCHF,Schwab International Equity ETF,etf,Broad market,World,USD,
+SXR8.DE,iShares Core S&P 500 ETF (Acc),etf,Broad market,United States,EUR,
+IUSA.DE,iShares Core S&P 500 ETF B (Dist),etf,Broad market,United States,EUR,
+VUSA.DE,Vanguard S&P 500 ETF,etf,Broad market,United States,EUR,
+VUAA.DE,Vanguard S&P 500 ETF (Acc),etf,Broad market,United States,EUR,
+SPY5.DE,SPDR S&P 500 ETF USD Distribution UnHedged,etf,Broad market,United States,EUR,
+LYPS.DE,Amundi Core S&P 500 Swap ETF (Dist),etf,Broad market,United States,EUR,
+IBCF.DE,iShares S&P 500 EUR Hedged ETF (Acc),etf,Broad market,United States,EUR,
+XDEW.DE,Xtrackers S&P 500 Equal Weight ETF (Acc),etf,Broad market,United States,EUR,
+XDPD.DE,Xtrackers S&P 500 ETF EUR Hedged (Dist),etf,Broad market,United States,EUR,
+SXRV.DE,iShares NASDAQ 100 ETF (Acc),etf,Broad market,United States,EUR,
+EXXT.DE,iShares NASDAQ-100 ETF (DE),etf,Broad market,United States,EUR,
+EQQQ.DE,Invesco EQQQ NASDAQ-100 ETF,etf,Broad market,United States,EUR,
+XNAS.DE,Xtrackers NASDAQ 100 ETF (Acc),etf,Broad market,United States,EUR,
+ZPRR.DE,SPDR Russell 2000 US Small Cap ETF,etf,Broad market,United States,EUR,
+IUS3.DE,iShares S&P SmallCap 600 ETF (Dist),etf,Broad market,United States,EUR,
+ZPRV.DE,SPDR MSCI USA Small Cap Value Weighted ETF (Acc),etf,Broad market,United States,EUR,
+SPYD.DE,SPDR S&P US Dividend Aristocrats ETF Dis,etf,Broad market,United States,EUR,
+QDVB.DE,iShares Edge MSCI USA Quality Factor ETF (Acc),etf,Broad market,United States,EUR,
+CSPX.AS,iShares Core S&P 500 ETF (Acc),etf,Broad market,United States,EUR,
+VUSA.AS,Vanguard S&P 500 ETF,etf,Broad market,United States,EUR,
+CSPX.L,iShares Core S&P 500 ETF (Acc),etf,Broad market,United States,USD,
+VUSA.L,Vanguard S&P 500 ETF,etf,Broad market,United States,GBP,
+VUAG.L,Vanguard S&P 500 ETF (Acc),etf,Broad market,United States,GBP,
+VUAA.L,Vanguard S&P 500 ETF (Acc),etf,Broad market,United States,USD,
+IUSA.L,iShares Core S&P 500 ETF B (Dist),etf,Broad market,United States,GBp,
+CNDX.L,iShares NASDAQ 100 ETF (Acc),etf,Broad market,United States,USD,
+EQQQ.L,Invesco EQQQ NASDAQ-100 ETF,etf,Broad market,United States,GBp,
+EQGB.L,Invesco EQQQ NASDAQ-100 ETF (GBP Hdg),etf,Broad market,United States,GBp,
+CSSPX.MI,iShares Core S&P 500 ETF (Acc),etf,Broad market,United States,EUR,
+PE500.PA,Amundi PEA S&P 500 Screened ETF (Acc),etf,Broad market,United States,EUR,
+ESE.PA,BNP Paribas Easy S&P 500 ETF EUR C,etf,Broad market,United States,EUR,
+PANX.PA,Amundi PEA US Tech Screened ETF (Acc),etf,Broad market,United States,EUR,
+PUST.PA,Amundi PEA Nasdaq-100 ETF (Acc),etf,Broad market,United States,EUR,
+SPY,SPDR S&P 500 ETF,etf,Broad market,United States,USD,
+VOO,Vanguard S&P 500 ETF,etf,Broad market,United States,USD,
+IVV,iShares Core S&P 500 ETF,etf,Broad market,United States,USD,
+SPYM,SPDR Portfolio S&P 500 ETF,etf,Broad market,United States,USD,
+VTI,Vanguard Morningstar Total Stock Market ETF,etf,Broad market,United States,USD,
+ITOT,iShares Core S&P Total U.S. Stock Market ETF,etf,Broad market,United States,USD,
+SCHB,Schwab U.S. Broad Market ETF,etf,Broad market,United States,USD,
+QQQ,Invesco QQQ Trust,etf,Broad market,United States,USD,
+QQQM,Invesco NASDAQ 100 ETF,etf,Broad market,United States,USD,
+DIA,SPDR Dow Jones Industrial Average ETF,etf,Broad market,United States,USD,
+IWM,iShares Russell 2000 ETF,etf,Broad market,United States,USD,
+RSP,Invesco S&P 500 Equal Weight ETF,etf,Broad market,United States,USD,
+SCHD,Schwab U.S. Dividend Equity ETF,etf,Broad market,United States,USD,
+VIG,Vanguard Dividend Appreciation ETF,etf,Broad market,United States,USD,
+VYM,Vanguard High Dividend Yield ETF,etf,Broad market,United States,USD,
+DGRO,iShares Core Dividend Growth ETF,etf,Broad market,United States,USD,
+NOBL,ProShares S&P 500 Dividend Aristocrats ETF,etf,Broad market,United States,USD,
+JEPI,JPMorgan Equity Premium Income ETF,etf,Broad market,United States,USD,
+JEPQ,JPMorgan Nasdaq Equity Premium Income ETF,etf,Broad market,United States,USD,
+MTUM,iShares MSCI USA Momentum Factor ETF,etf,Broad market,United States,USD,
+QUAL,iShares MSCI USA Quality Factor ETF,etf,Broad market,United States,USD,
+USMV,iShares MSCI USA Min Vol Factor ETF,etf,Broad market,United States,USD,
+VUG,Vanguard Morningstar Growth ETF,etf,Broad market,United States,USD,
+VTV,Vanguard Morningstar Value ETF,etf,Broad market,United States,USD,
+SCHG,Schwab U.S. Large-Cap Growth ETF,etf,Broad market,United States,USD,
+VB,Vanguard Morningstar Small-Cap ETF,etf,Broad market,United States,USD,
+VO,Vanguard Morningstar Mid-Cap ETF,etf,Broad market,United States,USD,
+IJR,iShares Core S&P Small-Cap ETF,etf,Broad market,United States,USD,
+IJH,iShares Core S&P Mid-Cap ETF,etf,Broad market,United States,USD,
+AVUV,Avantis US Small Cap Value ETF,etf,Broad market,United States,USD,
+MOAT,VanEck Morningstar Wide Moat ETF,etf,Broad market,United States,USD,
+EXSA.DE,iShares STOXX Europe 600 ETF (DE) (Dist),etf,Broad market,Europe,EUR,
+LYP6.DE,Amundi Core Stoxx Europe 600 ETF (Acc),etf,Broad market,Europe,EUR,
+EUNK.DE,iShares Core MSCI Europe ETF (Acc),etf,Broad market,Europe,EUR,
+IQQY.DE,iShares Core MSCI Europe ETF (Dist),etf,Broad market,Europe,EUR,
+VGEU.DE,Vanguard FTSE Developed Europe ETF,etf,Broad market,Europe,EUR,
+VWCG.DE,Vanguard FTSE Developed Europe ETF (Acc),etf,Broad market,Europe,EUR,
+ZPRX.DE,SPDR MSCI Europe Small Cap Value Weighted ETF (Acc),etf,Broad market,Europe,EUR,
+EXW1.DE,iShares Core EURO STOXX 50 ETF (DE),etf,Broad market,Europe,EUR,
+SXRT.DE,iShares Core EURO STOXX 50 ETF (Acc),etf,Broad market,Europe,EUR,
+EUN2.DE,iShares Core EURO STOXX 50 ETF (Dist),etf,Broad market,Europe,EUR,
+SXR7.DE,iShares Core MSCI EMU ETF (Acc),etf,Broad market,Europe,EUR,
+QDVX.DE,iShares MSCI Europe Quality Dividend Advanced ETF (Dist),etf,Broad market,Europe,EUR,
+EXSI.DE,iShares EURO STOXX ETF (DE),etf,Broad market,Europe,EUR,
+XSX6.DE,Xtrackers Stoxx Europe 600 ETF (Acc),etf,Broad market,Europe,EUR,
+VEUR.AS,Vanguard FTSE Developed Europe ETF,etf,Broad market,Europe,EUR,
+MEUD.PA,Amundi Core Stoxx Europe 600 ETF (Acc),etf,Broad market,Europe,EUR,
+VEUR.L,Vanguard FTSE Developed Europe ETF,etf,Broad market,Europe,GBP,
+IMEU.L,iShares Core MSCI Europe ETF (Dist),etf,Broad market,Europe,GBp,
+VGK,Vanguard FTSE Europe ETF,etf,Broad market,Europe,USD,
+EZU,iShares MSCI Eurozone ETF,etf,Broad market,Europe,USD,
+EXS1.DE,iShares Core DAX ETF (DE) (Acc),etf,Broad market,Germany,EUR,
+DBXD.DE,Xtrackers DAX ETF (Acc),etf,Broad market,Germany,EUR,
+EXS3.DE,iShares MDAX ETF (DE),etf,Broad market,Germany,EUR,
+EXS2.DE,iShares TecDAX ETF (DE),etf,Broad market,Germany,EUR,
+EWG,iShares MSCI Germany ETF,etf,Broad market,Germany,USD,
+ISF.L,iShares Core FTSE 100 ETF (Dist),etf,Broad market,United Kingdom,GBp,
+VUKE.L,Vanguard FTSE 100 ETF,etf,Broad market,United Kingdom,GBP,
+VMID.L,Vanguard FTSE 250 ETF,etf,Broad market,United Kingdom,GBP,
+CUKX.L,iShares Core FTSE 100 ETF (Acc),etf,Broad market,United Kingdom,GBp,
+EWU,iShares MSCI United Kingdom ETF,etf,Broad market,United Kingdom,USD,
+CAC.PA,Amundi CAC 40 ETF (Dist),etf,Broad market,France,EUR,
+C40.PA,Amundi CAC 40 ESG ETF DR - EUR (C),etf,Broad market,France,EUR,
+CSSMI.SW,iShares SMI ETF (CH),etf,Broad market,Switzerland,CHF,
+CHSPI.SW,iShares Core SPI ETF (CH),etf,Broad market,Switzerland,CHF,
+EWL,iShares MSCI Switzerland ETF,etf,Broad market,Switzerland,USD,
+EWI,iShares MSCI Italy ETF,etf,Broad market,Italy,USD,
+EWP,iShares MSCI Spain ETF,etf,Broad market,Spain,USD,
+IAEX.AS,iShares AEX ETF (Dist),etf,Broad market,Netherlands,EUR,
+TDT.AS,VanEck AEX ETF,etf,Broad market,Netherlands,EUR,
+IS3N.DE,iShares Core MSCI EM IMI ETF (Acc),etf,Broad market,Emerging markets,EUR,
+EUNM.DE,iShares MSCI EM ETF (Acc),etf,Broad market,Emerging markets,EUR,
+IQQE.DE,iShares MSCI EM ETF (Dist),etf,Broad market,Emerging markets,EUR,
+XMME.DE,Xtrackers MSCI Emerging Markets ETF (Acc),etf,Broad market,Emerging markets,EUR,
+VFEM.DE,Vanguard FTSE Emerging Markets ETF (Dist),etf,Broad market,Emerging markets,EUR,
+SPYM.DE,SPDR MSCI Emerging Markets ETF,etf,Broad market,Emerging markets,EUR,
+LEMA.DE,Amundi Core MSCI Emerging Markets Swap ETF (Acc),etf,Broad market,Emerging markets,EUR,
+IEMM.AS,iShares MSCI EM ETF (Dist),etf,Broad market,Emerging markets,EUR,
+EMIM.AS,iShares Core MSCI EM IMI ETF (Acc),etf,Broad market,Emerging markets,EUR,
+EIMI.L,iShares Core MSCI EM IMI ETF (Acc),etf,Broad market,Emerging markets,USD,
+VFEM.L,Vanguard FTSE Emerging Markets ETF (Dist),etf,Broad market,Emerging markets,GBP,
+IEEM.L,iShares MSCI EM ETF (Dist),etf,Broad market,Emerging markets,GBp,
+AEEM.PA,Amundi MSCI Emerging Markets Swap ETF (Acc),etf,Broad market,Emerging markets,EUR,
+PAEEM.PA,Amundi PEA Émergent (MSCI Emerging) ESG Transition ETF (Acc),etf,Broad market,Emerging markets,EUR,
+VWO,Vanguard FTSE Emerging Markets ETF,etf,Broad market,Emerging markets,USD,
+EEM,iShares MSCI Emerging Markets ETF,etf,Broad market,Emerging markets,USD,
+IEMG,iShares Core MSCI Emerging Markets ETF,etf,Broad market,Emerging markets,USD,
+AVEM,Avantis Emerging Markets Equity ETF,etf,Broad market,Emerging markets,USD,
+SXR1.DE,iShares Core MSCI Pac ex-Jpn ETF (Acc),etf,Broad market,Asia-Pacific,EUR,
+IQQF.DE,iShares MSCI AC Far East ex-Japan ETF (Dist),etf,Broad market,Asia-Pacific,EUR,
+IPXJ.L,iShares MSCI Pacific ex-Japan ETF (Dist),etf,Broad market,Asia-Pacific,USD,
+VAPX.L,Vanguard FTSE Developed Asia Pacific ex Japan ETF (Dist),etf,Broad market,Asia-Pacific,GBP,
+CPXJ.L,iShares Core MSCI Pac ex-Jpn ETF (Acc),etf,Broad market,Asia-Pacific,USD,
+VPL,Vanguard FTSE Pacific ETF,etf,Broad market,Asia-Pacific,USD,
+AAXJ,iShares MSCI All Country Asia ex Japan ETF,etf,Broad market,Asia-Pacific,USD,
+EUNN.DE,iShares Core MSCI Japan IMI ETF (Acc),etf,Broad market,Japan,EUR,
+IQQJ.DE,iShares MSCI Japan ETF (Dist),etf,Broad market,Japan,EUR,
+SXR5.DE,iShares MSCI Japan ETF (Acc),etf,Broad market,Japan,EUR,
+VJPN.DE,Vanguard FTSE Japan ETF (Dist),etf,Broad market,Japan,EUR,
+IJPN.L,iShares MSCI Japan ETF (Dist),etf,Broad market,Japan,GBp,
+EWJ,iShares MSCI Japan ETF,etf,Broad market,Japan,USD,
+DXJ,WisdomTree Japan Hedged Equity Fund,etf,Broad market,Japan,USD,
+ICGA.DE,iShares MSCI China ETF (Acc),etf,Broad market,China,EUR,
+IQQC.DE,iShares China Large Cap ETF (Dist),etf,Broad market,China,EUR,
+36BZ.DE,iShares MSCI China A ETF (Acc),etf,Broad market,China,EUR,
+XCS6.DE,Xtrackers MSCI China ETF (Acc),etf,Broad market,China,EUR,
+LCCN.L,Amundi MSCI China ETF (Acc),etf,Broad market,China,USD,
+CNYA.L,iShares MSCI China A ETF (Acc),etf,Broad market,China,USD,
+FXI,iShares China Large-Cap ETF,etf,Broad market,China,USD,
+MCHI,iShares MSCI China ETF,etf,Broad market,China,USD,
+ASHR,Xtrackers Harvest CSI 300 China A-Shares ETF,etf,Broad market,China,USD,
+QDV5.DE,iShares MSCI India ETF (Acc),etf,Broad market,India,EUR,
+XCS5.DE,Xtrackers MSCI India Swap ETF (Acc),etf,Broad market,India,EUR,
+INDA,iShares MSCI India ETF,etf,Broad market,India,USD,
+EPI,WisdomTree India Earnings Fund,etf,Broad market,India,USD,
+NDIA.L,iShares MSCI India ETF (Acc),etf,Broad market,India,USD,
+IQQK.DE,iShares MSCI Korea ETF (Dist),etf,Broad market,South Korea,EUR,
+EWY,iShares MSCI South Korea ETF,etf,Broad market,South Korea,USD,
+IQQT.DE,iShares MSCI Taiwan ETF (Dist),etf,Broad market,Taiwan,EUR,
+EWT,iShares MSCI Taiwan ETF,etf,Broad market,Taiwan,USD,
+IQQB.DE,iShares MSCI Brazil ETF (Dist),etf,Broad market,Brazil,EUR,
+EWZ,iShares MSCI Brazil ETF,etf,Broad market,Brazil,USD,
+SXR2.DE,iShares MSCI Canada ETF (Acc),etf,Broad market,Canada,EUR,
+EWC,iShares MSCI Canada ETF,etf,Broad market,Canada,USD,
+XIU.TO,iShares S&P/TSX 60 Index ETF,etf,Broad market,Canada,CAD,
+VFV.TO,Vanguard S&P 500 Index ETF,etf,Broad market,United States,CAD,
+XEQT.TO,iShares Core Equity ETF Portfolio,etf,Broad market,World,CAD,
+VEQT.TO,Vanguard All-Equity ETF Portfolio,etf,Broad market,World,CAD,
+EWA,iShares MSCI Australia ETF,etf,Broad market,Australia,USD,
+VAS.AX,Vanguard Australian Shares Index ETF,etf,Broad market,Australia,AUD,
+ILF,iShares Latin America 40 ETF,etf,Broad market,Latin America,USD,
+XFVT.DE,Xtrackers Vietnam Swap ETF (Acc),etf,Broad market,Vietnam,EUR,
+VNM,VanEck Vietnam ETF,etf,Broad market,Vietnam,USD,
+EPOL,iShares MSCI Poland ETF,etf,Broad market,Poland,USD,
+EWW,iShares MSCI Mexico ETF,etf,Broad market,Mexico,USD,
+TUR,iShares MSCI Turkey ETF,etf,Broad market,Turkey,USD,
+XDWT.DE,Xtrackers MSCI World Information Technology ETF (Acc),etf,Information Technology,World,EUR,
+WTAI.L,WisdomTree Artificial Intelligence ETF (Acc),etf,Information Technology,World,USD,
+WTI2.DE,WisdomTree Artificial Intelligence ETF (Acc),etf,Information Technology,World,EUR,
+XAIX.DE,Xtrackers Artificial Intelligence & Big Data ETF (Acc),etf,Information Technology,World,EUR,
+AIAG.L,L&G Artificial Intelligence ETF,etf,Information Technology,World,GBp,
+2B76.DE,iShares Automation & Robotics ETF (Acc),etf,Information Technology,World,EUR,
+RBOT.L,iShares Automation & Robotics ETF (Acc),etf,Information Technology,World,USD,
+L0CK.DE,iShares Digital Security ETF (Acc),etf,Information Technology,World,EUR,
+LOCK.L,iShares Digital Security ETF (Acc),etf,Information Technology,World,USD,
+ISPY.L,L&G Cyber Security ETF,etf,Information Technology,World,GBp,
+USPY.DE,L&G Cyber Security ETF,etf,Information Technology,World,EUR,
+VVSM.DE,VanEck Semiconductor ETF,etf,Information Technology,World,EUR,
+SMGB.L,VanEck Semiconductor ETF,etf,Information Technology,World,GBP,
+SMH.L,VanEck Semiconductor ETF,etf,Information Technology,World,USD,
+SEC0.DE,iShares MSCI Global Semiconductors ETF (Acc),etf,Information Technology,World,EUR,
+SEMI.L,iShares MSCI Global Semiconductors ETF (Acc),etf,Information Technology,World,GBP,
+SEME.PA,iShares MSCI Global Semiconductors ETF (Acc),etf,Information Technology,World,EUR,
+CHIP.PA,Amundi MSCI Semiconductors ETF (Acc),etf,Information Technology,World,EUR,
+BOTZ,Global X Robotics & Artificial Intelligence ETF,etf,Information Technology,World,USD,
+AIQ,Global X Artificial Intelligence & Technology ETF,etf,Information Technology,World,USD,
+CIBR,First Trust NASDAQ Cybersecurity ETF,etf,Information Technology,World,USD,
+HACK,Amplify Cybersecurity ETF,etf,Information Technology,World,USD,
+ROBO,Robo Global Robotics and Automation Index ETF,etf,Information Technology,World,USD,
+SKYY,First Trust Cloud Computing ETF,etf,Information Technology,World,USD,
+CLOU,Global X Cloud Computing ETF,etf,Information Technology,World,USD,
+DTCR,Global X Data Center & Digital Infrastructure ETF,etf,Information Technology,World,USD,
+QDVE.DE,iShares S&P 500 Information Technology Sector ETF (Acc),etf,Information Technology,United States,EUR,
+IUIT.L,iShares S&P 500 Information Technology Sector ETF (Acc),etf,Information Technology,United States,USD,
+XLK,State Street Technology Select Sector SPDR ETF,etf,Information Technology,United States,USD,
+VGT,Vanguard Information Technology ETF,etf,Information Technology,United States,USD,
+SMH,VanEck Semiconductor ETF,etf,Information Technology,United States,USD,
+SOXX,iShares Semiconductor ETF,etf,Information Technology,United States,USD,
+SOXQ,Invesco PHLX Semiconductor ETF,etf,Information Technology,United States,USD,
+IGV,iShares Expanded Tech-Software Sector ETF,etf,Information Technology,United States,USD,
+FTEC,Fidelity MSCI Information Technology Index ETF,etf,Information Technology,United States,USD,
+IYW,iShares U.S. Technology ETF,etf,Information Technology,United States,USD,
+EXV3.DE,iShares STOXX Europe 600 Technology ETF (DE) (Dist),etf,Information Technology,Europe,EUR,
+XDWH.DE,Xtrackers MSCI World Health Care ETF (Acc),etf,Health Care,World,EUR,
+2B78.DE,iShares Healthcare Innovation ETF (Acc),etf,Health Care,World,EUR,
+HEAL.L,iShares Healthcare Innovation ETF (Acc),etf,Health Care,World,USD,
+BTEC.L,iShares Nasdaq US Biotechnology ETF (Acc),etf,Health Care,United States,USD,
+QDVG.DE,iShares S&P 500 Health Care Sector ETF (Acc),etf,Health Care,United States,EUR,
+IUHC.L,iShares S&P 500 Health Care Sector ETF (Acc),etf,Health Care,United States,USD,
+XLV,State Street Health Care Select Sector SPDR ETF,etf,Health Care,United States,USD,
+VHT,Vanguard Health Care ETF,etf,Health Care,United States,USD,
+IBB,iShares Biotechnology ETF,etf,Health Care,United States,USD,
+XBI,SPDR S&P Biotech ETF,etf,Health Care,United States,USD,
+IHI,iShares U.S. Medical Devices ETF,etf,Health Care,United States,USD,
+EXV4.DE,iShares STOXX Europe 600 Health Care ETF (DE),etf,Health Care,Europe,EUR,
+XDWF.DE,Xtrackers MSCI World Financials ETF (Acc),etf,Financials,World,EUR,
+QDVH.DE,iShares S&P 500 Financials Sector ETF (Acc),etf,Financials,United States,EUR,
+IUFS.L,iShares S&P 500 Financials Sector ETF (Acc),etf,Financials,United States,USD,
+XLF,State Street Financial Select Sector SPDR ETF,etf,Financials,United States,USD,
+VFH,Vanguard Financials ETF,etf,Financials,United States,USD,
+KRE,SPDR S&P Regional Banking ETF,etf,Financials,United States,USD,
+KBE,SPDR S&P Bank ETF,etf,Financials,United States,USD,
+EXV1.DE,iShares STOXX Europe 600 Banks ETF (DE) (Dist),etf,Financials,Europe,EUR,
+EXH5.DE,iShares STOXX Europe 600 Insurance ETF (DE),etf,Financials,Europe,EUR,
+BNKE.PA,Amundi Euro Stoxx Banks ETF (Acc),etf,Financials,Europe,EUR,
+XDW0.DE,Xtrackers MSCI World Energy ETF (Acc),etf,Energy,World,EUR,
+NUKL.DE,VanEck Uranium and Nuclear Technologies ETF (Acc),etf,Energy,World,EUR,
+NUCL.L,VanEck Uranium and Nuclear Technologies ETF (Acc),etf,Energy,World,USD,
+URNU.L,Global X Uranium ETF (Acc),etf,Energy,World,USD,
+URNM.L,Sprott Uranium Miners ETF (Acc),etf,Energy,World,USD,
+URA,Global X Uranium ETF,etf,Energy,World,USD,
+URNM,Sprott Uranium Miners ETF,etf,Energy,World,USD,
+NLR,VanEck Uranium and Nuclear ETF,etf,Energy,World,USD,
+QDVF.DE,iShares S&P 500 Energy Sector ETF (Acc),etf,Energy,United States,EUR,
+IUES.L,iShares S&P 500 Energy Sector ETF (Acc),etf,Energy,United States,USD,
+XLE,State Street Energy Select Sector SPDR ETF,etf,Energy,United States,USD,
+VDE,Vanguard Energy ETF,etf,Energy,United States,USD,
+XOP,SPDR S&P Oil & Gas Exploration & Production ETF,etf,Energy,United States,USD,
+EXH1.DE,iShares STOXX Europe 600 Oil & Gas ETF (DE),etf,Energy,Europe,EUR,
+IQQH.DE,iShares Global Clean Energy Transition ETF (Dist),etf,Utilities,World,EUR,
+INRG.L,iShares Global Clean Energy Transition ETF (Dist),etf,Utilities,World,GBp,
+IQQQ.DE,iShares Global Water ETF (Dist),etf,Utilities,World,EUR,
+IH2O.L,iShares Global Water ETF (Dist),etf,Utilities,World,GBp,
+XDWU.DE,Xtrackers MSCI World Utilities ETF (Acc),etf,Utilities,World,EUR,
+ICLN,iShares Global Clean Energy ETF,etf,Utilities,World,USD,
+TAN,Invesco Solar ETF,etf,Utilities,World,USD,
+PHO,Invesco Water Resources ETF,etf,Utilities,World,USD,
+2B7A.DE,iShares S&P 500 Utilities Sector ETF (Acc),etf,Utilities,United States,EUR,
+XLU,State Street Utilities Select Sector SPDR ETF,etf,Utilities,United States,USD,
+VPU,Vanguard Utilities ETF,etf,Utilities,United States,USD,
+EXH9.DE,iShares STOXX Europe 600 Utilities ETF (DE),etf,Utilities,Europe,EUR,
+XDWI.DE,Xtrackers MSCI World Industrials ETF (Acc),etf,Industrials,World,EUR,
+DFEN.DE,VanEck Defense ETF (Acc),etf,Industrials,World,EUR,
+DFNS.L,VanEck Defense ETF (Acc),etf,Industrials,World,USD,
+NATO.L,Future of Defence ETF (Acc),etf,Industrials,World,USD,
+ASWC.DE,Future of Defence ETF (Acc),etf,Industrials,World,EUR,
+SHLD.L,iShares Digital Security ETF (Dist),etf,Information Technology,World,USD,
+SHLD,Global X Defense Tech ETF,etf,Industrials,World,USD,
+BATE.DE,L&G Battery Value-Chain ETF,etf,Industrials,World,EUR,
+2B7C.DE,iShares S&P 500 Industrials Sector ETF (Acc),etf,Industrials,United States,EUR,
+XLI,State Street Industrial Select Sector SPDR ETF,etf,Industrials,United States,USD,
+VIS,Vanguard Industrials ETF,etf,Industrials,United States,USD,
+ITA,iShares U.S. Aerospace & Defense ETF,etf,Industrials,United States,USD,
+XAR,SPDR S&P Aerospace & Defense ETF,etf,Industrials,United States,USD,
+PPA,Invesco Aerospace & Defense ETF,etf,Industrials,United States,USD,
+JETS,U.S. Global Jets ETF,etf,Industrials,United States,USD,
+EXH4.DE,iShares STOXX Europe 600 Industrial Goods & Services ETF (DE),etf,Industrials,Europe,EUR,
+EUDF.DE,WisdomTree Europe Defence ETF (Acc),etf,Industrials,Europe,EUR,
+WDEF.L,WisdomTree Europe Defence ETF (Acc),etf,Industrials,Europe,EUR,
+XDWM.DE,Xtrackers MSCI World Materials ETF (Acc),etf,Materials,World,EUR,
+G2X.DE,VanEck Gold Miners ETF,etf,Materials,World,EUR,
+GDX.L,VanEck Gold Miners ETF,etf,Materials,World,USD,
+G2XJ.DE,VanEck Junior Gold Miners ETF,etf,Materials,World,EUR,
+GDXJ.L,VanEck Junior Gold Miners ETF,etf,Materials,World,USD,
+IS0E.DE,iShares Gold Producers ETF (Acc),etf,Materials,World,EUR,
+IAUP.L,iShares Gold Producers ETF (Acc),etf,Materials,World,USD,
+SPGP.L,iShares Gold Producers ETF (Acc),etf,Materials,World,GBp,
+COPX.L,Global X Copper Miners ETF (Acc),etf,Materials,World,USD,
+VVMX.DE,VanEck Rare Earth and Strategic Metals ETF (Acc),etf,Materials,World,EUR,
+REMX.L,VanEck Rare Earth and Strategic Metals ETF (Acc),etf,Materials,World,USD,
+GDX,VanEck Gold Miners ETF,etf,Materials,World,USD,
+GDXJ,VanEck Junior Gold Miners ETF,etf,Materials,World,USD,
+RING,iShares MSCI Global Gold Miners ETF,etf,Materials,World,USD,
+SIL,Global X Silver Miners ETF,etf,Materials,World,USD,
+SILJ,Amplify Junior Silver Miners ETF,etf,Materials,World,USD,
+COPX,Global X Copper Miners ETF,etf,Materials,World,USD,
+REMX,VanEck Rare Earth and Strategic Metals ETF,etf,Materials,World,USD,
+LIT,Global X Lithium & Battery Tech ETF,etf,Materials,World,USD,
+PICK,iShares MSCI Global Metals & Mining Producers ETF,etf,Materials,World,USD,
+2B7B.DE,iShares S&P 500 Materials Sector ETF (Acc),etf,Materials,United States,EUR,
+XLB,State Street Materials Select Sector SPDR ETF,etf,Materials,United States,USD,
+EXV6.DE,iShares STOXX Europe 600 Basic Resources ETF (DE),etf,Materials,Europe,EUR,
+XDWC.DE,Xtrackers MSCI World Consumer Discretionary ETF (Acc),etf,Consumer Discretionary,World,EUR,
+IEVD.DE,iShares Electric Vehicles and Driving Technology ETF (Acc),etf,Consumer Discretionary,World,EUR,
+ECAR.L,iShares Electric Vehicles and Driving Technology ETF (Acc),etf,Consumer Discretionary,World,USD,
+QDVK.DE,iShares S&P 500 Consumer Discretionary Sector ETF (Acc),etf,Consumer Discretionary,United States,EUR,
+XLY,State Street Consumer Discretionary Select Sector SPDR ETF,etf,Consumer Discretionary,United States,USD,
+VCR,Vanguard Consumer Discretionary ETF,etf,Consumer Discretionary,United States,USD,
+XRT,SPDR S&P Retail ETF,etf,Consumer Discretionary,United States,USD,
+XDWS.DE,Xtrackers MSCI World Consumer Staples ETF (Acc),etf,Consumer Staples,World,EUR,
+2B7D.DE,iShares S&P 500 Consumer Staples Sector ETF (Acc),etf,Consumer Staples,United States,EUR,
+XLP,State Street Consumer Staples Select Sector SPDR ETF,etf,Consumer Staples,United States,USD,
+VDC,Vanguard Consumer Staples ETF,etf,Consumer Staples,United States,USD,
+XWTS.DE,Xtrackers MSCI World Communication Services ETF (Acc),etf,Communication Services,World,EUR,
+ESP0.DE,VanEck Video Gaming and eSports ETF A USD,etf,Communication Services,World,EUR,
+ESPO.L,VanEck Video Gaming and eSports ETF A USD,etf,Communication Services,World,USD,
+ESPO,VanEck Video Gaming and eSports ETF,etf,Communication Services,World,USD,
+IU5C.DE,iShares S&P 500 Communication Sector ETF (Acc),etf,Communication Services,United States,EUR,
+XLC,State Street Communication Services Select Sector SPDR ETF,etf,Communication Services,United States,USD,
+KWEB.L,KraneShares CSI China Internet ETF USD,etf,Communication Services,China,USD,
+KWEB,KraneShares CSI China Internet ETF,etf,Communication Services,China,USD,
+IQQ6.DE,iShares Developed Markets Property Yield ETF (Dist),etf,Real Estate,World,EUR,
+IWDP.L,iShares Developed Markets Property Yield ETF (Dist),etf,Real Estate,World,GBp,
+VNQI,Vanguard Global ex-U.S. Real Estate ETF,etf,Real Estate,World,USD,
+REET,iShares Global REIT ETF,etf,Real Estate,World,USD,
+VNQ,Vanguard Real Estate ETF,etf,Real Estate,United States,USD,
+XLRE,State Street Real Estate Select Sector SPDR ETF,etf,Real Estate,United States,USD,
+SCHH,Schwab U.S. REIT ETF,etf,Real Estate,United States,USD,
+IUSP.L,iShares US Property Yield ETF (Dist),etf,Real Estate,United States,GBp,
+IQQP.DE,iShares European Property Yield ETF (Dist),etf,Real Estate,Europe,EUR,
+EXI5.DE,iShares STOXX Europe 600 Real Estate ETF (DE),etf,Real Estate,Europe,EUR,
+ARKK,ARK Innovation ETF,etf,Themes,World,USD,
+ARKW,ARK Next Generation Technology ETF,etf,Themes,World,USD,
+ARKG,ARK Genomic Revolution ETF,etf,Themes,World,USD,
+ARXK.DE,ARK Innovation ETF (Acc),etf,Themes,World,EUR,
+ARKX,ARK Space & Defense Innovation ETF,etf,Themes,World,USD,
+2B77.DE,iShares Ageing Population ETF (Acc),etf,Themes,World,EUR,
+2B79.DE,iShares Digitalisation ETF (Acc),etf,Themes,World,EUR,
+4GLD.DE,Xetra-Gold,etf,Commodities,World,EUR,
+EWG2.SG,EUWAX Gold II,etf,Commodities,World,EUR,
+PPFB.DE,iShares Physical Gold ETC,etf,Commodities,World,EUR,
+8PSG.DE,Invesco Physical Gold ETC,etf,Commodities,World,EUR,
+IGLN.L,iShares Physical Gold ETC,etf,Commodities,World,USD,
+SGLN.L,iShares Physical Gold ETC,etf,Commodities,World,GBp,
+SGLD.L,Invesco Physical Gold ETC,etf,Commodities,World,USD,
+PHAU.L,WisdomTree Physical Gold,etf,Commodities,World,USD,
+GBS.L,Gold Bullion Securities,etf,Commodities,World,USD,
+ISLN.L,iShares Physical Silver ETC,etf,Commodities,World,USD,
+SSLN.L,iShares Physical Silver ETC,etf,Commodities,World,GBp,
+PHAG.L,WisdomTree Physical Silver,etf,Commodities,World,USD,
+SSLV.L,Invesco Physical Silver ETC,etf,Commodities,World,USD,
+IPLT.L,iShares Physical Platinum ETC,etf,Commodities,World,USD,
+SPLT.L,iShares Physical Platinum ETC,etf,Commodities,World,GBp,
+IPDM.L,iShares Physical Palladium ETC,etf,Commodities,World,USD,
+COPA.L,WisdomTree Copper,etf,Commodities,World,USD,
+AIGI.L,WisdomTree Industrial Metals,etf,Commodities,World,USD,
+AIGC.L,WisdomTree Broad Commodities,etf,Commodities,World,USD,
+CMOD.L,Invesco Bloomberg Commodity ETF,etf,Commodities,World,USD,
+UNIC.L,Amundi Global Memory Chips ETF (Acc),etf,Information Technology,World,USD,
+IFFI.AS,iShares MSCI AC Far East ex-Japan ETF (Acc),etf,Broad market,Asia-Pacific,USD,
+SXRS.DE,iShares Diversified Commodity Swap ETF,etf,Commodities,World,EUR,
+EXXY.DE,iShares Diversified Commodity Swap ETF (DE),etf,Commodities,World,EUR,
+ICOM.L,iShares Diversified Commodity Swap ETF,etf,Commodities,World,USD,
+WCOA.L,WisdomTree Enhanced Commodity ETF (Acc),etf,Commodities,World,USD,
+CRUD.L,WisdomTree WTI Crude Oil,etf,Commodities,World,USD,
+BRNT.L,WisdomTree Brent Crude Oil,etf,Commodities,World,USD,
+NGAS.L,WisdomTree Natural Gas,etf,Commodities,World,USD,
+GLD,SPDR Gold Shares,etf,Commodities,World,USD,
+IAU,iShares Gold Trust,etf,Commodities,World,USD,
+GLDM,SPDR Gold MiniShares,etf,Commodities,World,USD,
+SLV,iShares Silver Trust,etf,Commodities,World,USD,
+SIVR,abrdn Physical Silver Shares ETF,etf,Commodities,World,USD,
+PPLT,abrdn Physical Platinum Shares ETF,etf,Commodities,World,USD,
+PALL,abrdn Physical Palladium Shares ETF,etf,Commodities,World,USD,
+CPER,"United States Copper Index Fund, LP",etf,Commodities,World,USD,
+DBC,Invesco DB Commodity Index Tracking Fund,etf,Commodities,World,USD,
+PDBC,Invesco Optimum Yield Diversified Commodity Strategy No K-1 ETF,etf,Commodities,World,USD,
+USO,"United States Oil Fund, LP",etf,Commodities,World,USD,
+UNG,"United States Natural Gas Fund, LP",etf,Commodities,World,USD,
+EUNA.DE,iShares Core Global Aggregate Bond ETF EUR Hedged (Acc),etf,Bonds,World,EUR,
+AGGH.MI,iShares Core Global Aggregate Bond ETF EUR Hedged (Acc),etf,Bonds,World,EUR,
+VAGF.DE,Vanguard Global Aggregate Bond ETF EUR Hedged (Acc),etf,Bonds,World,EUR,
+VAGP.L,Vanguard Global Aggregate Bond ETF GBP Hedged (Dist),etf,Bonds,World,GBP,
+EUNW.DE,iShares € High Yield Corp Bond ETF (Dist),etf,Bonds,World,EUR,
+IHYG.L,iShares € High Yield Corp Bond ETF (Dist),etf,Bonds,World,EUR,
+IGLO.L,iShares Global Govt Bond ETF (Dist),etf,Bonds,World,USD,
+IEAC.L,iShares Core € Corp Bond ETF (Dist),etf,Bonds,World,EUR,
+EUNH.DE,iShares Core € Govt Bond ETF (Dist),etf,Bonds,Europe,EUR,
+EUN5.DE,iShares Core € Corp Bond ETF (Dist),etf,Bonds,Europe,EUR,
+XEON.DE,Xtrackers II EUR Overnight Rate Swap ETF (Acc),etf,Bonds,Europe,EUR,
+VGEA.DE,Vanguard EUR Eurozone Government Bond ETF (Acc),etf,Bonds,Europe,EUR,
+IBCI.DE,iShares € Inflation Linked Govt Bond ETF (Acc),etf,Bonds,Europe,EUR,
+IBCM.DE,iShares € Govt Bond 7-10yr ETF (Dist),etf,Bonds,Europe,EUR,
+EXVM.DE,iShares € Germany Govt Bond 0-1yr ETF (DE),etf,Bonds,Europe,EUR,
+IS0L.DE,iShares Germany Govt Bond ETF (Dist),etf,Bonds,Europe,EUR,
+X03G.DE,Xtrackers II Germany Government Bond ETF (Acc),etf,Bonds,Europe,EUR,
+CSH2.PA,Amundi Smart Overnight Return ETF,etf,Bonds,Europe,EUR,
+IS04.DE,iShares $ Treasury Bond 20+yr ETF (Dist),etf,Bonds,United States,EUR,
+SXRM.DE,iShares $ Treasury Bd 7-10y ETF (Acc),etf,Bonds,United States,USD,
+IBTA.L,iShares $ Treasury Bond 1-3yr ETF (Acc),etf,Bonds,United States,USD,
+IDTL.L,iShares $ Treasury Bond 20+yr ETF (Dist),etf,Bonds,United States,USD,
+BND,Vanguard Total Bond Market ETF,etf,Bonds,United States,USD,
+AGG,iShares Core U.S. Aggregate Bond ETF,etf,Bonds,United States,USD,
+TLT,iShares 20+ Year Treasury Bond ETF,etf,Bonds,United States,USD,
+IEF,iShares 7-10 Year Treasury Bond ETF,etf,Bonds,United States,USD,
+SHY,iShares 1-3 Year Treasury Bond ETF,etf,Bonds,United States,USD,
+LQD,iShares iBoxx $ Investment Grade Corporate Bond ETF,etf,Bonds,United States,USD,
+HYG,iShares iBoxx $ High Yield Corporate Bond ETF,etf,Bonds,United States,USD,
+JNK,SPDR Bloomberg High Yield Bond ETF,etf,Bonds,United States,USD,
+SGOV,iShares 0-3 Month Treasury Bond ETF,etf,Bonds,United States,USD,
+BIL,SPDR Bloomberg 1-3 Month T-Bill ETF,etf,Bonds,United States,USD,
+TIP,iShares TIPS Bond ETF,etf,Bonds,United States,USD,
+MUB,iShares National Muni Bond ETF,etf,Bonds,United States,USD,
+VCIT,Vanguard Intermediate-Term Corporate Bond ETF,etf,Bonds,United States,USD,
+IUS7.DE,iShares J.P. Morgan $ EM Bond ETF (Dist),etf,Bonds,Emerging markets,EUR,
+EMB,iShares J.P. Morgan USD Emerging Markets Bond ETF,etf,Bonds,Emerging markets,USD,
+SAP,,line,,,USD,SAP.DE
+BABA,,line,,,USD,9988.HK
+BIDU,,line,,,USD,9888.HK
+JD,,line,,,USD,9618.HK
+NVO,,line,,,USD,NOVO-B.CO
+TSM,,line,,,USD,2330.TW
+UMC,,line,,,USD,2303.TW
+ASX,,line,,,USD,3711.TW
+ASML,,line,,,USD,ASML.AS
+TM,,line,,,USD,7203.T
+SONY,,line,,,USD,6758.T
+HMC,,line,,,USD,7267.T
+MUFG,,line,,,USD,8306.T
+SMFG,,line,,,USD,8316.T
+MFG,,line,,,USD,8411.T
+TAK,,line,,,USD,4502.T
+NTDOY,,line,,,USD,7974.T
+NMR,,line,,,USD,8604.T
+NVS,,line,,,USD,NOVN.SW
+UBS,,line,,,USD,UBSG.SW
+ABBNY,,line,,,USD,ABBN.SW
+LOGI,,line,,,USD,LOGN.SW
+ALC,,line,,,USD,ALC.SW
+NSRGY,,line,,,USD,NESN.SW
+AZN,,line,,,USD,AZN.L
+SHEL,,line,,,USD,SHEL.L
+BP,,line,,,USD,BP.L
+GSK,,line,,,USD,GSK.L
+UL,,line,,,USD,ULVR.L
+DEO,,line,,,USD,DGE.L
+BTI,,line,,,USD,BATS.L
+RIO,,line,,,USD,RIO.L
+BHP,,line,,,USD,BHP.AX
+HSBC,,line,,,USD,HSBA.L
+BCS,,line,,,USD,BARC.L
+LYG,,line,,,USD,LLOY.L
+NWG,,line,,,USD,NWG.L
+RELX,,line,,,USD,REL.L
+VOD,,line,,,USD,VOD.L
+NGG,,line,,,USD,NG.L
+HLN,,line,,,USD,HLN.L
+PUK,,line,,,USD,PRU.L
+IHG,,line,,,USD,IHG.L
+RYCEY,,line,,,USD,RR.L
+TTE,,line,,,USD,TTE.PA
+SNY,,line,,,USD,SAN.PA
+LVMUY,,line,,,USD,MC.PA
+STLA,,line,,,USD,STLAM.MI
+E,,line,,,USD,ENI.MI
+RACE,,line,,,USD,RACE.MI
+ERIC,,line,,,USD,ERIC-B.ST
+NOK,,line,,,USD,NOKIA.HE
+PHG,,line,,,USD,PHIA.AS
+ING,,line,,,USD,INGA.AS
+PROSY,,line,,,USD,PRX.AS
+ADYEY,,line,,,USD,ADYEN.AS
+BBVA,,line,,,USD,BBVA.MC
+EQNR,,line,,,USD,EQNR.OL
+DB,,line,,,USD,DBK.DE
+SIEGY,,line,,,USD,SIE.DE
+ALIZY,,line,,,USD,ALV.DE
+BAYRY,,line,,,USD,BAYN.DE
+VWAGY,,line,,,USD,VOW3.DE
+DTEGY,,line,,,USD,DTE.DE
+ADDYY,,line,,,USD,ADS.DE
+INFY,,line,,,USD,INFY.NS
+HDB,,line,,,USD,HDFCBANK.NS
+IBN,,line,,,USD,ICICIBANK.NS
+WIT,,line,,,USD,WIPRO.NS
+VALE,,line,,,USD,VALE3.SA
+PBR,,line,,,USD,PETR3.SA
+ITUB,,line,,,USD,ITUB4.SA
+BBD,,line,,,USD,BBDC4.SA
+ABEV,,line,,,USD,ABEV3.SA
+EMBJ,,line,,,USD,EMBJ3.SA
+GGB,,line,,,USD,GGBR4.SA
+SUZ,,line,,,USD,SUZB3.SA
+AMX,,line,,,USD,AMXB.MX
+FMX,,line,,,USD,FEMSAUBD.MX
+CX,,line,,,USD,CEMEXCPO.MX
+SQM,,line,,,USD,SQM-B.SN
+NIO,,line,,,USD,9866.HK
+XPEV,,line,,,USD,9868.HK
+LI,,line,,,USD,2015.HK
+TCEHY,,line,,,USD,0700.HK
+NTES,,line,,,USD,9999.HK
+BILI,,line,,,USD,9626.HK
+TCOM,,line,,,USD,9961.HK
+BEKE,,line,,,USD,2423.HK
+ZTO,,line,,,USD,2057.HK
+TME,,line,,,USD,1698.HK
+HTHT,,line,,,USD,1179.HK
+BYDDY,,line,,,USD,1211.HK
+XIACY,,line,,,USD,1810.HK
+MPNGY,,line,,,USD,3690.HK
+KB,,line,,,USD,105560.KS
+SHG,,line,,,USD,055550.KS
+PKX,,line,,,USD,005490.KS
+SKM,,line,,,USD,017670.KS
+KEP,,line,,,USD,015760.KS
+LPL,,line,,,USD,034220.KS
+GFI,,line,,,USD,GFI.JO
+HMY,,line,,,USD,HAR.JO
+AU,,line,,,USD,ANG.JO
+SBSW,,line,,,USD,SSW.JO
+CCJ,,line,,,USD,CCO.TO
+SHOP,,line,,,USD,SHOP.TO
+ENB,,line,,,USD,ENB.TO
+CNQ,,line,,,USD,CNQ.TO
+SU,,line,,,USD,SU.TO
+TD,,line,,,USD,TD.TO
+RY,,line,,,USD,RY.TO
+BNS,,line,,,USD,BNS.TO
+BMO,,line,,,USD,BMO.TO
+CM,,line,,,USD,CM.TO
+CP,,line,,,USD,CP.TO
+CNI,,line,,,USD,CNR.TO
+TRP,,line,,,USD,TRP.TO
+BCE,,line,,,USD,BCE.TO
+AEM,,line,,,USD,AEM.TO
+B,,line,,,USD,ABX.TO
+WPM,,line,,,USD,WPM.TO
+FNV,,line,,,USD,FNV.TO
+TRI,,line,,,USD,TRI.TO
+MGA,,line,,,USD,MG.TO
+NTR,,line,,,USD,NTR.TO
+TECK,,line,,,USD,TECK-B.TO
+KGC,,line,,,USD,K.TO
+BN,,line,,,USD,BN.TO
+BAM,,line,,,USD,BAM.TO
+MFC,,line,,,USD,MFC.TO
+SLF,,line,,,USD,SLF.TO
+CVE,,line,,,USD,CVE.TO
+PAAS,,line,,,USD,PAAS.TO
+GIB,,line,,,USD,GIB-A.TO
+QSR,,line,,,USD,QSR.TO
+TFII,,line,,,USD,TFII.TO
+CLS,,line,,,USD,CLS.TO
+BB,,line,,,USD,BB.TO
+NXE,,line,,,USD,NXE.TO
+DNN,,line,,,USD,DML.TO
+NVD.DE,,line,,,EUR,NVDA
+APC.DE,,line,,,EUR,AAPL
+MSF.DE,,line,,,EUR,MSFT
+AMZ.DE,,line,,,EUR,AMZN
+ABEA.DE,,line,,,EUR,GOOGL
+ABEC.DE,,line,,,EUR,GOOG
+FB2A.DE,,line,,,EUR,META
+TL0.DE,,line,,,EUR,TSLA
+PTX.DE,,line,,,EUR,PLTR
+AMD.DE,,line,,,EUR,AMD
+NFC.DE,,line,,,EUR,NFLX
+BRYN.DE,,line,,,EUR,BRK-B
+CCC3.DE,,line,,,EUR,KO
+PEP.DE,,line,,,EUR,PEP
+MDO.DE,,line,,,EUR,MCD
+WDP.DE,,line,,,EUR,DIS
+3V64.DE,,line,,,EUR,V
+M4I.DE,,line,,,EUR,MA
+CMC.DE,,line,,,EUR,JPM
+UNH.DE,,line,,,EUR,UNH
+PRG.DE,,line,,,EUR,PG
+JNJ.DE,,line,,,EUR,JNJ
+INL.DE,,line,,,EUR,INTC
+CIS.DE,,line,,,EUR,CSCO
+2PP.DE,,line,,,EUR,PYPL
+ADB.DE,,line,,,EUR,ADBE
+FOO.DE,,line,,,EUR,CRM
+ORC.DE,,line,,,EUR,ORCL
+1YD.DE,,line,,,EUR,AVGO
+MTE.DE,,line,,,EUR,MU
+QCI.DE,,line,,,EUR,QCOM
+BCO.DE,,line,,,EUR,BA
+639.DE,,line,,,EUR,SPOT
+UT8.DE,,line,,,EUR,UBER
+CTO.DE,,line,,,EUR,COST
+WMT.DE,,line,,,EUR,WMT
+HDI.DE,,line,,,EUR,HD
+ABJ.DE,,line,,,EUR,ABBV
+LLY.DE,,line,,,EUR,LLY
+PFE.DE,,line,,,EUR,PFE
+0QF.DE,,line,,,EUR,MRNA
+9MW.DE,,line,,,EUR,MRVL
+1QZ.DE,,line,,,EUR,COIN
+RHHBY,,line,,,USD,RO.SW
+EDU,,line,,,USD,9901.HK
+GDS,,line,,,USD,9698.HK
+KC,,line,,,USD,3896.HK
+MNSO,,line,,,USD,9896.HK
+UUUU,,line,,,USD,EFR.TO
+SE,Sea Limited,stock,Consumer Discretionary,SG,USD,
+LUNR,"Intuitive Machines, Inc.",stock,Industrials,US,USD,
+RDW,Redwire Corporation,stock,Industrials,US,USD,
+BKSY,BlackSky Technology Inc.,stock,Industrials,US,USD,
+QUBT,Quantum Computing Inc.,stock,Information Technology,US,USD,
+ARQQ,Arqit Quantum Inc.,stock,Information Technology,GB,USD,
+BBAI,"BigBear.ai Holdings, Inc.",stock,Information Technology,US,USD,
+AI,"C3.ai, Inc.",stock,Information Technology,US,USD,
+OPEN,Opendoor Technologies Inc.,stock,Real Estate,US,USD,
+BTBT,"Bit Digital, Inc.",stock,Financials,US,USD,
+HIVE,HIVE Digital Technologies Ltd.,stock,Financials,CA,USD,
+NNE,NANO Nuclear Energy Inc.,stock,Industrials,US,USD,
+LEU,Centrus Energy Corp.,stock,Energy,US,USD,
+URG,Ur-Energy Inc.,stock,Energy,US,USD,
+LTBR,Lightbridge Corporation,stock,Energy,US,USD,
+FCEL,"FuelCell Energy, Inc.",stock,Industrials,US,USD,
+BLDP,Ballard Power Systems Inc.,stock,Industrials,CA,USD,
+CHPT,"ChargePoint Holdings, Inc.",stock,Industrials,US,USD,
+BLNK,Blink Energy Co.,stock,Industrials,US,USD,
+ENVX,Enovix Corporation,stock,Industrials,US,USD,
+EOSE,"Eos Energy Enterprises, Inc.",stock,Industrials,US,USD,
+FLNC,"Fluence Energy, Inc.",stock,Industrials,US,USD,
+STEM,"Stem, Inc.",stock,Industrials,US,USD,
+SEDG,"SolarEdge Technologies, Inc.",stock,Information Technology,IL,USD,
+ARRY,"Array Technologies, Inc.",stock,Industrials,US,USD,
+SHLS,"Shoals Technologies Group, Inc.",stock,Industrials,US,USD,
+TLRY,"Tilray Brands, Inc.",stock,Health Care,CA,USD,
+CGC,Canopy Growth Corporation,stock,Health Care,CA,USD,
+ACB,Aurora Cannabis Inc.,stock,Health Care,CA,USD,
+CRON,Cronos Group Inc.,stock,Health Care,CA,USD,
+SNDL,SNDL Inc.,stock,Consumer Staples,CA,USD,
+OGI,Organigram Global Inc.,stock,Health Care,CA,USD,
+HITI,High Tide Inc.,stock,Consumer Staples,CA,USD,
+CURLF,"Curaleaf Holdings, Inc.",stock,Health Care,US,USD,
+GTBIF,Green Thumb Industries Inc.,stock,Health Care,US,USD,
+CGEN,Compugen Ltd.,stock,Health Care,IL,USD,
+NUMIF,Numinus Wellness Inc.,stock,Health Care,CA,USD,
+CMPS,COMPASS Pathways plc,stock,Health Care,GB,USD,
+CERS,Cerus Corporation,stock,Health Care,US,USD,
+NTLA,"Intellia Therapeutics, Inc.",stock,Health Care,US,USD,
+EDIT,"Editas Medicine, Inc.",stock,Health Care,US,USD,
+PACB,"Pacific Biosciences of California, Inc.",stock,Health Care,US,USD,
+NVAX,"Novavax, Inc.",stock,Health Care,US,USD,
+BNTX,BioNTech SE,stock,Health Care,DE,USD,
+OCGN,"Ocugen, Inc.",stock,Health Care,US,USD,
+INO,"Inovio Pharmaceuticals, Inc.",stock,Health Care,US,USD,
+ALT,"Altimmune, Inc.",stock,Health Care,US,USD,
+WVE,"Wave Life Sciences, Inc.",stock,Health Care,SG,USD,
+IOVA,"Iovance Biotherapeutics, Inc.",stock,Health Care,US,USD,
+AGEN,Agenus Inc.,stock,Health Care,US,USD,
+AMC,"AMC Entertainment Holdings, Inc.",stock,Communication Services,US,USD,
+KOSS,Koss Corporation,stock,Consumer Discretionary,US,USD,
+SPCE,"Virgin Galactic Holdings, Inc.",stock,Industrials,US,USD,
+WKHS,"Workhorse Group, Inc.",stock,Industrials,US,USD,
+HYLN,Hyliion Holdings Corp.,stock,Industrials,US,USD,
+PSNY,Polestar Automotive Holding UK PLC,stock,Consumer Discretionary,SE,USD,
+VFS,VinFast Auto Ltd.,stock,Consumer Discretionary,VN,USD,
+FUTU,Futu Holdings Limited,stock,Financials,HK,USD,
+TIGR,UP Fintech Holding Limited,stock,Financials,CN,USD,
+UPWK,Upwork Inc.,stock,Industrials,US,USD,
+FVRR,Fiverr International Ltd.,stock,Industrials,IL,USD,
+SNAP,Snap Inc.,stock,Communication Services,US,USD,
+BMBL,Bumble Inc.,stock,Communication Services,US,USD,
+BYND,"Beyond Meat, Inc.",stock,Consumer Staples,US,USD,
+OTLY,Oatly Group AB (publ),stock,Consumer Staples,SE,USD,
+INTR,"Inter & Co, Inc.",stock,Financials,BR,USD,
+NVTS,Navitas Semiconductor Corporation,stock,Information Technology,US,USD,
+WOLF,"Wolfspeed, Inc.",stock,Information Technology,US,USD,
+AEHR,"Aehr Test Systems, Inc.",stock,Information Technology,US,USD,
+INDI,"indie Semiconductor, Inc.",stock,Information Technology,US,USD,
+OUST,"Ouster, Inc.",stock,Information Technology,US,USD,
+MVIS,"MicroVision, Inc.",stock,Information Technology,US,USD,
+AEVA,"Aeva Technologies, Inc.",stock,Information Technology,US,USD,
+KULR,"KULR Technology Group, Inc.",stock,Information Technology,US,USD,
+LAES,SEALSQ Corp,stock,Information Technology,CH,USD,
+SERV,Serve Robotics Inc.,stock,Industrials,US,USD,
+RR,Richtech Robotics Inc.,stock,Industrials,US,USD,
+RZLV,Rezolve AI PLC,stock,Information Technology,GB,USD,
+ADUR,Aduro Clean Technologies Inc.,stock,Materials,CA,USD,
+DAVE,Dave Inc.,stock,Financials,US,USD,
+ROOT,"Root, Inc.",stock,Financials,US,USD,
+CLOV,"Clover Health Investments, Corp.",stock,Health Care,US,USD,
+DNA,"Ginkgo Bioworks Holdings, Inc.",stock,Materials,US,USD,
+TDOC,"Teladoc Health, Inc.",stock,Health Care,US,USD,
+JMIA,Jumia Technologies AG,stock,Consumer Discretionary,DE,USD,
+GRRR,Gorilla Technology Group Inc.,stock,Information Technology,GB,USD,
+FUBO,FuboTV Inc.,stock,Communication Services,US,USD,
+RUM,RUM Group Inc.,stock,Communication Services,US,USD,
+USAR,"USA Rare Earth, Inc.",stock,Materials,US,USD,
+TMC,TMC the metals company Inc.,stock,Materials,CA,USD,
+NB,NioCorp Developments Ltd.,stock,Materials,US,USD,
+LAC,Lithium Americas Corp.,stock,Materials,CA,USD,
+SGML,Sigma Lithium Corporation,stock,Materials,BR,USD,
+HUYA,HUYA Inc.,stock,Communication Services,CN,USD,
+DOYU,DouYu International Holdings Limited,stock,Communication Services,CN,USD,
+ZH,Zhihu Inc.,stock,Communication Services,CN,USD,
+LKNCY,Luckin Coffee Inc.,stock,Consumer Discretionary,CN,USD,
+LX,LexinFintech Holdings Ltd.,stock,Financials,CN,USD,
+SFQ.DE,SAF-Holland SE,stock,Industrials,DE,EUR,
+F3C.DE,SFC Energy AG,stock,Industrials,DE,EUR,
+VH2.DE,Friedrich Vorwerk Group SE,stock,Industrials,DE,EUR,
+2GB.DE,2G Energy AG,stock,Industrials,DE,EUR,
+CEC.DE,Ceconomy AG,stock,Consumer Discretionary,DE,EUR,
+CWC.DE,CEWE Stiftung & Co. KGaA,stock,Industrials,DE,EUR,
+TPE.DE,PVA TePla AG,stock,Information Technology,DE,EUR,
+PAH3.DE,Porsche Automobil Holding SE,stock,Consumer Discretionary,DE,EUR,
+P911.DE,Dr. Ing. h.c. F. Porsche AG,stock,Consumer Discretionary,DE,EUR,
+STM.DE,Stabilus SE,stock,Industrials,DE,EUR,
+OHB.DE,OHB SE,stock,Industrials,DE,EUR,
+MBB.DE,MBB SE,stock,Industrials,DE,EUR,
+YSN.DE,secunet Security Networks AG,stock,Information Technology,DE,EUR,
+BVB.DE,Borussia Dortmund GmbH & Co. KGaA,stock,Communication Services,DE,EUR,
+HABA.DE,Hamborner REIT AG,stock,Real Estate,DE,EUR,

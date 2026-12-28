@@ -18,7 +18,10 @@ def test_demo_run_writes_one_detail_file_per_stock(tmp_path):
     assert run.main(["--demo", "--out", str(out)]) == 0
     data = run.read_latest(str(out / "latest.json"))
     files = sorted(os.listdir(out / "detail"))
-    assert len(files) == len(data["rows"]) == data["meta"]["n_detail"] and files[0] == "DEMO01.json"
+    more = json.loads((out / "funds.json").read_text(encoding="utf-8"))["rows"]              # ETFs und Zweitnotierungen haben Zeitreihen, stehen aber nicht in der Tabelle
+    assert [(r["ticker"], r["kind"], r.get("main")) for r in more] == [("DEMOETF1", "etf", None), ("DEMOETF2", "etf", None), ("DEMO01.L", "line", "DEMO01")]
+    assert not {r["ticker"] for r in more} & {r["ticker"] for r in data["rows"]}
+    assert files == sorted(r["ticker"] + ".json" for r in data["rows"] + more) and data["meta"]["n_detail"] == len(data["rows"])
     assert all("_series" not in r and "_hist" not in r for r in data["rows"])      # Zeitreihen stehen nicht in der Tabelle
     det = json.loads((out / "detail" / "DEMO01.json").read_text(encoding="utf-8"))
     for tf, most in (("w", 530), ("d", 380)):

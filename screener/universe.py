@@ -1,4 +1,5 @@
-"""Die Aktienliste des Screeners: S&P 500 und die Bestände zweier Vanguard-Fonds (FTSE All-World und FTSE Global All Cap)."""
+"""Die Aktienliste des Screeners: S&P 500, die Bestände zweier Vanguard-Fonds (FTSE All-World und FTSE Global All Cap) und
+eine von Hand gepflegte Ergänzung (data/universe/extra.csv) mit ETFs, Zweitnotierungen und Aktien außerhalb dieser Listen."""
 from __future__ import annotations
 
 import io
@@ -102,6 +103,33 @@ def load_etf(path: str, funds: str = "W") -> pd.DataFrame | None:
     return df.drop_duplicates("ticker").reset_index(drop=True)
 
 
+KINDS = ("etf", "line", "stock")
+
+
+def load_extra(path: str) -> pd.DataFrame:
+    """Die von Hand gepflegte Ergänzung, eine Zeile je Kürzel. Spalte `kind`:
+
+    stock = Aktie außerhalb der Listen (`region` = Land), wird gerechnet wie jede andere.
+    etf   = ETF oder ETC (`region` und `sector` in Worten, wie sie im Portfolio stehen), nur Kurse.
+    line  = zweite Notierung einer Aktie, die schon in den Listen steht (`main` = deren Kürzel), nur Kurse.
+    """
+    cols = ["ticker", "name", "kind", "sector", "region", "cur", "main"]
+    if not path or not os.path.exists(path):
+        return pd.DataFrame(columns=cols)
+    df = pd.read_csv(path, dtype=str, keep_default_na=False)
+    return df[df["kind"].isin(KINDS)][cols].drop_duplicates("ticker").reset_index(drop=True)
+
+
+def add_stocks(uni: pd.DataFrame, extra: pd.DataFrame) -> pd.DataFrame:
+    """Hängt die Aktien der Ergänzung an, Kennbuchstabe X. Steht eine inzwischen in einer der Listen, gilt deren Zeile."""
+    new = extra[(extra["kind"] == "stock") & ~extra["ticker"].isin(set(uni["ticker"]))]
+    if not len(new):
+        return uni
+    rows = pd.DataFrame({"symbol": new["ticker"], "name": new["name"], "sector": new["sector"], "sub_industry": "", "cik": float("nan"), "added": "",
+                         "ticker": new["ticker"], "country": new["region"], "weight": float("nan"), "isin": "", "idx": "X", "peer": ""})
+    return pd.concat([uni, rows[list(uni.columns)]], ignore_index=True)
+
+
 def peer_groups(sp: pd.DataFrame, in_etf: dict) -> list[str]:
     """Vergleichsgruppe je S&P-500-Aktie, in derselben Einteilung wie die ETF-Titel.
 
@@ -124,7 +152,7 @@ def merge(sp: pd.DataFrame | None, etf: pd.DataFrame | None) -> pd.DataFrame:
     """Vereinigt beide Listen: zuerst die Aktien des S&P 500, dann die übrigen Fondstitel nach Gewicht.
 
     `idx` nennt die Zugehörigkeit, ein Buchstabe je Liste: S = S&P 500, W = Vanguard FTSE All-World,
-    A = Vanguard FTSE Global All Cap. »SWA« steht also in allen dreien. Das Gewicht einer S&P-Aktie kommt nur aus dem
+    A = Vanguard FTSE Global All Cap (X = nur in der Ergänzung, siehe add_stocks). »SWA« steht also in allen dreien. Das Gewicht einer S&P-Aktie kommt nur aus dem
     All-World-ETF: Gewichte zweier Fonds wären nicht vergleichbar (siehe macro.top10).
     """
     cols = ["symbol", "name", "sector", "sub_industry", "cik", "added", "ticker", "country", "weight", "isin", "idx", "peer"]
@@ -162,7 +190,7 @@ def merge(sp: pd.DataFrame | None, etf: pd.DataFrame | None) -> pd.DataFrame:
 
 def load(cfg: dict, offline: bool = False) -> pd.DataFrame:
     """Die Aktien, die der Screener rechnet, laut `universe.sources`: sp500 = S&P 500, etf = Bestände des
-    FTSE-All-World-ETF, allcap = Bestände des FTSE-Global-All-Cap-Fonds, in beliebiger Kombination."""
+    FTSE-All-World-ETF, allcap = Bestände des FTSE-Global-All-Cap-Fonds, extra = Aktien der Ergänzung, in beliebiger Kombination."""
     uc = cfg["universe"]
     sources = [str(x).lower() for x in (uc.get("sources") or ["sp500"])]
     funds = "".join(f for s, f in FUND_OF_SOURCE.items() if s in sources)
@@ -172,4 +200,5 @@ def load(cfg: dict, offline: bool = False) -> pd.DataFrame:
         log.warning("Die ETF-Aktienliste fehlt noch (%s). Der Lauf nimmt nur den S&P 500.", uc.get("etf"))
         if sp is None:
             sp = load_sp500(cfg, offline)
-    return merge(sp, etf)
+    uni = merge(sp, etf)
+    return add_stocks(uni, load_extra(uc.get("extra", ""))) if "extra" in sources else uni
