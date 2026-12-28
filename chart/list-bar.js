@@ -25,6 +25,9 @@ export function listFor(lists, chosen, ticker, switched) {
     return lists.find(has) ?? own ?? lists.find((l) => l.items.length) ?? null;
 }
 
+/** Die Aktie, zu der ein Wechsel in diese Liste springt, oder null: Die gezeigte steht schon darin, oder die Liste ist leer. */
+export const firstOf = (list, ticker) => (!list?.items.length || list.items.some((w) => w.symbol === ticker) ? null : list.items[0].symbol);
+
 /**
  * all: () => Listen aus lists.js. goTo: zur Aktie wechseln. toChart: Ticker des Screeners in den des Charts.
  * change: Tagesveränderung einer Aktie oder null, darf fehlen. Rückgabe: { show(ticker), step(n), use(id) }.
@@ -37,7 +40,7 @@ export function mountListBar({ all, goTo, toChart, change }) {
 
     const name = el('span', {});
     const pick = el('button', { type: 'button', className: 'cs-pick', 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: 'Choose a list', onclick: () => menu(pick, groups().map((l) => ({
-        label: l.title, detail: String(l.items.length), on: l === list || l.id === list?.id, run: () => use(l.id),
+        label: l.title, detail: String(l.items.length), on: l === list || l.id === list?.id, run: () => open(l.id),
     }))) }, name, icon('runter'));
     const arrow = (n, label, sign, key) => el('button', { type: 'button', className: 'cs-step', 'aria-label': label, title: `${label} (${key})`, onclick: () => step(n) }, icon(sign));
     const before = arrow(-1, 'Previous stock', 'zurueck', 'Shift+Space');
@@ -81,6 +84,12 @@ export function mountListBar({ all, goTo, toChart, change }) {
         chosen = id;
         try { localStorage.setItem(KEY, id); } catch { /* dann eben nur bis zum Neuladen */ }
         paint(true);
+    }
+    /** Liste aus dem Menü: Steht die gezeigte Aktie nicht darin, geht es mit der ersten der neuen Liste weiter. */
+    function open(id) {
+        use(id);
+        const first = firstOf(list, ticker);
+        if (first) goTo(first);
     }
     /** Weiter oder zurück in der Liste. Steht die Aktie nicht darin, geht es vorn oder hinten los. */
     function step(n) {

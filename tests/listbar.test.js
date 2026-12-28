@@ -29,3 +29,11 @@ test('ohne gültige Wahl gilt die Liste mit der Aktie, sonst die erste mit Inhal
   assert.equal(listFor(LISTS, '', 'KO', false).id, 'value');
   assert.equal(listFor([list('owned')], '', 'KO', true), null);
 });
+
+test('der Wechsel in eine Liste ohne die gezeigte Aktie springt zu ihrer ersten', async () => {
+  const { firstOf } = await load();
+  assert.equal(firstOf(LISTS[3], 'ADBE'), 'TSLA');
+  assert.equal(firstOf(LISTS[3], 'SNDK'), null);
+  assert.equal(firstOf(LISTS[2], 'ADBE'), null);
+  assert.equal(firstOf(null, 'ADBE'), null);
+});

@@ -130,7 +130,7 @@ Eintrag in `HIDDEN` streichen. Alte Links führen so lange zu *Macro* und *Signa
 - **Durch eine Liste blättern**: Wer eine Aktie aus einer Liste, einer Suche oder den Kandidaten öffnet, geht mit den beiden
   Knöpfen am unteren Rand (am Rechner oben) oder mit den Pfeiltasten zur vorigen und nächsten Aktie. In der Mitte stehen Name
   und Position, dort springt man auch direkt zu einer Aktie oder in eine andere Liste. Im Chart macht das die Leiste über
-  den Kerzen; am Rechner blättert die Leertaste weiter, mit Umschalt zurück.
+  den Kerzen, eine andere Liste beginnt dort mit ihrer ersten Aktie; am Rechner blättert die Leertaste weiter, mit Umschalt zurück.
 - **Konto** (nur wenn [eingerichtet](#anmeldung-mit-google-einrichten)): Mit einem Google-Konto sind Suchen, Listen, Trades und
   die zuletzt benutzten Filter auf jedem Gerät da. Beim ersten Anmelden kommt mit, was schon im Browser liegt. Ohne
   Verbindung arbeitet die Seite weiter und gleicht später ab. Beim Abmelden verschwinden die Daten aus dem Browser und
