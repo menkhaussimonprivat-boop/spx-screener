@@ -3,7 +3,9 @@
 
    Der Streuungswert vergleicht zwei Schwankungen aus Wochenrenditen: die des Portfolios und die, die es hätte, wenn sich alle Aktien
    im Gleichschritt bewegten (Summe der gewichteten Einzelschwankungen). 0 = Gleichschritt, 100 = die Ausschläge heben sich ganz auf.
-   n gleich große, gleich schwankende und voneinander unabhängige Aktien ergeben 1 − 1/n. Daraus folgt umgekehrt die Zahl unabhängiger Aktien. */
+   n gleich große, gleich schwankende und voneinander unabhängige Aktien ergeben 1 − 1/n. Daraus folgt umgekehrt die Zahl unabhängiger Aktien.
+   Ein ETF streut schon in sich. In die Summe der Einzelschwankungen geht er deshalb mit der üblichen Schwankung der Aktien ein, aus denen er
+   besteht (inner aus screener/funds.py), sonst sähe ein Welt-ETF aus wie eine einzelne, besonders ruhige Aktie. */
 (function (root, factory) {
   var node = typeof module === 'object' && module.exports;
   var api = factory(node ? require('./logic.js') : root.ScreenerLogic, node ? require('./trades.js') : root.ScreenerTrades,
@@ -30,20 +32,25 @@
   /* ── Bestand ── */
   /* Zwei Zeilen der Quellen nennen denselben Sektor anders als alle übrigen. */
   var SECTOR = { Healthcare: 'Health Care', 'Financial Services': 'Financials' };
+  function isFund(row) { return !!row && row.kind === 'etf'; }
+  /* Sammelbegriffe der ETFs sind keine Branche: Viel davon ist kein Klumpen, sondern das Gegenteil. */
+  var MIXED = { 'Broad market': 1, Themes: 1, Bonds: 1, Commodities: 1 };
   function sectorOf(row) { return SECTOR[row.sector] || row.sector || 'Unknown'; }
   /* Sitz des Unternehmens. Fehlt er, gilt das Land der Börse. */
   function countryOf(row) { return row.country || (L.ctryOf(row) === 'US' ? 'United States' : L.countryName(L.ctryOf(row))) || 'Unknown'; }
 
   /* Offene Positionen je Unternehmen, über Währungen und Zweitnotierungen hinweg zusammengezählt.
-     ctx = { rowOf, usd }. blind: Positionen ohne Kurs, sie zählen nirgends mit. */
-  function build(trades, ctx) {
-    var by = Object.create(null), blind = [], byCur = Object.create(null), total = 0;
+     ctx = { rowOf, usd }. blind: Positionen ohne Kurs, sie zählen nirgends mit. stocksOnly lässt ETFs weg, funds zählt sie in jedem Fall. */
+  function build(trades, ctx, stocksOnly) {
+    var by = Object.create(null), blind = [], byCur = Object.create(null), total = 0, funds = Object.create(null);
     T.evaluate(trades).positions.forEach(function (p) {
       if (!(p.menge > 0)) return;
-      var row = ctx.rowOf(p.symbol), q = D.priceIn(row, 'USD', ctx.usd), key = T.family(p.symbol)[0], x;
+      var row = ctx.rowOf(p.symbol), q = D.priceIn(row, 'USD', ctx.usd), key, x;
+      if (row && row.main) row = ctx.rowOf(row.main) || row;                                          /* Kurs der eigenen Notierung, alles andere von der Heimatbörse */
+      key = row && row.main ? row.main : T.family(row ? L.yahooSymbol(row.ticker) : p.symbol)[0];
+      if (isFund(row)) { funds[key] = 1; if (stocksOnly) return; }
       if (!q) { if (blind.indexOf(p.symbol) < 0) blind.push(p.symbol); return; }
       x = by[key] = by[key] || { key: key, row: row, name: row.name || p.name || p.symbol, sector: sectorOf(row), country: countryOf(row), usd: 0 };
-      if (p.symbol === key) x.row = row;
       x.usd += p.menge * q.price;
       total += p.menge * q.price;
       var c = D.unit(p.waehrung)[0];
@@ -51,9 +58,9 @@
     });
     /* Gezeigt wird in der Währung, in der am meisten gekauft wurde: So denkt der Nutzer. */
     var cur = Object.keys(byCur).filter(function (c) { return ctx.usd[c] > 0; }).sort(function (a, b) { return byCur[b] - byCur[a]; })[0] || 'USD', rate = ctx.usd[cur] || 1;
-    var items = Object.keys(by).map(function (k) { var x = by[k]; return { key: x.key, ticker: x.row.ticker, name: x.name, row: x.row, sector: x.sector, country: x.country, value: x.usd / rate, w: x.usd / total }; });
+    var items = Object.keys(by).map(function (k) { var x = by[k]; return { key: x.key, ticker: x.row.ticker, name: x.name, row: x.row, sector: x.sector, country: x.country, value: x.usd / rate, w: x.usd / total, fund: isFund(x.row), inner: isFund(x.row) && x.row.inner || 0 }; });
     items.sort(function (a, b) { return b.w - a.w || (a.ticker < b.ticker ? -1 : 1); });
-    return { cur: cur, total: total / rate, items: items, blind: blind };
+    return { cur: cur, total: total / rate, items: items, blind: blind, funds: Object.keys(funds).length };
   }
 
   /* Anteile nach Aktie, Sektor oder Land, die größten zuerst. */
@@ -102,8 +109,9 @@
     m = v.reduce(function (s, x) { return s + x; }, 0) / v.length;
     return Math.sqrt(v.reduce(function (s, x) { return s + (x - m) * (x - m); }, 0) / (v.length - 1));
   }
-  /* returns: je Aktie die Wochenrenditen. use = Stellen der Aktien, mit denen sich rechnen lässt, sd und r beziehen sich auf alle Stellen. */
-  function relate(returns) {
+  /* returns: je Aktie die Wochenrenditen. use = Stellen der Aktien, mit denen sich rechnen lässt, sd und r beziehen sich auf alle Stellen.
+     inner: je Stelle die übliche Schwankung der Aktien in einem ETF, 0 bei Aktien. top ist die Schwankung, die ohne jede Streuung zählt. */
+  function relate(returns, inner) {
     var last = 0;
     returns.forEach(function (a) { for (var k in a) if (+k > last) last = +k; });
     var from = last - WEEKS, sd = returns.map(function (a) { return deviation(a, from); }), r = returns.map(function () { return []; }), use = [];
@@ -116,14 +124,14 @@
       r[i][i] = 1;
       use.push(i);
     });
-    return { use: use, sd: sd, r: r };
+    return { use: use, sd: sd, r: r, top: sd.map(function (s, i) { return Math.max(s, inner && inner[i] || 0); }) };
   }
 
   /* ── Streuungswert ── w: Gewichte für dieselben Stellen wie in rel, sie müssen sich nicht zu 1 summieren. */
   function risk(w, rel) {
     var top = 0, sum = 0, pairs = 0, avg = 0;
     rel.use.forEach(function (i) {
-      top += w[i] * rel.sd[i];
+      top += w[i] * (rel.top || rel.sd)[i];
       rel.use.forEach(function (j) {
         sum += w[i] * w[j] * rel.sd[i] * rel.sd[j] * rel.r[i][j];
         if (j < i) { pairs += w[i] * w[j]; avg += w[i] * w[j] * rel.r[i][j]; }
@@ -134,17 +142,18 @@
   }
   var BANDS = [[75, 'Broadly diversified', 'Much of the ups and downs of single stocks cancels out.'],
     [60, 'Well diversified', 'A good part of the ups and downs of single stocks cancels out.'],
-    [40, 'Moderately diversified', 'Some of the ups and downs cancel out, but your stocks still share many of their moves.'],
-    [-1, 'Concentrated', 'Your stocks mostly move together. When one falls, the others tend to fall too.']];
+    [40, 'Moderately diversified', 'Some of the ups and downs cancel out, but your holdings still share many of their moves.'],
+    [-1, 'Concentrated', 'Your holdings mostly move together. When one falls, the others tend to fall too.']];
   function band(score) { return BANDS.filter(function (b) { return score >= b[0]; })[0]; }
 
   /* Der Wert kennt nur die Kurse. Steckt viel in einer Aktie, einem Sektor oder einem Land, kann ein einzelnes Ereignis alles davon treffen, auch wenn die Kurse
      bisher auseinanderliefen. Die Schwelle für Länder liegt hoch, weil schon der Weltmarkt zu gut 60 % aus US-Aktien besteht. */
   var LIMITS = [0.25, 0.4, 0.75];
-  function heavy(list) { return list.filter(function (x, i) { return x.w >= LIMITS[i]; }).map(function (x) { return share(x.w) + ' in ' + (x.label === 'United States' || x.label === 'United Kingdom' ? 'the ' : '') + x.label; }); }
+  function heavy(list) { return list.filter(function (x, i) { return x && x.w >= LIMITS[i]; }).map(function (x) { return share(x.w) + ' in ' + (x.label === 'United States' || x.label === 'United Kingdom' ? 'the ' : '') + x.label; }); }
   function join(list) { return list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]; }
 
   function weights(p) { return p.items.map(function (x) { return x.w; }); }
+  function inners(items) { return items.map(function (x) { return x.inner || 0; }); }
   function most(p, dim, w) {
     var by = Object.create(null), best = null;
     p.forEach(function (x, i) { by[x[dim]] = (by[x[dim]] || 0) + w[i]; });
@@ -158,12 +167,12 @@
      Einem breit gestreuten Portfolio kann keine einzelne Aktie mehr viel geben, und ein großer Kauf verschiebt immer etwas.
      Die Kurse sind aber nur die eine Hälfte: Wächst dabei ein Klumpen (lump) weiter, eine Aktie ab 25 % oder ein Sektor ab 40 %, heißt es nie „streut“. */
   function check(p, returns, row, own, x) {
-    var key = T.family(row.ticker)[0], at = -1, items = p.items.slice(), rets = returns.slice();
+    var key = T.family(L.yahooSymbol(row.ticker))[0], at = -1, items = p.items.slice(), rets = returns.slice();
     items.forEach(function (it, i) { if (it.key === key || it.ticker === row.ticker) at = i; });
     var held = at >= 0 ? items[at].w : 0;
-    if (at < 0) { at = items.length; items.push({ key: key, ticker: row.ticker, name: row.name, sector: sectorOf(row), country: countryOf(row), w: 0 }); rets.push(own); }
-    var a = items.map(function (it) { return it.w; }), b = a.map(function (w, i) { return w * (1 - x) + (i === at ? x : 0); }), rel = relate(rets);
-    var out = { ticker: row.ticker, name: row.name, held: held, share: b[at], x: x, amount: x / (1 - x) * p.total, sector: items[at].sector, country: items[at].country, verdict: null };
+    if (at < 0) { at = items.length; items.push({ key: key, ticker: row.ticker, name: row.name, sector: sectorOf(row), country: countryOf(row), w: 0, fund: isFund(row), inner: isFund(row) && row.inner || 0 }); rets.push(own); }
+    var a = items.map(function (it) { return it.w; }), b = a.map(function (w, i) { return w * (1 - x) + (i === at ? x : 0); }), rel = relate(rets, inners(items)), mixed = MIXED[items[at].sector];
+    var out = { ticker: row.ticker, name: row.name, held: held, share: b[at], x: x, amount: x / (1 - x) * p.total, sector: items[at].sector, country: items[at].country, fund: items[at].fund, verdict: null };
     function sum(dim, w) { return items.reduce(function (s, it, i) { return s + (it[dim] === items[at][dim] ? w[i] : 0); }, 0); }
     out.sectorShare = [sum('sector', a), sum('sector', b)];
     out.countryShare = [sum('country', a), sum('country', b)];
@@ -189,7 +198,7 @@
     out.closest = { ticker: items[best].ticker, r: rel.r[best][at] };
     var d = B.score - A.score;
     out.move = d >= 0.35 * x * (100 - A.score) ? 'up' : d <= -4 * x ? 'down' : 'flat';
-    out.lump = b[at] >= LIMITS[0] && b[at] > a[at] ? 'self' : out.sectorShare[1] >= LIMITS[1] && out.sectorShare[1] - out.sectorShare[0] > 1e-6 ? 'sector' : '';
+    out.lump = items[at].fund && (mixed || b[at] < LIMITS[1]) ? '' : b[at] >= LIMITS[0] && b[at] > a[at] ? 'self' : out.sectorShare[1] >= LIMITS[1] && out.sectorShare[1] - out.sectorShare[0] > 1e-6 ? 'sector' : '';
     out.verdict = !out.lump ? out.move : out.move === 'up' ? 'mixed' : 'down';
     return out;
   }
@@ -252,19 +261,20 @@
   /* Mitte des Rings: der Gesamtwert, beim Zeigen auf einen Teil dessen Anteil */
   function midHtml(p, dim, i) {
     var s = slices(groups(p, dim)), g = i === null ? null : s.top.concat(s.other || [])[i], n = p.items.length;
-    return g ? '<b>' + share(g.w) + '</b><span>' + esc(g.label) + '</span>' : '<b>' + nf(p.total) + '</b><span>' + esc(p.cur) + ', ' + plural(n, 'stock', 'stocks') + '</span>';
+    return g ? '<b>' + share(g.w) + '</b><span>' + esc(g.label) + '</span>' : '<b>' + nf(p.total) + '</b><span>' + esc(p.cur) + ', ' + (p.items.some(function (x) { return x.fund; }) ? plural(n, 'holding', 'holdings') : plural(n, 'stock', 'stocks')) + '</span>';
   }
 
   function scoreHtml(p, rel) {
     var w = weights(p), left = p.items.filter(function (x, i) { return rel.use.indexOf(i) < 0; }), n = rel.use.length, h = '<div class="group pad pfscore">';
     var sec = most(p.items, 'sector', w), land = most(p.items, 'country', w), facts = [['Largest position', p.items[0].ticker, share(p.items[0].w)], ['Largest sector', sec.label, share(sec.w)], ['Largest country', land.label, share(land.w)]];
-    if (p.items.length < 2) h += '<p class="pfword"><b>A single stock is not diversified</b></p><p>The score needs at least two holdings. Use “Check a stock” below to see what would fit.</p>';
-    else if (n < 2) h += '<p class="pfword"><b>No score yet</b></p><p>There is too little price history for your holdings. The score needs at least ' + MIN_WEEKS + ' weeks for two stocks.</p>';
+    if (p.items.length < 2) h += '<p class="pfword"><b>' + (p.items[0].fund ? 'A single ETF' : 'A single stock is not diversified') + '</b></p><p>The score needs at least two holdings. Use “Check a stock” below to see what would fit.</p>';
+    else if (n < 2) h += '<p class="pfword"><b>No score yet</b></p><p>There is too little price history for your holdings. The score needs at least ' + MIN_WEEKS + ' weeks for two of them.</p>';
     else {
       var k = risk(w, rel), v = Math.round(k.score), b = band(v), like = nf(k.bets, k.bets < 9.95 ? 1 : 0).replace('.0', '');
       h += '<div class="pfhead"><p class="pfnum"><b>' + v + '</b><span>of 100</span></p><p class="pfword"><b>' + b[1] + '</b><span>' + b[2] + '</span></p></div>' +
         '<div class="pfscale" role="img" aria-label="Diversification score ' + v + ' of 100"><i style="left:' + v + '%"></i><span style="left:0">Concentrated</span><span style="left:40%">Moderate</span><span style="left:60%">Well</span><span style="left:75%">Broadly</span></div>';
-      var much = heavy([{ label: p.items[0].ticker, w: p.items[0].w }, sec, land]);
+      /* Ein breiter ETF, „Broad market“ oder „World“ sind kein Klumpen */
+      var much = heavy([p.items[0].fund && MIXED[p.items[0].sector] ? null : { label: p.items[0].ticker, w: p.items[0].w }, MIXED[sec.label] ? null : sec, land.label === 'World' ? null : land]);
       if (much.length) h += '<p class="pfwarn"><b>Watch the weights:</b> ' + esc(join(much)) + '.</p>';
       facts = [['Behaves like', '', like + (like === '1' ? ' single stock' : ' unrelated stocks')], ['Average correlation', '', corr(k.avg)]].concat(facts);
     }
@@ -304,6 +314,7 @@
       : 'At ' + share(c.share) + ', ' + t + (c.isLargest ? ' would be your largest position' : ' would take up a lot of room') + ', and its own ups and downs would count more than the variety it adds.') + (c.lump === 'sector' ? ' ' + lump + '.' : '');
     var how = c.corr >= 0.7 ? 'moves almost in step with your other holdings' : c.corr >= 0.4 ? 'often moves with your other holdings' : c.corr >= 0.15 ? 'moves only loosely with your other holdings' : c.corr > -0.15 ? 'moves independently of your other holdings' : 'tends to move against your other holdings';
     if (c.verdict === 'mixed') return t + ' ' + how + rest + ', and the score rises. But ' + lump + (from ? ', up from ' + share(from) : '') + '.';
+    if (c.fund && c.verdict === 'up' && c.corr >= 0.4) return t + ' ' + how + rest + '. It still helps, because it spreads the money across many ' + (c.sector === 'Bonds' ? 'bonds' : c.sector === 'Commodities' ? 'influences' : 'companies') + ' at once.';
     return t + ' ' + how + rest + (c.verdict === 'up' ? ', so part of its ups and downs cancels out.' : c.verdict === 'down' ? ', so it adds more of what you already own.' : c.corr >= 0.6 ? ', so it adds little that is new.'
       : c.before >= 60 ? '. Your portfolio is already well diversified, so one purchase changes little.' : '. At this size the effect is small.');
   }

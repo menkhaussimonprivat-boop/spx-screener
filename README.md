@@ -10,7 +10,10 @@ FTSE Global All Cap Index Fund hält.
   Fair Value nach fünf Methoden
 - **Filter und Sortierung** nach Signalen und 46 Kennzahlen von der Unterbewertung bis zum RSI, dazu Sektor, Region
   und Land der Börse und CSV-Export
-- **Eigene Kandidaten-Suchen**: jeder Nutzer legt fest, wonach täglich gesucht wird, mit Vorlagen zum Anpassen
+- **Eigene Kandidaten-Suchen**: jeder Nutzer legt fest, wonach täglich gesucht wird, mit Vorlagen zum Anpassen,
+  die sich auch als Datei weitergeben und laden lassen
+- **Portfolio und Wertentwicklung** aus den eigenen Trades: Aufteilung, Streuung und der Vergleich der Einzelaktien mit
+  MSCI World, S&P 500, Nasdaq 100 und weiteren Indizes, dazu rund 450 ETFs mit Kursen
 - **Suche über das Spinnennetz**: das gewünschte Profil aufziehen, passende Aktien erscheinen sofort
 - **Aktienseite** je Titel mit Kurschart, Bewertung im Zeitverlauf, Wachstum, Rentabilität, Bilanz,
   Ausschüttung und Kurszielen
@@ -90,7 +93,7 @@ Knöpfe stehen hier deshalb so, wie sie auf der Seite heißen. Eingeben lassen s
 Das Dashboard hat fünf Bereiche. Am Handy wechselst du unten in der Leiste, am Rechner links in der Seitenleiste. Auf dem
 iPhone legt *Teilen* → *Zum Home-Bildschirm* den Screener wie eine App ab, auf Android *Zum Startbildschirm hinzufügen*.
 
-- **Candidates**: was heute neu ist, deine eigenen Suchen und die im Backtest geprüften Regeln. Siehe den Abschnitt
+- **Candidates**: was heute neu ist, deine eigenen Suchen und Vorlagen dafür. Siehe den Abschnitt
   „Kandidaten und tägliche E-Mail“.
 - **Stocks**: alle Aktien oder eine deiner Listen in vier Ansichten (*Signals*, *Valuation*, *Quality*, *Technicals*).
   Jede Ansicht hat eigene Werte und eine eigene Sortierung.
@@ -102,7 +105,8 @@ iPhone legt *Teilen* → *Zum Home-Bildschirm* den Screener wie eine App ab, auf
   Ein Kauf setzt die Aktie auf „Owned“, ein vollständiger Verkauf nimmt sie herunter. Jeder Nutzer sieht nur seine Trades.
   Vorhandene Trades lassen sich aus einer Datei laden: aus einer Sicherung des Journals oder aus `daten/trades.json` des
   Charting-Tools. Was schon da ist, wird dabei nicht doppelt angelegt.
-  Der Umschalter *Portfolio* oben zeigt, was du aus diesen Trades besitzt, siehe „Das Portfolio“.
+  Der Umschalter oben führt zum *Portfolio* (was du besitzt) und zur *Performance* (deine Einzelaktien gegen Indizes), siehe
+  „Das Portfolio“ und „Performance gegen Indizes“.
 - **Macro**: die Marktlage in 14 Kennzahlen (Abschnitt „Die Marktlage“).
 
 Zurzeit ausgeblendet, aber nicht gelöscht, sind die Seiten *Backtest* und *Kombinationen* und die Aktien-Ansicht
@@ -159,8 +163,12 @@ Eintrag in `HIDDEN` streichen. Alte Links führen so lange zu *Macro* und *Signa
 
 - **Chart:** Der Knopf *Chart* auf der Aktienseite öffnet den Kerzenchart (`chart/`), auf jedem Gerät. Er zeigt Tages-,
   Wochen- und Monatskerzen der letzten zehn Jahre für alle Aktien des Screeners, Stand des täglichen Laufs. Dazu gehören
-  Zeichenwerkzeuge, eigene Pine-Skripte (im Pine-Editor eintippen oder als Datei laden), Watchlists und die eigenen Käufe
-  und Verkäufe. Die Leiste über den Kerzen zeigt die gewählte Liste, ein Antippen wechselt die Aktie. Angemeldet sind Zeichnungen, Skripte und Layout auf jedem Gerät da. *Insights* führt zurück zur Aktienseite.
+  Zeichenwerkzeuge, Watchlists und die eigenen Käufe und Verkäufe, außerdem die ETFs und Zweitnotierungen des Screeners. Die
+  Leiste über den Kerzen zeigt die gewählte Liste, ein Antippen wechselt die Aktie. Angemeldet sind Zeichnungen, Skripte und
+  Layout auf jedem Gerät da. *Insights* führt zur Aktienseite der gezeigten Aktie; bei einer Zweitnotierung zur Hauptnotierung.
+- **Eigene Pine-Skripte als Indikatoren:** *My scripts* in der Leiste des Charts (am Handy das Zeichen in der Leiste unten) zeigt alle eigenen
+  Skripte mit einem Schalter. Was eingeschaltet ist, bleibt im Chart: bei jeder Aktie und nach dem Neuladen, mehrere zugleich.
+  *Load files* nimmt eine oder mehrere `.pine`-Dateien an, neue schreibt man im Pine-Editor.
 - **Charting-Tool auf dem Mac:** Dieselbe Oberfläche mit Minutenkerzen und allen Werten von Yahoo. Mit demselben
   Google-Konto sind Watchlists, „Owned“ und Trades gleich; Zeichnungen und Skripte bleiben dort auf dem Rechner. Wer von
   dort über *Insights* kommt, findet auf der Aktienseite im Menü *More* zusätzlich *Chart on the Mac*.
@@ -193,7 +201,22 @@ zugeordnete Titel werden nicht neu gesucht; ein Samstagslauf fragt nur neue Tite
 Sind auf einmal sehr viele Titel neu, endet die Suche nach 75 Minuten, und der nächste Lauf macht weiter.
 
 Weniger Listen rechnen: in `config.yaml` unter `universe.sources` die übrigen streichen. `sp500` ist der S&P 500,
-`etf` der All-World-ETF, `allcap` der All-Cap-Fonds.
+`etf` der All-World-ETF, `allcap` der All-Cap-Fonds, `extra` die Aktien der Ergänzung.
+
+### ETFs, Zweitnotierungen und weitere Aktien
+
+`data/universe/extra.csv` ergänzt die Listen von Hand, eine Zeile je Kürzel. Die Spalte `kind` sagt, was es ist:
+
+- `etf`: rund 450 beliebte ETFs und ETCs, vom MSCI World bis zu Gold. Für sie gibt es Kurse, Kursverlauf und Veränderungen, aber
+  weder KGV noch Qualitätsscore; in der Aktienliste, im Spinnennetz und bei den Kandidaten kommen sie deshalb nicht vor. Die
+  Suche, eigene Listen, Trading Journal, Portfolio und Chart kennen sie.
+- `line`: eine zweite Notierung einer Aktie, die schon in der Liste steht (`BRYN.DE` für `BRK-B`). `main` nennt deren Kürzel. In
+  den Listen steht sie mit eigenem Kurs und den Kennzahlen der Hauptnotierung.
+- `stock`: eine Aktie außerhalb der drei Listen. Sie wird gerechnet wie jede andere und trägt in `idx` den Buchstaben `X`.
+
+Fehlt etwas, genügt eine neue Zeile mit dem Kürzel von Yahoo; beim nächsten Lauf ist es da. Bei ETFs beschreiben `sector`
+und `region`, worin sie anlegen (`Broad market` und `World` für den Weltmarkt). Krypto ist nicht dabei. Die Datei ist
+öffentlich und eine allgemeine Auswahl, sie sagt nichts darüber, wer was besitzt.
 
 ## Die Marktlage
 
@@ -232,17 +255,21 @@ python -m screener.macro --out /tmp/makro
 
 Im *Trading Journal* führt der Umschalter oben zum *Portfolio*. Es entsteht allein aus deinen Trades, einzutragen gibt es nichts extra.
 
-- **Allocation**: Ringdiagramm nach Aktien, Sektoren oder Ländern, daneben Anteil und Wert. Das Land ist der Sitz des Unternehmens.
+- **With ETFs / Stocks only**: Der Umschalter bestimmt, ob ETFs mitzählen. Er gilt für die ganze Seite und bleibt gemerkt.
+- **Allocation**: Ringdiagramm nach Positionen, Sektoren oder Ländern, daneben Anteil und Wert. Das Land ist der Sitz des
+  Unternehmens, bei ETFs die Region und der Sektor, in die sie anlegen (*World*, *Broad market*).
   Die sieben größten Teile haben eigene Farben, der Rest steht aufklappbar unter „Other“. Dieselbe Aktie in mehreren Währungen und
   Zweitnotierungen (SAP und SAP.DE) zählen zusammen. Gezeigt wird in der Währung, in der du am meisten gekauft hast.
 - **Diversification**: ein Wert von 0 bis 100. Er vergleicht, wie stark das Portfolio schwankt, mit der Schwankung, die es hätte,
   wenn sich alle Aktien im Gleichschritt bewegten: 100 × (1 − Varianz des Portfolios ÷ (Summe aus Gewicht × Einzelschwankung)²).
+  Ein ETF streut schon in sich. Als seine Einzelschwankung zählt deshalb, wie stark die Aktien aus seiner Region und seinem
+  Sektor üblicherweise schwanken (nach Börsenwert gewichtet, gerechnet mit den Aktien des Screeners, nicht mit den Beständen).
   Unter 40 heißt er „Concentrated“, ab 40 „Moderately“, ab 60 „Well“ und ab 75 „Broadly diversified“. Zur Einordnung, gerechnet
   mit gleich großen Positionen und den Daten vom Dezember 2026: fünf US-Banken 16, vier Halbleiterwerte 39, die sieben großen
   US-Technologiewerte 52, zehn zufällige große Aktien aus aller Welt meist 71 bis 80. „Behaves like“ sagt dasselbe als Zahl
   voneinander unabhängiger Aktien. Eine Warnung erscheint ab 25 % in einer Aktie, 40 % in einem Sektor oder 75 % in einem Land,
-  denn das sieht der Wert nicht, wenn die Kurse bisher auseinanderliefen.
-- **Check a stock**: Aktie nennen, Größe des Kaufs wählen, und die Seite sagt, ob er das Portfolio streut (*Diversifies*), ballt
+  denn das sieht der Wert nicht, wenn die Kurse bisher auseinanderliefen. Breit anlegende ETFs lösen keine Warnung aus.
+- **Check a stock**: Aktie oder ETF nennen, Größe des Kaufs wählen, und die Seite sagt, ob er das Portfolio streut (*Diversifies*), ballt
   (*Concentrates*) oder kaum ändert (*Hardly changes*), mit Begründung und den Werten vorher und nachher. *Diversifies* braucht einen
   Anstieg von mindestens 0,35 × Kaufanteil × Abstand zu 100 (bei 10 % Kauf und Wert 40 also 2,1 Punkte), *Concentrates* einen
   Rückgang von mindestens 0,4 Punkten je 10 % Kauf. Wächst durch den Kauf eine Aktie auf 25 % oder mehr oder ein Sektor auf 40 %
@@ -251,8 +278,28 @@ Im *Trading Journal* führt der Umschalter oben zum *Portfolio*. Es entsteht all
 
 Korrelationen und Schwankungen kommen aus den Wochenrenditen der letzten zwei Jahre, jeweils in der Währung der Aktie, ohne
 Wechselkurse. Aktien mit weniger als 40 gemeinsamen Wochen bleiben beim Wert außen vor und werden genannt, ebenso Positionen ohne
-Kurs im Screener, vor allem ETFs: Sie fehlen dann in der ganzen Auswertung. Korrelationen beschreiben die Vergangenheit, in einem
+Kurs im Screener (Krypto, Zertifikate): Sie fehlen dann in der ganzen Auswertung. Korrelationen beschreiben die Vergangenheit, in einem
 Crash fallen die meisten Aktien gemeinsam. Gerechnet wird im Browser, die Trades verlassen dafür das Gerät nicht.
+
+## Performance gegen Indizes
+
+Der dritte Umschalter im *Trading Journal* prüft die eigene Aktienauswahl. Er zählt alle Einzelaktien, die je eingetragen wurden,
+auch die verkauften. ETFs, Krypto, Zertifikate und Optionsscheine bleiben draußen und werden unter der Auswertung gezählt.
+
+- **Diagramm**: die eigene Linie über den gewählten Indizes. Zur Wahl stehen MSCI World, S&P 500, Nasdaq 100, FTSE All-World,
+  STOXX Europe 600, DAX und Emerging Markets, dazu der Zeitraum (seit Jahresbeginn, 1, 3, 5 Jahre, alles).
+- **Percent** ist die zeitgewichtete Rendite: Tag für Tag (Bestand am Abend + Verkäufe + Dividenden) ÷ (Bestand am Vorabend +
+  Käufe) − 1, aneinandergehängt. Wann wie viel Geld floss, spielt keine Rolle. So rechnen auch Fonds und Indizes, deshalb
+  beantwortet dieser Wert die Frage, ob die Auswahl besser war als der Index.
+- **EUR** (die Währung, in der du am meisten gekauft hast) ist der Gewinn in Geld. Zum Vergleich gehen dieselben Beträge an
+  denselben Tagen in den Index, und bei jedem Verkauf geht derselbe Anteil wieder heraus. Beide Sichten können sich
+  widersprechen, etwa wenn die guten Jahre in die Zeit mit wenig Einsatz fielen. Dann steht das im Urteil.
+- **Tabelle**: Rendite, Rendite pro Jahr, größter Rückgang und Gewinn je Zeile, darunter die einzelnen Kalenderjahre.
+
+Jeden Index vertritt ein ETF in Euro, den man kaufen kann, samt Dividenden. Auch bei den eigenen Aktien zählen Dividenden mit und
+Ordergebühren gehen ab; Steuern bleiben außen vor, auch Quellensteuern. Aktiensplits gleicht die Rechnung aus. Hat eine Aktie
+keinen Kursverlauf (von der Börse genommen, nur mit ISIN eingetragen), steht sie bis zum Verkauf zum letzten eigenen Preis da und
+wird genannt. Die Kurse reichen zehn Jahre zurück. Gerechnet wird im Browser, die Trades verlassen dafür das Gerät nicht.
 
 ## Die Aktienseite
 
@@ -443,8 +490,8 @@ des Kurses, deshalb bleiben alle fünf Methoden leer.
 
 ## Kandidaten und tägliche E-Mail
 
-Der Bereich **Candidates** sammelt drei Dinge: *New today* (alles, was am letzten Handelstag dazukam), die eigenen Suchen und
-die geprüften Regeln.
+Der Bereich **Candidates** sammelt *New today* (alles, was am letzten Handelstag in einer deiner Suchen dazukam), die eigenen
+Suchen und die Vorlagen. Wer ihn zum ersten Mal öffnet, sieht nur Vorlagen, keine fertige Suche.
 
 ### Eigene Suchen
 
@@ -459,19 +506,27 @@ unten steht mit jeder Änderung, wie viele Aktien heute passen. Einsetzen lässt
 - **Wachstum laut Prognose**, Liste, Region, Land und Sektor
 
 Fünf **Vorlagen** (*Undervalued quality*, *Solid dividend*, *Growth at a fair price*, *Sold off*, *Strong all round*) sind mit
-einem Tippen übernommen und danach frei änderbar. *Customize as my own search* bei den geprüften Regeln legt eine Kopie mit
-denselben Bedingungen an, die du lockern oder verschärfen kannst. Hat eine Suche Regeln, stehen Aktien mit einem Auslöser vom
-letzten Handelstag unter *New*, die übrigen unter *Still active*.
+einem Tippen übernommen und danach frei änderbar. Hat eine Suche Regeln, stehen Aktien mit einem Auslöser vom letzten
+Handelstag unter *New*, die übrigen unter *Still active*.
+
+**Vorlagen als Datei**: *Save as template file* im Menü einer Suche (drei Punkte) legt sie als kleine JSON-Datei ab, *Load
+template file* unter den Suchen lädt eine oder mehrere solche Dateien. Aus jeder Vorlage wird eine eigene Suche. Gibt es eine mit
+denselben Bedingungen schon, kommt sie nicht doppelt. So lässt sich eine Suche weitergeben, ohne dass sie bei allen erscheint.
 
 Eigene Suchen sieht nur, wer sie angelegt hat; angemeldet sind sie auf jedem Gerät da. Höchstens 50 lassen sich speichern.
 Gerechnet wird im Browser, aus den Ergebnissen des täglichen Laufs. Die Auslöser der Regeln für alle Aktien stehen dafür in
 `docs/data/hits.json`, auch für Aktien, die an der Qualitätsschwelle der geprüften Regeln scheitern. Die E-Mail enthält nur
-die geprüften Regeln.
+die geprüften Regeln, nicht die eigenen Suchen.
 
 ### Geprüfte Regeln
 
 Nach jedem vollen Lauf prüft der Screener, welche Aktien eine Regel erfüllen, die im Backtest standgehalten hat.
-Das Ergebnis ist für alle Nutzer gleich und geht auf Wunsch per E-Mail raus.
+Das Ergebnis geht auf Wunsch per E-Mail raus. Auf der Seite steht es nur bei Nutzern, die diese Regeln als Vorlagendatei geladen
+haben. Solange ihre Suche genau den Bedingungen in `config.yaml` entspricht, zeigt sie die ausführliche Seite mit den Ergebnissen
+des Backtests und den Aktien kurz vor dem Auslöser; geändert ist sie eine Suche wie jede andere. Wer in `config.yaml` die Regeln
+oder Grenzen ändert, braucht deshalb auch eine neue Vorlage.
+
+Verborgen ist das nur in der Oberfläche: Das Repository und `docs/data/candidates.json` sind öffentlich.
 
 - **New**: Der Auslöser ist seit dem letzten Lauf dazugekommen.
 - **Still active**: Der Auslöser liegt höchstens 10 Handelstage zurück. Im Backtest hat ein um 5 oder 10 Tage
@@ -734,7 +789,7 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | Banner „Prices are … days old“ | Der geplante Lauf ist ausgefallen. Unter *Actions* nachsehen. Dort lässt sich ein deaktivierter Workflow wieder einschalten. GitHub schaltet Zeitpläne in öffentlichen Repositories nach 60 Tagen ohne Aktivität ab. |
 | Zusammenfassung meldet „Email: not set up“ | Die Secrets `SMTP_USER` und `SMTP_PASSWORD` fehlen (Abschnitt „E-Mail einrichten“). |
 | „Email: the mail server rejected the sign-in“ | App-Passwort falsch oder widerrufen, oder die Bestätigung in zwei Schritten ist aus. Neues App-Passwort anlegen und das Secret ersetzen. |
-| *Tested rules* sind leer oder melden einen fehlenden Bericht | `docs/data/backtest.json` fehlt. Den Workflow *Backtest* einmal laufen lassen. |
+| Die Suche mit den geprüften Regeln ist leer oder meldet einen fehlenden Bericht | `docs/data/backtest.json` fehlt. Den Workflow *Backtest* einmal laufen lassen. |
 | Eine eigene Suche meldet „The rule triggers arrive with the next daily run“ | `docs/data/hits.json` ist noch nicht veröffentlicht. Nach dem nächsten vollen Lauf ist sie da. |
 | Nach einer Änderung an der Oberfläche sieht die Seite aus wie vorher | Der tägliche Lauf veröffentlicht sie mit. Er hängt an jede Datei ein Kennzeichen (`?v=…`), damit der Browser die neue lädt. Bleibt sie alt, die Seite einmal neu laden. |
 | Lauf scheitert bei *Pakete installieren* oder mit einer Fehlermeldung aus `yfinance` | Meist eine Änderung bei Yahoo. Oft hilft ein neuer Lauf einige Tage später, weil dann eine neue Version von `yfinance` installiert wird. |
@@ -770,11 +825,14 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `docs/datenschutz.html` | Entwurf der Datenschutzerklärung, noch nicht verlinkt |
 | `chart/`, `docs/chart/` | Online-Chart: Quellen (AGPL-3.0, siehe `chart/LICENSE`; Farben in `chart/theme.js`) und die daraus gebaute Seite |
 | `docs/chartdata.js` | Zeichnungen, Pine-Skripte und Layout des Charts: Prüfen und Abgleichen (ohne DOM, getestet) |
-| `screener/bars.py` | Tageskerzen je Aktie für den Online-Chart (`docs/data/bars`, nur veröffentlicht) |
+| `chart/scripts.js` | eigene Pine-Skripte als feste Indikatoren (*My scripts*) |
+| `screener/bars.py` | Tageskerzen, Dividenden und Splits je Aktie für den Online-Chart und die Performance (`docs/data/bars`, nur veröffentlicht) |
+| `screener/funds.py` | ETFs, Zweitnotierungen und Wechselkurse (`docs/data/funds.json` und `fx/`, nur veröffentlicht) |
 | `docs/account.js`, `docs/cloud.js` | Konto: Abgleich zwischen Browser und Konto (ohne DOM, getestet), Verbindung zu Firebase |
 | `docs/firebase-config.js`, `firestore.rules` | Zugang zum Firebase-Projekt (leer = keine Anmeldung) und die Zugriffsregeln der Datenbank |
 | `docs/savedfilters.js` | gespeicherte Suchen (ohne DOM, getestet) |
 | `docs/portfolio.js`, `docs/portfoliopage.js` | Portfolio: Aufteilung, Korrelation, Streuungswert und Prüfung einer Aktie (ohne DOM, getestet), Anzeige und Bedienung |
+| `docs/performance.js`, `docs/performancepage.js` | Performance: Rendite der Einzelaktien gegen Indizes (ohne DOM, getestet), Anzeige und Bedienung |
 | `docs/trades.js`, `docs/diary.js` | Trading Journal: Prüfen, Auswerten und Abgleichen (ohne DOM, getestet), Anzeige und Formular |
 | `docs/watchlists.js` | Watchlists: Listen, Speicher im Browser, Sichern und Laden (ohne DOM, getestet) |
 | `docs/fonts/` | die Schrift Hanken Grotesk (SIL Open Font License, siehe `OFL.txt`). Sie liegt hier, damit die Seite nichts bei fremden Servern nachlädt (einzige Ausnahme ist Firebase bei der Anmeldung) |
@@ -787,7 +845,7 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `docs/data/status.json`, `signals_history.csv` | Kurzfassung des letzten Laufs (Abdeckung je Land, Abrufe, Hinweise) und Signal-Protokoll |
 | `data/state/macro/` | letzter Rohstand je Makro-Quelle |
 | `docs/data/latest.json`, `latest.csv`, `detail/`, `macro.json`, `hits.json` | Ergebnis des letzten Laufs, Zeitreihen je Aktie, Makro-Kennzahlen und die Auslöser aller Regeln für die eigenen Suchen: bei jedem Lauf neu erzeugt und veröffentlicht, nicht im Repository |
-| `data/universe/` | ETF-Bestände, die daraus gebaute Aktienliste und der Bericht zur Zuordnung |
+| `data/universe/` | ETF-Bestände, die daraus gebaute Aktienliste und der Bericht zur Zuordnung; `extra.csv` ist die von Hand gepflegte Ergänzung (ETFs, Zweitnotierungen, weitere Aktien) |
 | `data/cache/sec/`, `yahoo/`, `abschluss/` | zwischengespeicherte SEC-Bilanzen, Yahoo-Kennzahlen und Yahoo-Abschlüsse, eine Datei je Aktie |
 | `data/state/signals.json` | aktive Signale je Aktie beim letzten Lauf (Vergleichsbasis für „neu“) |
 | `tests/` | automatische Tests |

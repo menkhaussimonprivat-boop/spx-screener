@@ -2,11 +2,13 @@ import { VelaWorkspace } from '@luxalgo/vela/workspace';
 import { DataUnavailableError } from '@luxalgo/vela';
 import { registerIcon, registerSidePanel, registerWidgetAction } from '@luxalgo/vela/plugin';
 import { PineWorkerEngine } from '@luxalgo/vela-pinets';
-import { api } from './util.js';
+import { api, ask } from './util.js';
 import { createSearch } from './search.js';
 import { mountStockPanel } from './stock-panel.js';
 import { mountPinePanel } from './pine-panel.js';
+import { createScripts, openScripts } from './scripts.js';
 import './vwap-tool.js';
+import T from './screener/trades.js';
 import { refresh as refreshTrades, setupTrades, showTrades, withoutTrades } from './trades.js';
 import { setupLists, toYahoo as yahooTicker } from './lists.js';
 import { createAccount } from './account-panel.js';
@@ -41,11 +43,11 @@ const writes = new Set(); // laufende Speichervorgänge
 const pending = new Map(); // Zeichnungen, die gleich gespeichert werden
 await takeOver(async () => { flush(); away = true; await Promise.all([...writes, lists?.stop(), diary?.stop()]); });
 
-// Ein neuer Stand aus dem Konto. Zeichnungen erscheinen sofort, Skripte und Layout liest der Chart nur beim Laden.
+// Ein neuer Stand aus dem Konto. Zeichnungen und Skripte gelten sofort, das Layout liest der Chart nur beim Laden.
 function onChartData(before, now) {
     if (!ws) return;
     if (freshLogin && (scriptsOf(before) !== scriptsOf(now) || layoutOf(before) !== layoutOf(now))) { restart(); return; }
-    if (scriptsOf(before) !== scriptsOf(now)) ws.toast('Your Pine scripts have changed on another device. Reload the page to use them.', 'info', 8000);
+    if (scriptsOf(before) !== scriptsOf(now)) scripts.replace(now.skripte);
     reloadDrawings();
 }
 let freshLogin = false;
@@ -57,7 +59,8 @@ lists = await setupLists({ onError: (text) => ws?.toast(text, 'error', 8000), on
     document.body.textContent = `The lists could not be loaded (${e.message}). ${ONLINE ? 'Please reload the page. The browser has to be allowed to store website data.' : 'After an update, close the terminal window and open start.command again.'}`;
     throw e;
 });
-let [stored, drawingStore, scripts] = await Promise.all([api('state'), api('drawings'), api('scripts')]);
+let [stored, drawingStore, savedScripts] = await Promise.all([api('state'), api('drawings'), api('scripts')]);
+const scripts = createScripts({ initial: savedScripts, cell: () => ws.active, cells: () => ws.cells() });
 // Der Chart malt seine Schrift selbst und wartet nicht auf nachgeladene, sie muss also vorher da sein.
 if (ONLINE) await Promise.race([document.fonts.load('13px "Hanken Grotesk"').catch(() => {}), new Promise((r) => { setTimeout(r, 1500); })]);
 
@@ -141,8 +144,15 @@ class YahooPineEngine extends PineWorkerEngine {
 diary = !ONLINE && lists.session ? createDiary({ session: lists.session, cloud: lists.cloud, applyTrades: lists.applyTrades, changed: () => refreshTrades() }) : null;
 setupTrades({ getInfo, tickerOf, changed: () => diary?.sync() });
 
-const HOME = { SAP: 'SAP.DE', NVO: 'NOVO-B.CO', JD: '9618.HK' }; // Der Screener führt je Aktie nur die Hauptbörse
-const goTo = (ticker) => ws.active.chart.setMarket({ symbol: `yahoo:${ONLINE ? HOME[ticker] ?? ticker : ticker}` });
+// Verzeichnis des täglichen Laufs: [Kürzel, Name, ISIN, Tagesveränderung, bei Zweitnotierungen die Hauptbörse]
+const listed = ONLINE ? (await directory()).by : new Map();
+if (ONLINE) T.addTwins([...listed.values()].filter((r) => r[4]).map((r) => [r[4], r[0]])); // Trades erscheinen auf allen Notierungen
+/** Die Seite im Screener gibt es je Aktie nur für die Hauptbörse. HOME gilt, solange das Verzeichnis die Zweitnotierung nicht kennt. */
+const HOME = { SAP: 'SAP.DE', NVO: 'NOVO-B.CO', JD: '9618.HK' };
+const homeOf = (ticker) => listed.get(ticker)?.[4] ?? HOME[ticker] ?? ticker;
+/** Das Kürzel, für das es Kurse gibt: die Notierung selbst, sonst die Hauptbörse. */
+const priced = (ticker) => (!ONLINE || listed.has(ticker) ? ticker : HOME[ticker] ?? ticker);
+const goTo = (ticker) => ws.active.chart.setMarket({ symbol: `yahoo:${priced(ticker)}` });
 const search = createSearch({
     // list: 'owned' oder 'watch' aus „+ Aktie“; ohne Angabe (freie Suche) kommen nur neue Aktien in die Watchlist
     onPick: (hit, list) => {
@@ -160,12 +170,19 @@ const PORT = ONLINE ? '' : `&charts=${location.port}`;
 const onPhone = () => ONLINE && !!document.querySelector('.vela-workspace[data-layout=mobile]');
 const visit = (hash) => {
     const url = `${SCREENER}#${hash}${PORT}`;
-    if (onPhone()) location.href = url; else window.open(url, 'aktien-screener');
+    if (onPhone()) location.href = url; else window.open(url, 'aktien-screener')?.focus();
 };
-/** Kam der Chart auf dem Handy von genau dieser Aktienseite, geht es dorthin zurück, sonst läge sie doppelt im Verlauf. */
+/**
+ * Kam der Chart auf dem Handy von genau dieser Aktienseite, geht es dorthin zurück, sonst läge sie doppelt im Verlauf.
+ * In einem eigenen Tab gibt es kein Zurück: Ist die Seite nach einem Moment noch da, öffnet sie die Aktienseite selbst.
+ */
 const openInsights = (ticker) => {
-    const home = HOME[ticker] ?? ticker;
-    if (onPhone() && history.state?.aktie === home && document.referrer.startsWith(SCREENER)) history.back(); else visit(`aktie=${encodeURIComponent(home)}`);
+    const home = homeOf(ticker);
+    const hash = `aktie=${encodeURIComponent(home)}`;
+    if (!onPhone() || homeOf(history.state?.aktie) !== home || !document.referrer.startsWith(SCREENER) || history.length < 2) { visit(hash); return; }
+    const timer = setTimeout(() => visit(hash), 700);
+    addEventListener('pagehide', () => clearTimeout(timer), { once: true });
+    history.back();
 };
 const openTrade = (ticker) => visit(`trade=${encodeURIComponent(ticker)}`);
 window.name = ONLINE ? 'charting-online' : 'charting'; // unter diesem Namen findet der Screener diesen Tab wieder
@@ -176,7 +193,7 @@ function fromHash() {
     let ticker = '';
     try { ticker = yahooTicker(decodeURIComponent(hit[1]).toUpperCase()); } catch { /* unlesbare Adresse */ }
     if (!/^[A-Z0-9^][A-Z0-9.\-=^&_]{0,23}$/.test(ticker)) ticker = '';
-    else if (ONLINE) ticker = HOME[ticker] ?? ticker;
+    else ticker = priced(ticker);
     history.replaceState(ticker ? { aktie: ticker } : null, '', location.pathname); // ohne #aktie, sonst käme die Aktie bei jedem Neuladen zurück
     return ticker;
 }
@@ -184,6 +201,8 @@ const wanted = fromHash();
 
 const shownTicker = () => tickerOf(ws.active.chart.market.symbol);
 registerWidgetAction({ id: 'cs.insights', target: 'topbar', align: 'left', mobile: 'menu', label: 'Insights', icon: 'cs-insights', run: () => openInsights(shownTicker()) });
+const overwrite = (n) => ask({ title: `“${n}”?`, text: 'A script with this name already exists.', ok: 'Overwrite' });
+registerWidgetAction({ id: 'cs.scripts', target: 'topbar', align: 'left', mobile: 'bar', label: 'My scripts', icon: 'cs-pine', run: (ctx) => openScripts({ scripts, overwrite, edit: () => ctx.togglePanel('cs.pine', true) }) });
 const paintHead = mountHead({
     back: () => openInsights(shownTicker()), openSearch: () => search.open(), getInfo,
     async change(ticker) {
@@ -191,10 +210,9 @@ const paintHead = mountHead({
         return last.length > 1 ? last[1][4] / last[0][4] - 1 : null;
     },
 });
-const days = ONLINE ? (await directory()).by : null; // die Tagesveränderung steht online schon im Verzeichnis
 const listBar = mountListBar({
-    all: () => lists.all(), goTo, toChart: (t) => HOME[yahooTicker(t)] ?? yahooTicker(t),
-    change: days ? (t) => { const v = days.get(t)?.[3]; return v == null ? null : v / 100; } : null,
+    all: () => lists.all(), goTo, toChart: (t) => priced(yahooTicker(t)),
+    change: ONLINE ? (t) => { const v = listed.get(t)?.[3]; return v == null ? null : v / 100; } : null, // steht online schon im Verzeichnis
 });
 registerSidePanel({
     id: 'cs.stock', title: 'Watchlist & Float', icon: 'cs-stock', order: 5, width: 300, resizable: true,
@@ -202,7 +220,7 @@ registerSidePanel({
 });
 registerSidePanel({
     id: 'cs.pine', title: 'Pine editor', icon: 'cs-pine', order: 6, width: 460, minWidth: 320, maxWidth: 900, resizable: true, maximizable: true,
-    mount: (ctx, body) => mountPinePanel(ctx, body, scripts),
+    mount: (ctx, body) => mountPinePanel(ctx, body, scripts, overwrite),
 });
 
 // ---------- Speichern im Projektordner ----------
@@ -227,11 +245,11 @@ ws = new VelaWorkspace('#app', {
     bars: 5000, // so viele Balken sehen Pine-Skripte sofort, ältere lädt der Chart beim Zurückscrollen
     providers: { yahoo: () => yahoo },
     engines: { pine: () => new YahooPineEngine() },
-    indicators: scripts.map((s) => ({ name: s.name, script: s.script, language: 'pine', enabled: false })),
+    indicators: savedScripts.map((s) => ({ name: s.name, script: s.script, language: 'pine', enabled: false })),
     drawings: { clearOnSymbolChange: true },
     sync: { drawings: true },
     symbolMenuFromKey: false, // die eingebaute Suche kennt auf dem Mac nur die Watchlist, unsere sucht bei Yahoo
-    topbar: { left: ['cs.search', 'cs.insights', 'timeframes', 'style', 'layout', 'indicators', 'undo-redo'] },
+    topbar: { left: ['cs.search', 'cs.insights', 'timeframes', 'style', 'layout', 'indicators', 'cs.scripts', 'undo-redo'] },
     timezone: 'exchange',
     theme,
     watermark: false,

@@ -1,4 +1,4 @@
-/* Bereiche „Trading Journal“ (die Ansicht „Portfolio“ darin steht in portfoliopage.js) und „Makro“ (mit Backtest und Kombinationen, solange app.js sie nicht ausblendet: „Analyse“). Den Inhalt liefern diary.js, macro.js, strategies.js und combos.js, hier steht nur, wie er in die Seite kommt. */
+/* Bereiche „Trading Journal“ (die Ansichten „Portfolio“ und „Performance“ darin stehen in portfoliopage.js und performancepage.js) und „Makro“ (mit Backtest und Kombinationen, solange app.js sie nicht ausblendet: „Analyse“). Den Inhalt liefern diary.js, macro.js, strategies.js und combos.js, hier steht nur, wie er in die Seite kommt. */
 (function (root) {
   'use strict';
   var A = root.ScreenerApp, L = root.ScreenerLogic, UI = root.ScreenerUI, icon = UI.icon, doc = root.document, $ = A.$;
@@ -13,7 +13,7 @@
     return { signed: !!s.user, sync: s.sync, message: s.message };
   }
   A.DIARY = root.ScreenerDiary.create({
-    ui: UI, store: A.TS, rows: function () { return A.ROWS; }, rowOf: function (s) { return A.BY[A.resolve(s)] || null; }, account: account, canSign: !!root.SCREENER_FIREBASE,
+    ui: UI, store: A.TS, rows: function () { return A.ROWS; }, rowOf: A.get, account: account, canSign: !!root.SCREENER_FIREBASE,
     dateText: function () { return A.META && A.META.data_date ? A.date(A.META.data_date) : ''; }, pick: function (o) { A.pickStock(o); },
     touch: function () { if (A.KONTO) A.KONTO.touch(); }, changed: function () { A.diaryChanged(); },
     lists: function (fn) { A.wlUpdate(fn); A.wlAlign(); A.listsChanged(); }
@@ -24,8 +24,8 @@
     A.stockTrades();
   };
   ['trNew', 'trEdit', 'trDelete', 'trExport', 'trImport', 'trFilter'].forEach(function (a) { A.acts[a] = function (b) { A.DIARY.act(a, b); }; });
-  /* Journal und Portfolio sind zwei Ansichten desselben Bereichs. Ohne Trades gibt es noch nichts umzuschalten. */
-  function views() { return A.TS.get().trades.length ? '<div class="tools pftabs">' + UI.seg('journal', [['tagebuch', 'Journal'], ['portfolio', 'Portfolio']], A.STATE.view, 'View') + '</div>' : ''; }
+  /* Journal, Portfolio und Performance sind drei Ansichten desselben Bereichs. Ohne Trades gibt es noch nichts umzuschalten. */
+  function views() { return A.TS.get().trades.length ? '<div class="tools pftabs">' + UI.seg('journal', [['tagebuch', 'Journal'], ['portfolio', 'Portfolio'], ['performance', 'Performance']], A.STATE.view, 'View') + '</div>' : ''; }
   A.pages.tagebuch = {
     build: function () { /* alles in update: Der Inhalt hängt nur an den Trades */ },
     update: function (out) {
@@ -34,15 +34,15 @@
       /* Hunderte Trades auf einmal zu zeichnen dauert am Handy spürbar. Erst kommen so viele, wie auf den Schirm passen, mindestens aber die bisher gezeigten: Sonst spränge die Seite nach oben. */
       var had = out.querySelectorAll('[data-trades] > *').length;
       if (A.leave) A.leave();
-      var folio = A.STATE.view === 'portfolio' && !!A.TS.get().trades.length;
-      out.innerHTML = views() + (folio ? A.FOLIO.html() : A.DIARY.html());
-      if (folio) A.FOLIO.mount(out);
+      var page = A.TS.get().trades.length ? { portfolio: A.FOLIO, performance: A.PERF }[A.STATE.view] : null;
+      out.innerHTML = views() + (page || A.DIARY).html();
+      if (page) page.mount(out);
       var box = out.querySelector('[data-trades]');
       A.leave = box ? A.chunks(box, A.DIARY.list(), A.DIARY.row, { step: 40, first: Math.max(40, had) }) : null;
       Array.prototype.forEach.call(out.querySelectorAll('details[data-k]'), function (d) { d.open = open.indexOf(d.dataset.k) >= 0; });
     },
     head: function () {
-      return { title: 'Trading Journal', sub: A.STATE.view === 'portfolio' ? 'What you own and how well it is diversified' : 'Buys and sells with the reasons behind them', right: '<button type="button" class="round' + (UI.phone.matches ? '' : ' wide') + '" data-act="trNew"' + (UI.phone.matches ? ' aria-label="Add trade"' : '') + '>' + icon('plus') + (UI.phone.matches ? '' : 'Add trade') + '</button>' };
+      return { title: 'Trading Journal', sub: A.STATE.view === 'portfolio' ? 'What you own and how well it is diversified' : A.STATE.view === 'performance' ? 'Your single stocks compared with the market' : 'Buys and sells with the reasons behind them', right: '<button type="button" class="round' + (UI.phone.matches ? '' : ' wide') + '" data-act="trNew"' + (UI.phone.matches ? ' aria-label="Add trade"' : '') + '>' + icon('plus') + (UI.phone.matches ? '' : 'Add trade') + '</button>' };
     }
   };
 

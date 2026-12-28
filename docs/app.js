@@ -35,7 +35,7 @@
     { key: 'kandidaten', label: 'Candidates', icon: 'kandidaten', views: ['kandidaten'] },
     { key: 'aktien', label: 'Stocks', icon: 'aktien', views: ['signale', 'bewertung', 'qualitaet', 'vh', 'technik'] },
     { key: 'netz', label: 'Spider chart', icon: 'netz', views: ['netz'] },
-    { key: 'tagebuch', label: 'Trading Journal', prefix: 'Trading ', icon: 'tagebuch', views: ['tagebuch', 'portfolio'] },
+    { key: 'tagebuch', label: 'Trading Journal', prefix: 'Trading ', icon: 'tagebuch', views: ['tagebuch', 'portfolio', 'performance'] },
     { key: 'analyse', label: ONLY ? ONLY.label : 'Analysis', icon: ONLY ? ONLY.icon : 'analyse', views: ['makro', 'backtest', 'kombinationen'] }
   ];
   function areaOf(view) { return AREAS.filter(function (a) { return a.views.indexOf(view) >= 0; })[0] || null; }
@@ -172,18 +172,44 @@
   A.resolve = function (t) {
     var k = W.normTicker(t);
     if (!k) return '';
-    if (A.BY[k]) return k;
+    if (A.BY[k] || A.MORE[k]) return k;
     return [k.replace(/-/g, '.'), L.yahooSymbol(k)].filter(function (x) { return A.BY[x]; })[0] || '';
   };
+  /* Zeile zu einem Ticker: eine Aktie des Screeners oder ein Titel aus funds.json (ETF, Zweitnotierung). Letztere stehen nur in A.MORE:
+     In die Aktienliste, die Ränge und die Suche nach Kandidaten gehören sie nicht, weil ihnen fast alle Kennzahlen fehlen. */
+  A.MORE = Object.create(null);
+  A.get = function (t) { var k = A.resolve(t); return A.BY[k] || A.MORE[k] || null; };
+  /* Was die Seite zu einem Titel öffnet: Eine Zweitnotierung führt zu der Aktie, für die es Kennzahlen gibt. */
+  A.pageOf = function (t) { var r = A.get(t); return r && r.main ? A.get(r.main) || r : r; };
+  /* Kennzahlen, die ein Preis in der Währung der Heimatbörse sind. Für die Zweitnotierung gelten sie nicht, Verhältniszahlen dagegen schon. */
+  var PRICED = /^(fv($|_)|eps\d|hole_(bot|top)_|poc_[dw]$|liq_|ladder_res_|tgt_(mean|low|high)$|dps_)/;
+  function lineRow(r, m) {
+    var o = Object.assign({}, m);
+    Object.keys(o).forEach(function (k) { if (PRICED.test(k)) o[k] = null; });
+    Object.keys(r).forEach(function (k) { if (r[k] !== null && r[k] !== undefined) o[k] = r[k]; });
+    o.idx = '-';
+    return o;
+  }
+  function addFunds(d) {
+    ((d && d.rows) || []).forEach(function (r) {
+      var k = W.normTicker(r.ticker), m = r.main && A.BY[W.normTicker(r.main)];
+      if (!k || A.BY[k] || (r.main && !m)) return;
+      A.MORE[k] = m ? lineRow(r, m) : Object.assign({ idx: '-', ctry: 'ETF', country: r.region }, r);
+    });
+    T.addTwins(Object.keys(A.MORE).filter(function (k) { return A.MORE[k].main; }).map(function (k) { return [L.yahooSymbol(A.MORE[k].main), A.MORE[k].ticker]; }));
+  }
   /* Treffer für einen Suchtext, das Naheliegende zuerst: genauer Ticker, Anfang des Tickers, Anfang des Namens, Anfang eines Worts. */
   A.lookup = function (text, max) {
     var q = String(text || '').trim().toLowerCase(), out = [];
     if (!q) return out;
-    A.ROWS.forEach(function (r) {
+    A.ROWS.forEach(add);
+    /* ETFs nach den Aktien, eine Zweitnotierung nur beim genauen Ticker: Sonst stünde fast jede große Firma doppelt da. */
+    Object.keys(A.MORE).forEach(function (k) { if (!A.MORE[k].main || k.toLowerCase() === q) add(A.MORE[k]); });
+    function add(r) {
       var t = r.ticker.toLowerCase(), n = String(r.name || '').toLowerCase(), i;
       var s = t === q ? 0 : t.split('.')[0] === q ? 1 : n.indexOf(q) === 0 ? 2 : t.indexOf(q) === 0 ? 3 : (i = n.indexOf(q)) > 0 ? (/[\s\-.&(]/.test(n.charAt(i - 1)) ? 4 : 6) : t.indexOf(q) > 0 ? 5 : -1;
       if (s >= 0) out.push([s, -(r.mcap_usd || 0), r]);
-    });
+    }
     out.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
     return out.slice(0, max || 8).map(function (x) { return x[2]; });
   };
@@ -372,9 +398,9 @@
     syncUrl();
     if (trade !== null) { A.go('tagebuch', function () { setTimeout(function () { A.DIARY.open(trade.toUpperCase()); }, 0); }); return; }
     if (!stock) return;
-    known = A.resolve(stock.toUpperCase());
-    if (known) { A.open(A.BY[known].ticker); return; }
-    var old = $('fehlt'), note = UI.node('<div class="hint" id="fehlt">' + icon('info') + '<div><b>' + esc(stock.slice(0, 32)) + ' is not in the screener.</b> It covers stocks from the S&amp;P 500 and two Vanguard funds, but no indices, currencies or ETFs. Stocks listed on several exchanges appear only with their main listing.</div></div>');
+    known = A.pageOf(stock.toUpperCase());
+    if (known) { A.open(known.ticker); return; }
+    var old = $('fehlt'), note = UI.node('<div class="hint" id="fehlt">' + icon('info') + '<div><b>' + esc(stock.slice(0, 32)) + ' is not in the screener.</b> It covers stocks from the S&amp;P 500 and two Vanguard funds, plus popular ETFs, but no indices, currencies or crypto. Stocks listed on several exchanges appear only with their main listing.</div></div>');
     if (old) old.remove();
     $('banner').prepend(note);
     A.toTop();
@@ -401,12 +427,13 @@
     });
   };
 
-  function ready(data) {
+  function ready(data, more) {
     A.META = data.meta || {};
     A.META.signals = A.META.signals || [];
     A.ROWS = L.unpack(data);
     A.BY = Object.create(null);
     A.ROWS.forEach(function (r) { var k = W.normTicker(r.ticker); if (k) A.BY[k] = r; });
+    addFunds(more);
     A.NAMES = Q.names(A.META.signals, A.INDEX);
     A.listsReady();
     $('load').remove();
@@ -432,8 +459,10 @@
     bindFind();
     if (A.kontoStart) A.kontoStart();
     if (I) I.init(doc, root);
-    if (root.__DATA__) { ready(root.__DATA__); return; }
-    fetch('data/latest.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(ready).catch(function (e) {
+    if (root.__DATA__) { ready(root.__DATA__, root.__FUNDS__); return; }
+    function get(name) { return fetch('data/' + name + '.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+    /* Beide zusammen: Kämen die ETFs später, stünden sie im Portfolio erst als „ohne Kurs“ da. Fehlen sie, geht es ohne sie weiter. */
+    Promise.all([get('latest'), get('funds').catch(function () { return null; })]).then(function (d) { ready(d[0], d[1]); }).catch(function (e) {
       if (A.META) throw e;
       ready({ meta: { signals: [] }, rows: [] });
     });

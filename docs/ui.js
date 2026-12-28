@@ -60,7 +60,7 @@
   /* ── Verlauf ──
      Jede Ebene über der Seite (Aktie, Bogen, Trefferliste am Handy) ist ein Eintrag im Browserverlauf. Der Eintrag nennt alle offenen Ebenen:
      So lässt sich beim Zurück- und Vorblättern und nach dem Neuladen der passende Stand herstellen. */
-  var STACK = [], waiting = null, busy = 0, works = true;
+  var STACK = [], waiting = null, busy = 0, works = true, HERE = root.location.href;          /* HERE: die Adresse, wie wir sie zuletzt gesetzt oder gelesen haben */
   UI.reopen = null;                                          /* setzt app.js: stellt eine Ebene aus { k, id } wieder her und liefert sie, oder null */
   UI.settled = null;                                         /* setzt app.js: läuft, wenn der Verlauf sich bewegt hat und alles auf- oder zugegangen ist */
   function bare() { return STACK.map(function (l) { return { k: l.k, id: l.id }; }); }
@@ -70,7 +70,7 @@
   /* layer = { k, id, close(sofort) }. hash ändert die Adresse, damit sich die Ebene als Link weitergeben lässt. */
   UI.push = function (layer, hash) {
     STACK.push(layer);
-    try { root.history.pushState({ stack: bare() }, '', hash || root.location.href); } catch (e) { works = false; }        /* z. B. in einer Vorschau ohne Adresszeile */
+    try { root.history.pushState({ stack: bare() }, '', hash || root.location.href); HERE = root.location.href; } catch (e) { works = false; }        /* z. B. in einer Vorschau ohne Adresszeile */
     lock();
   };
   /* Schließt die oberste Ebene über den Verlauf; then läuft, wenn sie zu ist. */
@@ -98,12 +98,16 @@
     clearTimeout(busy); busy = 0;
     UI.closeMenu();
     if (ALERT) ALERT(false);
+    /* Ein Link auf genau die Adresse, die schon dasteht, etwa vom Chart zurück zur offenen Aktienseite: Der Browser ersetzt nur den Eintrag und
+       meldet danach kein hashchange. Alles bleibt offen, der Eintrag bekommt seinen Stand zurück. */
+    if (!ev.state && STACK.length && root.location.href === HERE) { UI.replace(HERE); return; }
+    HERE = root.location.href;
     settle((ev.state && ev.state.stack) || [], !!ev.hasUAVisualTransition, !ev.state);
   });
   /* Nach dem Neuladen steht der Eintrag des Verlaufs noch auf der alten Tiefe. Die Ebene wird übernommen, ohne einen zweiten Eintrag anzulegen. */
   UI.adopt = function (layer) { STACK.push(layer); lock(); };
   UI.stored = function () { try { return (root.history.state && root.history.state.stack) || []; } catch (e) { return []; } };
-  UI.replace = function (hash) { try { root.history.replaceState({ stack: bare() }, '', hash); } catch (e) { /* ohne Adresszeile */ } };
+  UI.replace = function (hash) { try { root.history.replaceState({ stack: bare() }, '', hash); HERE = root.location.href; } catch (e) { /* ohne Adresszeile */ } };
   /* Die Ebene bleibt, zeigt aber etwas anderes. */
   UI.rename = function (layer, id, hash) { layer.id = id; UI.replace(hash || root.location.href); };
   function lock() { doc.documentElement.classList.toggle('locked', !!doc.querySelector('dialog[open]:not(.gone)')); }

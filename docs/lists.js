@@ -7,7 +7,7 @@
 
   A.wlData = function () { return WD || (WD = W.withOwned(A.WS.get())); };
   A.wlActive = function () { return A.STATE.watch ? W.find(A.wlData(), A.STATE.watch) : null; };
-  A.poolRows = function () { var l = A.wlActive(); return l ? l.tickers.map(function (t) { return A.BY[t]; }).filter(Boolean) : A.ROWS; };
+  A.poolRows = function () { var l = A.wlActive(); return l ? l.tickers.map(A.get).filter(Boolean) : A.ROWS; };
   /* Liest vorher neu: Zwei Tabs überschreiben sich so nicht. */
   function update(fn) {
     var res = A.WS.update(function (d) { return fn(W.withOwned(d)); });
@@ -101,7 +101,7 @@
       list = A.lookup(q, 30);
       box.innerHTML = several.length > 1 ? '<div class="group"><button type="button" class="item blue" data-many>' + icon('plus') + '<span class="im">' + 'Add ' + several.length + ' stocks<small>' + esc(several.join(', ')) + '</small></span></button></div>'
         : !q ? '<p class="gf">' + esc(o.single ? 'Search by name or ticker, for example SAP or NVDA.' : 'Search by name or ticker. Separate several tickers with commas, for example NVDA, AMD.') + '</p>'
-          : !list.length ? A.empty('suche', 'Not found', 'The screener covers stocks from the S&P 500 and two Vanguard funds, but no indices or ETFs.')
+          : !list.length ? A.empty('suche', 'Not found', 'The screener covers stocks from the S&P 500 and two Vanguard funds, plus popular ETFs, but no indices or crypto.')
             : '<div class="group">' + list.map(function (r) {
               var on = o.isOn && o.isOn(r);
               return A.row(r, { act: 'data-pick="' + esc(r.ticker) + '"', spark: false, value: o.single ? '<span class="num">' + A.price(r) + '</span>' : '<span class="add' + (on ? ' on' : '') + '" aria-label="' + (on ? 'In the list' : 'Add') + '">' + icon(on ? 'haken' : 'plus') + '</span>' });
@@ -115,7 +115,7 @@
       if (!b) return;
       ev.stopPropagation();
       if (b.dataset.many !== undefined) { o.many(box.dataset.many.split(',')); inp.value = ''; draw(); inp.focus(); return; }
-      var r = A.BY[W.normTicker(b.dataset.pick)];
+      var r = A.get(b.dataset.pick);
       if (o.single) { s.close(function () { o.pick(r); }); return; }
       o.pick(r);
       draw();
@@ -162,7 +162,7 @@
       var l = W.find(A.wlData(), id);
       if (!l) { s.close(); return; }
       box.innerHTML = '<button type="button" class="item blue" data-add>' + icon('plus') + '<span class="im">Add stocks</span></button>' + l.tickers.map(function (t) {
-        var r = A.BY[t];
+        var r = A.get(t);
         return '<div class="item"><button type="button" class="minus" data-rm="' + esc(t) + '" aria-label="Remove ' + esc(t) + '">' + icon('minus') + '</button><span class="im">' + esc(t) + '<small>' + (r ? esc(r.name) : 'Not in the current data, but stays in the list') + '</small></span></div>';
       }).join('');
     }

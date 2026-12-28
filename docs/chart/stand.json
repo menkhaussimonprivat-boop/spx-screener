@@ -1,13 +1,14 @@
 {
  "chart/account-panel.js": "283b1a755929fd02",
- "chart/app.js": "f1a6d00dce0f0c33",
+ "chart/app.js": "0e0a840a5d5a93bf",
  "chart/bars.js": "7f7cbb8807b775b0",
  "chart/diary-sync.js": "e647882c1d643b12",
  "chart/head.js": "6b5b5be619326a05",
  "chart/list-bar.js": "7e4f7a1fd486d6af",
  "chart/lists.js": "84c861225e9532d6",
  "chart/online.js": "17b9b3e62bff6488",
- "chart/pine-panel.js": "5950976073c80564",
+ "chart/pine-panel.js": "df543ecb2740ab97",
+ "chart/scripts.js": "cf71b4e4cd206014",
  "chart/search.js": "35b709a0bf590f9c",
  "chart/stock-panel.js": "1aee248787d2d53b",
  "chart/tabs.js": "ec35148c6b0cc004",
@@ -21,6 +22,6 @@
  "docs/firebase-config.js": "bc2b0b450313644c",
  "docs/logic.js": "ba92768f5728d700",
  "docs/savedfilters.js": "1108b8e8cdbcec47",
- "docs/trades.js": "e15988938615e81d",
+ "docs/trades.js": "edc41e4806922ae2",
  "docs/watchlists.js": "2fdc72187c478344"
 }

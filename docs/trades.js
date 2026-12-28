@@ -11,8 +11,18 @@
   var TEXTS = [['technicals', 'Technicals'], ['fundamentals', 'Fundamentals'], ['hypothese', 'Hypothesis'], ['invalidation', 'Invalidation']];
   var FIELDS = ['seite', 'symbol', 'name', 'menge', 'preis', 'waehrung', 'gebuehr', 'datum', 'zeit', 'technicals', 'fundamentals', 'hypothese', 'invalidation', 'original'];
   var SYMBOL = /^[A-Z0-9^][A-Z0-9.\-=^&_]{0,23}$/, ISIN = /^[A-Z]{2}[A-Z0-9]{9}\d$/;       /* ISIN statt Kürzel: Papiere ohne Yahoo-Kurs, z. B. Optionsscheine */
-  /* Zwei Notierungen derselben Aktie: Der Trade kann die eine nennen, die Liste „Owned“ die andere. */
-  var TWINS = [['SAP.DE', 'SAP'], ['GOOGL', 'GOOG'], ['9618.HK', 'JD'], ['NOVO-B.CO', 'NVO']];
+  /* Notierungen derselben Aktie, die Heimatbörse zuerst: Der Trade kann die eine nennen, die Liste „Owned“ die andere.
+     Hier stehen die wichtigsten, alle übrigen kommen aus den Daten des Screeners dazu (addTwins). */
+  var TWINS = [['SAP.DE', 'SAP'], ['GOOGL', 'GOOG'], ['9618.HK', 'JD'], ['NOVO-B.CO', 'NVO'], ['9988.HK', 'BABA'], ['9888.HK', 'BIDU']];
+  /* pairs = [[Kürzel im Screener, Zweitnotierung], …] */
+  function addTwins(pairs) {
+    pairs.forEach(function (p) {
+      var a = family(p[0]), b = family(p[1]);
+      if (a.indexOf(p[1]) >= 0) return;
+      if (b.length > 1) return;                                      /* gehört schon zu einer anderen Aktie */
+      if (a.length > 1) a.push(p[1]); else TWINS.push([p[0], p[1]]);
+    });
+  }
 
   function pos(v) { return typeof v === 'number' && isFinite(v) && v > 0; }
   function isDate(s) {
@@ -208,6 +218,6 @@
 
   return {
     KEY: KEY, TEXTS: TEXTS, ISIN: ISIN, withKeys: withKeys, clean: clean, sanitize: sanitize, empty: empty, merge: merge, evaluate: evaluate, number: number, today: today, parse: parse,
-    add: add, edit: edit, remove: remove, find: function (d, k) { return byKey(d.trades, k); }, family: family, applyOwned: applyOwned, createStore: createStore
+    add: add, edit: edit, remove: remove, find: function (d, k) { return byKey(d.trades, k); }, family: family, addTwins: addTwins, applyOwned: applyOwned, createStore: createStore
   };
 });

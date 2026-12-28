@@ -359,9 +359,15 @@
       });
 
       /* Eigene Käufe (K, unter der Linie) und Verkäufe (V, darüber). Die Lage zeigt den Tag, der Preis steht im Hinweistext. */
+      var many = (cfg.pins || []).length > 16;                       /* z. B. ein Sparplan: Mit Buchstaben läge der Kurs unter lauter Kästchen, dann genügen Pfeile */
       (cfg.pins || []).forEach(function (m) {
         var v = S[0].y[m.i];
         if (m.i < 0 || m.i >= n || !isNum(v)) return;
+        if (many) {
+          var ax = f1(X(band ? m.i : xs[m.i])), ay = Y(v) + (m.up ? 5 : -5), s1 = m.up ? 1 : -1;
+          g += '<g class="pin' + (m.up ? '' : ' sell') + '"><path d="M' + ax + ' ' + f1(ay) + 'l3.6 ' + 6.5 * s1 + 'h-7.2z"/></g>';
+          return;
+        }
         var mx = Math.min(x1 - 8, Math.max(x0 + 8, X(band ? m.i : xs[m.i]))), my = Y(v) + (m.up ? 17 : -17), dir = m.up ? -1 : 1;
         my = Math.min(y1 - 8, Math.max(y0 + 8, my));
         g += '<g class="pin' + (m.up ? '' : ' sell') + '"><path d="M' + f1(mx - 4) + ' ' + f1(my + 7 * dir) + 'h8l-4 ' + 5 * dir + 'z"/><rect x="' + f1(mx - 8) + '" y="' + f1(my - 7) + '" width="16" height="14" rx="2"/><text x="' + f1(mx) + '" y="' + f1(my + 4) + '" text-anchor="middle">' + attr(m.label) + '</text></g>';

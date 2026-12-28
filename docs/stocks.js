@@ -164,6 +164,7 @@
   }
   A.sigNames = sigNames;
   function listRow(r) {
+    if (r.kind === 'etf') return A.row(r, { more: '<span class="facts">' + [['1 month', 'chg_1m'], ['1 year', 'chg_1y'], ['52-week high', 'hi52_dist']].map(function (f) { return '<span><em>' + f[0] + '</em> ' + L.fmtPct(r[f[1]], 0, true) + '</span>'; }).join('') + '</span>' });
     var s = currentSort()[0], V = view(), more = A.STATE.view === 'signale' ? sigNames(r, 2, s !== 'n_sig') : '';
     if (!more) more = '<span class="facts">' + V.mobile.filter(function (k) { return k !== s && (COL[k].sort || k) !== s; }).slice(0, 4).map(function (k) { return '<span><em>' + esc(COL[k].short || COL[k].label) + '</em> ' + cell(r, k, true) + '</span>'; }).join('') + '</span>';
     return A.row(r, { value: '<span class="num">' + A.price(r) + '</span>' + sortPill(r, s), more: more });

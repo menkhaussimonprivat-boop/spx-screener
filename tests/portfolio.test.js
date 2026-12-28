@@ -125,3 +125,32 @@ test('jedes Feld der Matrix bleibt lesbar, die Legende hat dieselben Farben', ()
   for (let r = -1; r <= 1.0001; r += 0.05) { const c = (lum(P.shade(r)) + 0.05) / (lum(ink) + 0.05); assert.ok(c >= 4.5, `${r.toFixed(2)}: ${c}`); }
   [-1, 0, 1].forEach((r) => assert.ok(css.includes(`rgb(${P.shade(r).join(', ')})`), `Legende ${r}`));
 });
+
+/* ETFs: Der Lauf nennt mit inner, wie stark die Aktien darin üblicherweise schwanken. */
+const FUND = { ...row('ETF1', 100, 'EUR', 'Broad market', null, { region: 'World' }), country: 'World', kind: 'etf', inner: 0.05 }, CHIPS = { ...FUND, ticker: 'ETF2', sector: 'Semiconductors' };
+const fctx = { rowOf: (s) => ROWS.concat(FUND, CHIPS).find((r) => r.ticker === s) || null, usd: ctx.usd };
+
+test('mit und ohne ETFs: Ohne zählen nur die Aktien, die Zahl der ETFs bleibt bekannt', () => {
+  const trades = buy([['AAA', 12], ['ETF1', 10, 'EUR'], ['ETF2', 1, 'EUR']]), all = P.build(trades, fctx), only = P.build(trades, fctx, true);
+  assert.deepEqual(all.items.map((x) => [x.ticker, x.fund, x.inner]), [['AAA', false, 0], ['ETF1', true, 0.05], ['ETF2', true, 0.05]]);
+  assert.deepEqual(only.items.map((x) => x.ticker), ['AAA']); near(only.items[0].w, 1);
+  assert.deepEqual([all.funds, only.funds, only.blind], [2, 2, []]);
+});
+
+test('Streuungswert: ein ETF ist in sich schon gestreut, eine einzelne Aktie nicht', () => {
+  const calm = series(1, 0, 0.02), sd = P.relate([calm]).sd[0], etf = P.relate([calm], [sd * 2]), stock = P.relate([calm], [0]);
+  near(P.risk([1], stock).score, 0);
+  near(P.risk([1], etf).score, 75);                                                                  // halb so starke Schwankung wie die Aktien darin
+  assert.ok(P.risk([0.5, 0.5], P.relate([calm, series(2, 0, 0.02)], [sd * 2, 0])).score > P.risk([0.5, 0.5], P.relate([calm, series(2, 0, 0.02)])).score);
+  near(P.risk([1], P.relate([calm], [sd / 2])).score, 0);                                            // nie weniger als die eigene Schwankung
+});
+
+test('ein breiter ETF ist kein Klumpen, ein Branchen-ETF schon', () => {
+  const text = (list) => { const p = P.build(buy(list), fctx); return P.scoreHtml(p, P.relate(p.items.map((_, i) => series(i + 1, 0)), p.items.map((x) => x.inner))); };
+  assert.doesNotMatch(text([['ETF1', 80, 'EUR'], ['AAA', 10], ['BP.L', 100, 'GBP']]), /Watch the weights/);
+  assert.match(text([['ETF2', 80, 'EUR'], ['AAA', 10], ['BP.L', 100, 'GBP']]), /in Semiconductors/);
+  const p = P.build(buy([['AAA', 10], ['BP.L', 100, 'GBP']]), fctx), returns = [series(1, 0), series(2, 0)];
+  const wide = P.check(p, returns, FUND, series(3, 0, 0.02), 0.5), chips = P.check(p, returns, CHIPS, series(3, 0, 0.02), 0.5);
+  assert.deepEqual([wide.fund, wide.lump, wide.verdict], [true, '', 'up']);
+  assert.notEqual(chips.lump, ''); assert.notEqual(chips.verdict, 'up');
+});

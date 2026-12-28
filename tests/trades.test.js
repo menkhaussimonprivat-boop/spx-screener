@@ -83,3 +83,11 @@ test('alte Sicherungen des Charting-Tools bekommen dieselbe Kennung wie dort und
   assert.equal(T.merge(null, d, T.sanitize({ trades: T.withKeys([alt]) })).trades.length, 1);
   assert.equal(alt.kennung, undefined);
 });
+
+test('Zweitnotierungen aus den Daten des Laufs gehören zur selben Aktie, eine Aktie nie zu zweien', () => {
+  T.addTwins([['BRK-B', 'BRYN.DE'], ['SAP.DE', 'SAPX'], ['SAP.DE', 'SAP'], ['ZZZ', 'SAP']]);
+  T.addTwins([['BRK-B', 'BRYN.DE']]);
+  assert.deepEqual(T.family('BRYN.DE'), ['BRK-B', 'BRYN.DE']);
+  assert.deepEqual(T.family('SAPX'), ['SAP.DE', 'SAP', 'SAPX']);
+  assert.deepEqual(T.family('ZZZ'), ['ZZZ']);
+});

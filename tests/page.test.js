@@ -45,7 +45,7 @@ test('jedes Zeichen, das die Seite nennt, ist gezeichnet', () => {
 
 test('alte Lesezeichen führen weiter in einen Bereich', () => {
   const areas = /var AREAS = \[([\s\S]*?)\n {2}\];/.exec(read('app.js'))[1];
-  ['kandidaten', 'signale', 'bewertung', 'qualitaet', 'vh', 'technik', 'tagebuch', 'portfolio', 'makro', 'backtest', 'kombinationen', 'netz'].forEach((v) => assert.ok(areas.includes(`'${v}'`), v));
+  ['kandidaten', 'signale', 'bewertung', 'qualitaet', 'vh', 'technik', 'tagebuch', 'portfolio', 'performance', 'makro', 'backtest', 'kombinationen', 'netz'].forEach((v) => assert.ok(areas.includes(`'${v}'`), v));
 });
 
 test('ausgeblendete Ansichten: Code bleibt, alte Links führen zu einer sichtbaren', () => {
@@ -54,6 +54,40 @@ test('ausgeblendete Ansichten: Code bleibt, alte Links führen zu einer sichtbar
   for (const [from, to] of Object.entries(hidden)) assert.ok(!hidden[to] && areas.some((v) => v.includes(from) && v.includes(to)), `${from} → ${to}`);
   assert.deepEqual(Object.keys(hidden), ['vh', 'backtest', 'kombinationen']);
   for (const f of ['combos.js', 'strategies.js']) assert.ok(scripts.includes(f), f);
+});
+
+test('die geprüften Regeln stehen nur da, wo jemand sie als Vorlage geladen hat', () => {
+  scripts.forEach((f) => assert.doesNotMatch(read(f), /'Tested rules/, f));               // kein fester Eintrag, der Name kommt aus der Vorlagendatei
+  assert.match(read('finder.js'), /if \(id === NEW\) newPage\(el\); else if \(s && tested\(s\)\) testedPage\(el\)/);
+});
+
+/* Gerade so viel Browser, wie der Verlauf in ui.js braucht: Einträge mit Stand und Adresse */
+function browser() {
+  const on = {}, entries = [{ state: null, href: 'https://x/#a' }], win = { location: { href: 'https://x/#a' } };
+  let at = 0;
+  const go = (n) => { at += n; win.location.href = entries[at].href; on.popstate({ state: entries[at].state }); };
+  const set = (state, hash) => ({ state: JSON.parse(JSON.stringify(state)), href: new URL(hash, win.location.href).href });
+  Object.assign(win, { window: win, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener: (k, fn) => { on[k] = fn; }, setTimeout, clearTimeout,
+    document: { documentElement: { classList: { toggle() {} } }, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} },
+    history: { get state() { return entries[at].state; }, go, pushState: (s, _, h) => { entries.splice(++at, 9, set(s, h)); win.location.href = entries[at].href; },
+      replaceState: (s, _, h) => { entries[at] = set(s, h); win.location.href = entries[at].href; } } });
+  require('node:vm').runInNewContext(read('ui.js'), win);
+  /* Link von außen: neue Adresse = neuer Eintrag ohne Stand, dieselbe Adresse = derselbe Eintrag ohne Stand */
+  win.link = (href) => { if (href === win.location.href) entries[at] = { state: null, href }; else entries.splice(++at, 9, { state: null, href }); win.location.href = href; on.popstate({ state: null }); };
+  return win;
+}
+
+test('ein Link auf die Adresse, die schon dasteht, lässt die Aktienseite offen („Insights“ im Chart)', () => {
+  const w = browser(), closed = [], layer = (id) => ({ k: 'aktie', id, close: () => closed.push(id) });
+  w.ScreenerUI.push(layer('AAA'), '#aktie=AAA');
+  w.link('https://x/#aktie=AAA');
+  assert.deepEqual([w.ScreenerUI.depth(), closed], [1, []]);
+  assert.deepEqual(w.history.state.stack.map((l) => l.id), ['AAA']);                        // der Eintrag hat seinen Stand zurück
+  w.link('https://x/#aktie=BBB');                                                         // andere Aktie: die alte geht zu, app.js öffnet die neue
+  assert.deepEqual([w.ScreenerUI.depth(), closed], [0, ['AAA']]);
+  w.ScreenerUI.push(layer('CCC'), '#aktie=CCC');
+  w.ScreenerUI.pop();
+  assert.deepEqual([w.ScreenerUI.depth(), closed], [0, ['AAA', 'CCC']]);
 });
 
 test('Listen durchblättern: jede Aktienliste nennt ihre Reihe, der Chart liest dieselbe, das Abmelden räumt sie weg', () => {

@@ -36,12 +36,15 @@
   }
   function similarHtml(r) { return L.radarValues(r).some(function (v) { return v !== null; }) ? '<button type="button" class="btn" data-act="dSimilar">' + icon('netz') + 'Stocks with a similar profile</button>' : ''; }
   function notesHtml(r) {
+    if (fund(r)) return '<p class="note">Prices as of ' + esc(A.date(r.date)) + ', from Yahoo Finance.</p>' + linksHtml(r);
     var h = '';
     if ((r.notes || []).length) h += '<h4>Notes on the data</h4><ul class="siglist">' + r.notes.map(function (n) { return '<li><span>' + esc(n) + '</span></li>'; }).join('') + '</ul>';
     h += '<p class="note">Prices as of ' + esc(A.date(r.date)) + (r.fy_end ? ', last annual report as of ' + esc(A.date(r.fy_end)) : '') + (r.est_date ? ', estimates retrieved on ' + esc(A.date(r.est_date)) : '') + '. Financial statements: ' +
       (r.src === 'yahoo' ? 'Yahoo Finance (four years at most)' : r.src === 'sec' || !r.src && L.ctryOf(r) === 'US' ? 'SEC EDGAR' : 'none yet') + '. Prices, dividends, estimates and price targets: Yahoo Finance.</p>';
-    if (!A.META.demo) h += '<div class="links"><a href="' + tv(r) + '" target="_blank" rel="noopener">Open in TradingView</a><a href="' + yf(r) + '" target="_blank" rel="noopener">Open in Yahoo Finance</a></div>';
-    return h;
+    return h + linksHtml(r);
+  }
+  function linksHtml(r) {
+    return A.META.demo ? '' : '<div class="links"><a href="' + tv(r) + '" target="_blank" rel="noopener">Open in TradingView</a><a href="' + yf(r) + '" target="_blank" rel="noopener">Open in Yahoo Finance</a></div>';
   }
   function tv(r) { return 'https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(L.tvSymbol(r.ticker)); }
   function yf(r) { return 'https://finance.yahoo.com/quote/' + encodeURIComponent(L.yahooSymbol(r.ticker)); }
@@ -52,13 +55,18 @@
      nach einem Abstecher in den Chart weitergeht. Ohne sie gilt die erste eigene Liste, in der die Aktie steht. */
   var SEQ = 'screener-folge';
   function keepSeq(seq) { try { root.sessionStorage.setItem(SEQ, JSON.stringify(seq)); } catch (e) { /* dann eben ohne */ } }
+  /* Eine Zweitnotierung öffnet die Seite ihrer Heimatbörse. In der Reihe steht deshalb gleich diese, sonst fände das Blättern seine Stelle nicht wieder. */
+  function pages(seq) {
+    var seen = Object.create(null);
+    return { name: seq.name, list: seq.list.map(function (t) { var r = A.pageOf(t); return r ? r.ticker : ''; }).filter(function (t) { if (!t || seen[t]) return false; seen[t] = 1; return true; }) };
+  }
   A.forgetSeq = function () { try { root.sessionStorage.removeItem(SEQ); } catch (e) { /* gesperrt */ } };          /* beim Abmelden: Es kann eine Liste des Kontos sein */
   function seqFor(t) {
     var s = null, k = W.normTicker(t);
     try { s = JSON.parse(root.sessionStorage.getItem(SEQ)); } catch (e) { /* unlesbar oder gesperrt */ }
     if (s && Array.isArray(s.list) && s.list.indexOf(t) >= 0) return s;
-    var l = A.wlData().lists.filter(function (x) { return x.tickers.indexOf(k) >= 0; })[0], list = l ? l.tickers.map(function (x) { return A.BY[x]; }).filter(Boolean).map(function (r) { return r.ticker; }) : [];
-    return list.length > 1 ? { name: l.name, list: list } : null;
+    var l = A.wlData().lists.filter(function (x) { return x.tickers.indexOf(k) >= 0; })[0], own = l && pages({ name: l.name, list: l.tickers });
+    return own && own.list.length > 1 ? own : null;
   }
   function beside(x, n) { return x.seq ? x.seq.list[x.seq.list.indexOf(x.r.ticker) + n] || '' : ''; }
   function pagerHtml(x) {
@@ -71,7 +79,7 @@
   /* Eine andere Aktie der Reihe auf derselben Ebene: Zurück führt danach zur Liste und nicht durch alle durchgeblätterten Aktien.
      Der Abschnitt bleibt stehen, so lassen sich zum Beispiel die Bewertungen einer ganzen Liste nacheinander ansehen. */
   function flip(ticker, way) {
-    var x = now(), top = UI.top(), r = A.BY[W.normTicker(ticker)], d = dialog(), on = d.querySelector('.snav [aria-current=true]'), key = d.contains(doc.activeElement) && doc.activeElement.dataset.act;
+    var x = now(), top = UI.top(), r = A.pageOf(ticker), d = dialog(), on = d.querySelector('.snav [aria-current=true]'), key = d.contains(doc.activeElement) && doc.activeElement.dataset.act;
     if (!r || !x || !top || top.k !== 'aktie') return;
     x.sec = d.scrollTop > 240 && on ? on.dataset.go : '';
     x.r = r; x.y = 0;
@@ -86,7 +94,7 @@
   A.acts.dNext = function () { step(1); };
   A.acts.dSeq = function (b) {
     var x = now(), all = x.seq.list, i = all.indexOf(x.r.ticker), from = all.length > 120 ? Math.max(0, i - 50) : 0;          /* sehr lange Reihen: der Ausschnitt um die gezeigte Aktie */
-    UI.menu(b, all.slice(from, from + 120).map(function (t, k) { var r = A.BY[W.normTicker(t)] || {}; return { label: t, detail: r.name || '', on: from + k === i, act: function () { flip(t, from + k > i ? 1 : -1); } }; }), { title: x.seq.name, right: !UI.phone.matches });
+    UI.menu(b, all.slice(from, from + 120).map(function (t, k) { var r = A.get(t) || {}; return { label: t, detail: r.name || '', on: from + k === i, act: function () { flip(t, from + k > i ? 1 : -1); } }; }), { title: x.seq.name, right: !UI.phone.matches });
   };
   UI.swipe(dialog(), '.plot, .snav, .tablewrap, .scroll, .pager, input, textarea', function (n) { if (UI.top() && UI.top().k === 'aktie') step(n); });
   doc.addEventListener('keydown', function (ev) {
@@ -96,26 +104,27 @@
     step(ev.key === 'ArrowRight' ? 1 : -1);
   });
 
+  function fund(r) { return r.kind === 'etf'; }
   function listLabel(t) { var n = A.inLists(t); return n ? (n === 1 ? 'In 1 list' : 'In ' + n + ' lists') : 'Save'; }
   function headHtml(r) {
-    var where = [r.sector || '', L.ctryOf(r) === 'US' ? '' : 'Exchange ' + L.countryName(L.ctryOf(r))].filter(Boolean).join(', ');
+    var where = fund(r) ? ['ETF', r.sector, r.region].join(', ') : [r.sector || '', L.ctryOf(r) === 'US' ? '' : 'Exchange ' + L.countryName(L.ctryOf(r))].filter(Boolean).join(', ');
     return '<header class="d-bar"><button type="button" class="round" data-act="dBack" aria-label="' + (OPENED.length > 1 ? 'Back to ' + esc(OPENED[OPENED.length - 2].r.ticker) : 'Close') + '">' + icon(OPENED.length > 1 || UI.phone.matches ? 'zurueck' : 'kreuz') + '</button>' +
       '<div class="d-t" aria-hidden="true"><b>' + esc(r.ticker) + '</b><span class="num">' + A.price(r) + '</span></div><div class="d-r">' + (UI.phone.matches ? '' : pagerHtml(now())) + '<button type="button" class="round" data-act="dMore" aria-label="More" aria-haspopup="menu" aria-expanded="false">' + icon('mehr') + '</button></div></header>' +
       '<div class="d-hero"><div class="d-id"><h2 id="dTitle" tabindex="-1">' + esc(r.ticker) + '</h2><p>' + esc(r.name) + '</p>' + (where ? '<small>' + esc(where) + '</small>' : '') + '</div>' +
       '<div class="d-px"><span class="num">' + A.price(r) + '</span>' + A.pill(r.chg_1d, 1) + '</div>' +
       '<div class="d-act"><a class="btn" href="' + chart(r) + '"' + (UI.phone.matches ? '' : ' target="charting-online"') + '>' + icon('kerzen') + 'Chart</a><button type="button" class="btn" data-act="trNew" data-s="' + esc(r.ticker) + '">' + icon('tagebuch') + 'Trade</button>' +
-      '<button type="button" class="btn" data-act="dList" id="dList" aria-haspopup="menu" aria-expanded="false">' + icon('merken') + '<span>' + listLabel(r.ticker) + '</span></button></div></div>' + S.nav();
+      '<button type="button" class="btn" data-act="dList" id="dList" aria-haspopup="menu" aria-expanded="false">' + icon('merken') + '<span>' + listLabel(r.ticker) + '</span></button></div></div>' + (fund(r) ? '' : S.nav());
   }
   function render(y) {
     var x = now(), r = x.r, d = dialog(), ctx = ctxOf(r);
     d.className = 'nodata';
-    d.innerHTML = '<div class="d-in">' + headHtml(r) + '<div class="d-body">' + S.page(r, { signals: signalsHtml(r), rules: rulesHtml(r), similar: similarHtml(r), notes: notesHtml(r), trades: A.DIARY.stockHtml(L.yahooSymbol(r.ticker)) }, ctx) + '</div>' + (UI.phone.matches ? pagerHtml(x) : '') + '</div>';
+    d.innerHTML = '<div class="d-in">' + headHtml(r) + '<div class="d-body">' + (fund(r) ? S.fundPage : S.page)(r, { signals: signalsHtml(r), rules: rulesHtml(r), similar: similarHtml(r), notes: notesHtml(r), trades: A.DIARY.stockHtml(L.yahooSymbol(r.ticker)) }, ctx) + '</div>' + (UI.phone.matches ? pagerHtml(x) : '') + '</div>';
     UI.show(d);
     place();
     watch(d);
     load(r.ticker).then(function (det) {
       if (now() !== x || !d.open) return;
-      S.mount(d, r, det, ctx);
+      (fund(r) ? S.fundMount : S.mount)(d, r, det, ctx);
       if (y || x.sec) place();                                                               /* erst jetzt hat die Seite ihre volle Höhe */
       [1, -1].forEach(function (n) { var t = beside(x, n); if (t) load(t); });                /* die Nachbarn schon holen: So blättert es sich ohne Warten */
     });
@@ -131,6 +140,7 @@
     var bar = d.querySelector('.d-bar'), nav = d.querySelector('.snav'), seen = Object.create(null), a;
     a = new root.IntersectionObserver(function (es) { bar.classList.toggle('on', !es[es.length - 1].isIntersecting); }, { root: d, rootMargin: (UI.phone.matches ? -54 : -28) + 'px 0px 0px 0px' });
     a.observe(d.querySelector('.d-hero h2'));
+    if (!nav) { spy = [a]; return; }                                                          /* die Seite eines ETFs ist zu kurz für Abschnitte */
     var b = new root.IntersectionObserver(function (es) {
       es.forEach(function (e) { seen[e.target.id] = e.isIntersecting; });
       var first = S.SECTIONS.filter(function (s) { return seen[s[0]]; })[0];
@@ -147,10 +157,10 @@
 
   /* seq: die Reihe zum Blättern; false = keine, ohne Angabe die gemerkte */
   A.layerStock = function (ticker, seq) {
-    var r = A.BY[W.normTicker(ticker)] || A.BY[A.resolve(ticker)];
+    var r = A.pageOf(ticker);
     if (!r) return null;
     if (now()) { now().y = dialog().scrollTop; now().sec = ''; }
-    if (seq) keepSeq(seq);
+    if (seq) keepSeq(seq = pages(seq));
     OPENED.push({ r: r, y: 0, seq: seq === false ? null : seq || seqFor(r.ticker) });
     render(0);
     doc.querySelector('#dTitle').focus({ preventScroll: true });
@@ -177,7 +187,7 @@
   A.acts.dSimilar = function () { A.similar(now().r); };
   A.acts.dList = function (b) { A.stockLists(b, now().r.ticker); };
   A.acts.dMore = function (b) {
-    var r = now().r, items = [{ label: 'Stocks with a similar profile', icon: 'netz', act: function () { A.similar(r); } }, { label: 'Add trade', icon: 'tagebuch', act: function () { A.DIARY.open(r.ticker); } }, '-', { label: 'Chart with drawings', icon: 'kerzen', act: function () { root.open(chart(r), 'charting-online'); } }];
+    var r = now().r, items = (fund(r) ? [] : [{ label: 'Stocks with a similar profile', icon: 'netz', act: function () { A.similar(r); } }]).concat([{ label: 'Add trade', icon: 'tagebuch', act: function () { A.DIARY.open(r.ticker); } }, '-', { label: 'Chart with drawings', icon: 'kerzen', act: function () { if (UI.phone.matches) root.location.href = chart(r); else root.open(chart(r), 'charting-online'); } }]);
     if (port()) items.push({ label: 'Chart on the Mac', detail: 'The charting tool has to be running there', icon: 'kerzen', act: function () { root.open('http://localhost:' + port() + '/#aktie=' + encodeURIComponent(L.yahooSymbol(r.ticker)), 'charting'); } });
     if (!A.META.demo) items.push({ label: 'TradingView', icon: 'raus', act: function () { root.open(tv(r), '_blank', 'noopener'); } }, { label: 'Yahoo Finance', icon: 'raus', act: function () { root.open(yf(r), '_blank', 'noopener'); } });
     UI.menu(b, items, { right: true });

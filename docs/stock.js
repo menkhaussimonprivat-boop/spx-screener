@@ -681,6 +681,24 @@
     }
   }
 
+  /* ── Seite eines ETFs ── Gewinn, Bewertung und Bilanz gibt es dort nicht, deshalb nur Kurs, Einordnung und die eigenen Trades. */
+  function fundPage(r, f, ctx) {
+    var L = ctx.L;
+    function p(v, d) { return L.fmtPct(v, d === undefined ? 1 : d, true); }
+    return '<section id="s-kurs"><h3>Price</h3><div class="sc">' + kpis([
+      ['1 week', p(r.chg_5d)], ['1 month', p(r.chg_1m)], ['1 year', p(r.chg_1y)], ['52-week high', p(r.hi52_dist, 0), 'distance of the price'], ['Invests in', ctx.esc(r.region || '–')], ['Kind', ctx.esc(r.sector || '–')]
+    ]) + '<p class="note" data-nodata hidden>The time series are not available yet. They are created with the next run.</p><div class="cgrid wide">' +
+      fig('pxw', '10 years, weekly close', '', '<div data-chart="rsiw"></div><div data-chart="volw"></div>', 'price') + fig('pxd', '12 months, daily close', '', '', 'price') + '</div>' +
+      '<p class="note">In the currency of the exchange, without dividends. Earnings, valuation and quality exist only for stocks.</p><div id="dTrades">' + (f.trades || '') + '</div></div></section>' +
+      '<section id="s-hinweise"><h3>Notes</h3><div class="sc">' + f.notes + '</div></section>';
+  }
+  function fundMount(rootEl, r, det, ctx) {
+    var nodata = rootEl.querySelector('[data-nodata]');
+    rootEl.classList.toggle('nodata', !det);
+    if (nodata) nodata.hidden = !!det;
+    if (det) repin(rootEl, r, det, ctx);
+  }
+
   /* Nur die Kursdiagramme neu zeichnen, wenn sich die eigenen Trades geändert haben. */
   function repin(rootEl, r, det, ctx) {
     ctx.PS = ctx.L.curOf(r); ctx.BG = ctx.L.curOf(r, true); ctx.PW = ctx.L.curWord(r);
@@ -688,5 +706,5 @@
     if (det.d && det.d.t.length > 2) priceCharts(rootEl, det.d, r, ctx, 'pxd', false);
   }
 
-  root.ScreenerStock = { page: page, mount: mount, repin: repin, nav: nav, bins: bins, SECTIONS: SECTIONS, CRITERIA: CRITERIA, MED_KEYS: MED_KEYS };
+  root.ScreenerStock = { page: page, mount: mount, fundPage: fundPage, fundMount: fundMount, repin: repin, nav: nav, bins: bins, SECTIONS: SECTIONS, CRITERIA: CRITERIA, MED_KEYS: MED_KEYS };
 })(typeof self !== 'undefined' ? self : this);
