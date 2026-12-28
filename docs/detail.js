@@ -14,6 +14,7 @@
     if (!A.META.n_detail) return Promise.resolve(null);
     return CACHE[t] || (CACHE[t] = fetch('data/detail/' + encodeURIComponent(L.fileKey(t)) + '.json', { cache: 'no-cache' }).then(function (res) { return res.ok ? res.json() : null; }).catch(function () { delete CACHE[t]; return null; }));
   }
+  A.detail = load;                                                   /* auch das Portfolio rechnet mit diesen Zeitreihen */
   /* Das Charting-Tool für den Mac läuft auf dem Rechner des Nutzers. Seine Portnummer merkt sich der Browser beim ersten Sprung von dort hierher. */
   function port() { var p = A.read('screener-charts'); return /^\d{4,5}$/.test(p || '') ? p : ''; }
   function ctxOf(r) { return { L: L, META: A.META, esc: esc, date: A.date, rows: A.ROWS, pins: function (days) { return A.DIARY.pins(L.yahooSymbol(r.ticker), days); } }; }

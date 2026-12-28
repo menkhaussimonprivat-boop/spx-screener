@@ -45,7 +45,7 @@ test('jedes Zeichen, das die Seite nennt, ist gezeichnet', () => {
 
 test('alte Lesezeichen führen weiter in einen Bereich', () => {
   const areas = /var AREAS = \[([\s\S]*?)\n {2}\];/.exec(read('app.js'))[1];
-  ['kandidaten', 'signale', 'bewertung', 'qualitaet', 'vh', 'technik', 'tagebuch', 'makro', 'backtest', 'kombinationen', 'netz'].forEach((v) => assert.ok(areas.includes(`'${v}'`), v));
+  ['kandidaten', 'signale', 'bewertung', 'qualitaet', 'vh', 'technik', 'tagebuch', 'portfolio', 'makro', 'backtest', 'kombinationen', 'netz'].forEach((v) => assert.ok(areas.includes(`'${v}'`), v));
 });
 
 test('ausgeblendete Ansichten: Code bleibt, alte Links führen zu einer sichtbaren', () => {

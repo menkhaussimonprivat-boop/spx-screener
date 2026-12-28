@@ -35,12 +35,12 @@
     { key: 'kandidaten', label: 'Candidates', icon: 'kandidaten', views: ['kandidaten'] },
     { key: 'aktien', label: 'Stocks', icon: 'aktien', views: ['signale', 'bewertung', 'qualitaet', 'vh', 'technik'] },
     { key: 'netz', label: 'Spider chart', icon: 'netz', views: ['netz'] },
-    { key: 'tagebuch', label: 'Trading Journal', prefix: 'Trading ', icon: 'tagebuch', views: ['tagebuch'] },
+    { key: 'tagebuch', label: 'Trading Journal', prefix: 'Trading ', icon: 'tagebuch', views: ['tagebuch', 'portfolio'] },
     { key: 'analyse', label: ONLY ? ONLY.label : 'Analysis', icon: ONLY ? ONLY.icon : 'analyse', views: ['makro', 'backtest', 'kombinationen'] }
   ];
   function areaOf(view) { return AREAS.filter(function (a) { return a.views.indexOf(view) >= 0; })[0] || null; }
   A.area = function () { return areaOf(A.STATE.view).key; };
-  var LAST = { aktien: 'signale', analyse: 'makro' };                    /* zuletzt benutzte Ansicht je Reiter */
+  var LAST = { aktien: 'signale', tagebuch: 'tagebuch', analyse: 'makro' };                    /* zuletzt benutzte Ansicht je Reiter */
 
   /* ── Zustand und Adresszeile ── */
   function hashPart(name) { var m = new RegExp('(?:^|[#&])' + name + '=([^&]*)').exec(root.location.hash); if (!m) return null; try { return decodeURIComponent(m[1]); } catch (e) { return ''; } }
@@ -241,10 +241,11 @@
     });
   }
   A.mark = mark;
-  /* Wechselt den Bereich oder die Ansicht. Was offen ist, geht vorher zu, damit der Verlauf stimmt. */
-  A.go = function (view, then) {
+  /* Wechselt den Bereich oder die Ansicht. Was offen ist, geht vorher zu, damit der Verlauf stimmt.
+     exact: genau diese Ansicht. Sonst meint ein Name, der auch ein Reiter ist (tagebuch), die dort zuletzt benutzte. */
+  A.go = function (view, then, exact) {
     UI.popAll(function () {
-      var old = A.STATE.view, to = LAST[view] || view;
+      var old = A.STATE.view, to = !exact && LAST[view] || view;
       to = HIDDEN[to] || to;
       if (old !== to) {
         SCROLL[areaOf(old).key] = A.scroller().scrollTop;

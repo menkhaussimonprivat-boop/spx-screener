@@ -108,11 +108,17 @@
     return ev.trades.filter(function (t) { return !known || t.symbol === ctx.filter; }).reverse();
   }
 
+  /* Hinweis über dem Journal: nicht angemeldet oder nicht abgeglichen */
+  function hintHtml(ctx) {
+    if (!ctx.signed) return '<div class="hint"><div>Without signing in, your trades stay only in this browser on this device.' + (ctx.canSign ? ' <button type="button" class="mklink" data-act="konto">Sign in</button>' : '') + '</div></div>';
+    if (ctx.sync === 'fehler') return '<div class="hint" role="alert"><div><b>Your account is not synced.</b> ' + esc(ctx.message) + ' <button type="button" class="mklink" data-act="kontoSync">Try again</button></div></div>';
+    return '';
+  }
+
   /* ctx = { rowOf, usd, signed, sync, message, canSign, filter, lazy }; date = Tag der Kurse. lazy: Die Trades zeichnet die Seite selbst in [data-trades], Stück für Stück. */
   function html(data, ctx) {
     var ev = T.evaluate(data.trades), s = summary(ev, ctx), h = '<div class="trpage">';
-    if (!ctx.signed) h += '<div class="hint"><div>Without signing in, your trades stay only in this browser on this device.' + (ctx.canSign ? ' <button type="button" class="mklink" data-act="konto">Sign in</button>' : '') + '</div></div>';
-    else if (ctx.sync === 'fehler') h += '<div class="hint" role="alert"><div><b>Your account is not synced.</b> ' + esc(ctx.message) + ' <button type="button" class="mklink" data-act="kontoSync">Try again</button></div></div>';
+    h += hintHtml(ctx);
     if (!ev.trades.length) return h + emptyHtml(ctx) + '</div>';
     else {
       h += sumsHtml(s.sums);
@@ -270,6 +276,8 @@
     }
     return {
       html: function () { return html(o.store.get(), ctx()); },
+      hint: function () { return hintHtml(ctx()); },
+      ctx: ctx,
       list: function () { return shown(T.evaluate(o.store.get().trades), ctx()); },
       row: function (t) { return tradeHtml(t, ctx()); },
       stockHtml: function (symbol) { return stockHtml(o.store.get(), symbol, ctx()); },
@@ -293,5 +301,5 @@
     };
   }
 
-  return { rates: rates, priceIn: priceIn, summary: summary, html: html, stockHtml: stockHtml, formHtml: formHtml, pins: pins, currencies: currencies, create: create };
+  return { unit: unit, rates: rates, priceIn: priceIn, summary: summary, html: html, stockHtml: stockHtml, formHtml: formHtml, pins: pins, currencies: currencies, create: create };
 });

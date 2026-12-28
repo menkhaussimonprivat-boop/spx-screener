@@ -36,7 +36,7 @@ test('jede Kennzahl, nach der sich filtern lässt, hat eine Erklärung', () => {
 
 test('jeder Schlüssel, den Aktienseite, Kandidaten und Backtest nennen, ist im Glossar', () => {
   const used = new Set();
-  ['stock.js', 'strategies.js', 'macro.js', 'combos.js', 'detail.js', 'stocks.js', 'finder.js', 'netpage.js'].forEach((f) => {
+  ['stock.js', 'strategies.js', 'macro.js', 'combos.js', 'detail.js', 'stocks.js', 'finder.js', 'netpage.js', 'portfolio.js', 'portfoliopage.js'].forEach((f) => {
     const src = read(f);
     for (const m of src.matchAll(/\blab\((?:[^()]|\([^()]*\))*?, '([a-z_0-9]+)'\)/g)) used.add(m[1]);
     for (const m of src.matchAll(/\binfo\('([a-z_0-9]+)'\)/g)) used.add(m[1]);

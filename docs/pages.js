@@ -1,7 +1,7 @@
-/* Bereiche „Trading Journal“ und „Makro“ (mit Backtest und Kombinationen, solange app.js sie nicht ausblendet: „Analyse“). Den Inhalt liefern diary.js, macro.js, strategies.js und combos.js, hier steht nur, wie er in die Seite kommt. */
+/* Bereiche „Trading Journal“ (die Ansicht „Portfolio“ darin steht in portfoliopage.js) und „Makro“ (mit Backtest und Kombinationen, solange app.js sie nicht ausblendet: „Analyse“). Den Inhalt liefern diary.js, macro.js, strategies.js und combos.js, hier steht nur, wie er in die Seite kommt. */
 (function (root) {
   'use strict';
-  var A = root.ScreenerApp, L = root.ScreenerLogic, UI = root.ScreenerUI, icon = UI.icon, doc = root.document;
+  var A = root.ScreenerApp, L = root.ScreenerLogic, UI = root.ScreenerUI, icon = UI.icon, doc = root.document, $ = A.$;
 
   /* ── Trading Journal ── */
   /* Ohne diese Angabe sähe ein leeres Konto aus wie eines, das noch nicht geladen ist oder sich nicht lesen ließ. */
@@ -24,6 +24,8 @@
     A.stockTrades();
   };
   ['trNew', 'trEdit', 'trDelete', 'trExport', 'trImport', 'trFilter'].forEach(function (a) { A.acts[a] = function (b) { A.DIARY.act(a, b); }; });
+  /* Journal und Portfolio sind zwei Ansichten desselben Bereichs. Ohne Trades gibt es noch nichts umzuschalten. */
+  function views() { return A.TS.get().trades.length ? '<div class="tools pftabs">' + UI.seg('journal', [['tagebuch', 'Journal'], ['portfolio', 'Portfolio']], A.STATE.view, 'View') + '</div>' : ''; }
   A.pages.tagebuch = {
     build: function () { /* alles in update: Der Inhalt hängt nur an den Trades */ },
     update: function (out) {
@@ -32,13 +34,15 @@
       /* Hunderte Trades auf einmal zu zeichnen dauert am Handy spürbar. Erst kommen so viele, wie auf den Schirm passen, mindestens aber die bisher gezeigten: Sonst spränge die Seite nach oben. */
       var had = out.querySelectorAll('[data-trades] > *').length;
       if (A.leave) A.leave();
-      out.innerHTML = A.DIARY.html();
+      var folio = A.STATE.view === 'portfolio' && !!A.TS.get().trades.length;
+      out.innerHTML = views() + (folio ? A.FOLIO.html() : A.DIARY.html());
+      if (folio) A.FOLIO.mount(out);
       var box = out.querySelector('[data-trades]');
       A.leave = box ? A.chunks(box, A.DIARY.list(), A.DIARY.row, { step: 40, first: Math.max(40, had) }) : null;
       Array.prototype.forEach.call(out.querySelectorAll('details[data-k]'), function (d) { d.open = open.indexOf(d.dataset.k) >= 0; });
     },
     head: function () {
-      return { title: 'Trading Journal', sub: 'Buys and sells with the reasons behind them', right: '<button type="button" class="round' + (UI.phone.matches ? '' : ' wide') + '" data-act="trNew"' + (UI.phone.matches ? ' aria-label="Add trade"' : '') + '>' + icon('plus') + (UI.phone.matches ? '' : 'Add trade') + '</button>' };
+      return { title: 'Trading Journal', sub: A.STATE.view === 'portfolio' ? 'What you own and how well it is diversified' : 'Buys and sells with the reasons behind them', right: '<button type="button" class="round' + (UI.phone.matches ? '' : ' wide') + '" data-act="trNew"' + (UI.phone.matches ? ' aria-label="Add trade"' : '') + '>' + icon('plus') + (UI.phone.matches ? '' : 'Add trade') + '</button>' };
     }
   };
 
@@ -62,7 +66,10 @@
     head: function () { return { title: UI.phone.matches && A.EVAL.length > 1 ? 'Analysis' : A.ANALYSE[A.STATE.view].label }; }
   };
   doc.addEventListener('click', function (ev) {
-    var b = ev.target.closest && ev.target.closest('[data-seg=analyse] > button');
-    if (b && b.dataset.v !== A.STATE.view) A.go(b.dataset.v);
+    var b = ev.target.closest && ev.target.closest('[data-seg=analyse] > button, [data-seg=journal] > button'), name = b && b.parentNode.dataset.seg;
+    if (!b || b.dataset.v === A.STATE.view) return;
+    A.go(b.dataset.v, null, true);
+    /* Die Umschaltung wird neu gezeichnet. Wer sie mit der Tastatur bedient, bleibt trotzdem auf ihr. */
+    if (name === 'journal') { b = $('out').querySelector('[data-seg=journal] > [aria-checked=true]'); if (b) b.focus({ preventScroll: true }); }
   });
 })(window);

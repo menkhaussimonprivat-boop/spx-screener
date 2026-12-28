@@ -102,6 +102,7 @@ iPhone legt *Teilen* → *Zum Home-Bildschirm* den Screener wie eine App ab, auf
   Ein Kauf setzt die Aktie auf „Owned“, ein vollständiger Verkauf nimmt sie herunter. Jeder Nutzer sieht nur seine Trades.
   Vorhandene Trades lassen sich aus einer Datei laden: aus einer Sicherung des Journals oder aus `daten/trades.json` des
   Charting-Tools. Was schon da ist, wird dabei nicht doppelt angelegt.
+  Der Umschalter *Portfolio* oben zeigt, was du aus diesen Trades besitzt, siehe „Das Portfolio“.
 - **Macro**: die Marktlage in 14 Kennzahlen (Abschnitt „Die Marktlage“).
 
 Zurzeit ausgeblendet, aber nicht gelöscht, sind die Seiten *Backtest* und *Kombinationen* und die Aktien-Ansicht
@@ -226,6 +227,31 @@ wie `latest.json` veröffentlicht, aber nicht gespeichert. Gespeichert wird je Q
 ```bash
 python -m screener.macro --out /tmp/makro
 ```
+
+## Das Portfolio
+
+Im *Trading Journal* führt der Umschalter oben zum *Portfolio*. Es entsteht allein aus deinen Trades, einzutragen gibt es nichts extra.
+
+- **Allocation**: Ringdiagramm nach Aktien, Sektoren oder Ländern, daneben Anteil und Wert. Das Land ist der Sitz des Unternehmens.
+  Die sieben größten Teile haben eigene Farben, der Rest steht aufklappbar unter „Other“. Dieselbe Aktie in mehreren Währungen und
+  Zweitnotierungen (SAP und SAP.DE) zählen zusammen. Gezeigt wird in der Währung, in der du am meisten gekauft hast.
+- **Diversification**: ein Wert von 0 bis 100. Er vergleicht, wie stark das Portfolio schwankt, mit der Schwankung, die es hätte,
+  wenn sich alle Aktien im Gleichschritt bewegten: 100 × (1 − Varianz des Portfolios ÷ (Summe aus Gewicht × Einzelschwankung)²).
+  Unter 40 heißt er „Concentrated“, ab 40 „Moderately“, ab 60 „Well“ und ab 75 „Broadly diversified“. Zur Einordnung, gerechnet
+  mit gleich großen Positionen und den Daten vom Dezember 2026: fünf US-Banken 16, vier Halbleiterwerte 39, die sieben großen
+  US-Technologiewerte 52, zehn zufällige große Aktien aus aller Welt meist 71 bis 80. „Behaves like“ sagt dasselbe als Zahl
+  voneinander unabhängiger Aktien. Eine Warnung erscheint ab 25 % in einer Aktie, 40 % in einem Sektor oder 75 % in einem Land,
+  denn das sieht der Wert nicht, wenn die Kurse bisher auseinanderliefen.
+- **Check a stock**: Aktie nennen, Größe des Kaufs wählen, und die Seite sagt, ob er das Portfolio streut (*Diversifies*), ballt
+  (*Concentrates*) oder kaum ändert (*Hardly changes*), mit Begründung und den Werten vorher und nachher. *Diversifies* braucht einen
+  Anstieg von mindestens 0,35 × Kaufanteil × Abstand zu 100 (bei 10 % Kauf und Wert 40 also 2,1 Punkte), *Concentrates* einen
+  Rückgang von mindestens 0,4 Punkten je 10 % Kauf.
+- **Correlation**: Matrix der Korrelationen, höchstens die 25 größten Positionen, ähnliche nebeneinander.
+
+Korrelationen und Schwankungen kommen aus den Wochenrenditen der letzten zwei Jahre, jeweils in der Währung der Aktie, ohne
+Wechselkurse. Aktien mit weniger als 40 gemeinsamen Wochen bleiben beim Wert außen vor und werden genannt, ebenso Positionen ohne
+Kurs im Screener, vor allem ETFs: Sie fehlen dann in der ganzen Auswertung. Korrelationen beschreiben die Vergangenheit, in einem
+Crash fallen die meisten Aktien gemeinsam. Gerechnet wird im Browser, die Trades verlassen dafür das Gerät nicht.
 
 ## Die Aktienseite
 
@@ -747,6 +773,7 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `docs/account.js`, `docs/cloud.js` | Konto: Abgleich zwischen Browser und Konto (ohne DOM, getestet), Verbindung zu Firebase |
 | `docs/firebase-config.js`, `firestore.rules` | Zugang zum Firebase-Projekt (leer = keine Anmeldung) und die Zugriffsregeln der Datenbank |
 | `docs/savedfilters.js` | gespeicherte Suchen (ohne DOM, getestet) |
+| `docs/portfolio.js`, `docs/portfoliopage.js` | Portfolio: Aufteilung, Korrelation, Streuungswert und Prüfung einer Aktie (ohne DOM, getestet), Anzeige und Bedienung |
 | `docs/trades.js`, `docs/diary.js` | Trading Journal: Prüfen, Auswerten und Abgleichen (ohne DOM, getestet), Anzeige und Formular |
 | `docs/watchlists.js` | Watchlists: Listen, Speicher im Browser, Sichern und Laden (ohne DOM, getestet) |
 | `docs/fonts/` | die Schrift Hanken Grotesk (SIL Open Font License, siehe `OFL.txt`). Sie liegt hier, damit die Seite nichts bei fremden Servern nachlädt (einzige Ausnahme ist Firebase bei der Anmeldung) |
