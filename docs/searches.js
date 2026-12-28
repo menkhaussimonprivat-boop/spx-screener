@@ -7,8 +7,6 @@
 })(typeof self !== 'undefined' ? self : this, function (L) {
   'use strict';
 
-  var STANDARD = 'standard';                                   /* Kennung der Suche aus config.yaml, die jeder sieht */
-
   /* Hängt jeder Aktie ihre Auslöser an und liefert das Verzeichnis der Regeln: { list, byKey, window, date }. Ohne Datei bleibt es leer. */
   function attach(rows, data) {
     var rules = (data && data.rules) || [], hits = (data && data.hits) || {}, byKey = Object.create(null);
@@ -145,13 +143,33 @@
   }
 
   function filter(x) { return Object.assign(JSON.parse(JSON.stringify(L.DEFAULT_FILTER)), x || {}); }
-  /* Die Standard-Suche aus candidates.json als Filter, damit sie sich als eigene Suche weiterbearbeiten lässt. */
+  /* Die geprüften Regeln aus candidates.json (config.yaml) als Filter. Sie erscheinen nicht von allein: Nur wer genau diese Suche hat, etwa aus einer
+     Vorlagendatei, bekommt dazu die Seite mit den Ergebnissen des Backtests (finder.js). */
   function standardFilter(c) {
     var f = filter({ rules: ((c && c.setups) || []).map(function (s) { return s.key; }), days: (c && c.window) || 10, growth: !!(c && c.forecast_growth) });
     if (c && c.min_quality) f.minQuality = c.min_quality;
     if (c && c.min_growth) L.setRange(f, 'fc_min', c.min_growth, null);
     if (c && c.min_mcap_musd) L.setRange(f, 'mcap_usd', c.min_mcap_musd / 1000, null);
     return f;
+  }
+
+  /* ── Vorlagen als Datei ── { type, v, templates: [{ name, state }] }, state in der Kurzschrift der Adresszeile (logic.js).
+     Gelesen wird auch eine Sicherung der eigenen Suchen ({ filters: [{ name, state }] }). Unbekanntes fällt beim Umwandeln weg. */
+  var FILE = 'screener-templates', MAX_FILE = 50;
+  function toFile(list) {
+    return JSON.stringify({ type: FILE, v: 1, templates: list.map(function (s) { return { name: s.name, state: L.encodeState({ filter: s.filter }) }; }) }, null, 2) + '\n';
+  }
+  function fromFile(text) {
+    var d = null, items = [];
+    try { d = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e) { /* kein JSON */ }
+    var list = d && (d.type === FILE && Array.isArray(d.templates) ? d.templates : Array.isArray(d.filters) ? d.filters : null);
+    if (!list) return { items: [], error: 'This is not a template file. Template files come from “Save as template file” in the menu of a search.' };
+    list.slice(0, MAX_FILE).forEach(function (t) {
+      if (!t || typeof t.name !== 'string' || !t.name.trim() || typeof t.state !== 'string' || t.state.length > 4000) return;
+      var f = L.decodeState(t.state).filter, state = L.encodeState({ filter: f });
+      if (state) items.push({ name: t.name.trim(), filter: f, state: state });
+    });
+    return items.length ? { items: items } : { items: [], error: 'There is no usable template in this file.' };
   }
 
   /* Vorlagen: ein Anfang, den jeder ändern kann. Grenzen aus der Verteilung über alle Aktien gewählt, sodass jede einige Dutzend Treffer liefert. */
@@ -184,7 +202,7 @@
   }
 
   return {
-    STANDARD: STANDARD, TEMPLATES: TEMPLATES, attach: attach, names: names, conditions: conditions, without: without, summary: summary, rangeText: rangeText,
+    toFile: toFile, fromFile: fromFile, TEMPLATES: TEMPLATES, attach: attach, names: names, conditions: conditions, without: without, summary: summary, rangeText: rangeText,
     metricText: metricText, facts: facts, evaluate: evaluate, sortItems: sortItems, standardFilter: standardFilter, histogram: histogram, filter: filter
   };
 });

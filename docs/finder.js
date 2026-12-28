@@ -1,4 +1,5 @@
-/* Bereich „Kandidaten“: eigene Suchen, die geprüften Regeln aus dem Backtest und was heute neu dazukam.
+/* Bereich „Kandidaten“: eigene Suchen, Vorlagen (mitgelieferte und aus einer Datei) und was heute neu dazukam.
+   Die geprüften Regeln aus dem Backtest sieht nur, wer sie als Vorlage geladen hat (tested).
    Am Handy erst die Übersicht, dann eine Seite je Suche; am Rechner beides nebeneinander. Gerechnet wird in searches.js, gespeichert in savedfilters.js. */
 (function (root) {
   'use strict';
@@ -9,6 +10,8 @@
   /* ── Suchen ── */
   function own() { return A.FS.get().filters.map(function (f) { return { id: f.id, name: f.name, state: f.state, filter: F.decode(f.state) }; }); }
   function find(id) { return own().filter(function (s) { return s.id === id; })[0] || null; }
+  /* Ist es genau die Suche, mit der der Lauf seine Kandidaten bestimmt? Dann gibt es dazu mehr zu zeigen: Ergebnisse des Backtests und was kurz davor steht. */
+  function tested(s) { return !!CAND && s.state === (CAND.state || (CAND.state = F.encode(Q.standardFilter(CAND)))); }
   function needsHits(f) { return f.rules.length > 0; }
   function result(s) {
     var key = (A.hitsReady ? 1 : 0) + s.state;
@@ -27,12 +30,11 @@
   }
   function tile(t) { return '<span class="tile ' + t[1] + '">' + icon(t[0]) + '</span>'; }
 
-  /* Alles, was heute neu ist: aus jeder eigenen Suche und aus den geprüften Regeln, jede Aktie nur einmal, mit den Namen der Suchen. */
+  /* Alles, was heute neu ist: aus jeder eigenen Suche, jede Aktie nur einmal, mit den Namen der Suchen. */
   function fresh() {
     var by = Object.create(null), out = [];
     function add(row, name) { var x = by[row.ticker]; if (!x) out.push(x = by[row.ticker] = { row: row, from: [] }); x.from.push(name); }
     own().forEach(function (s) { result(s).items.forEach(function (i) { if (i.isNew) add(i.row, s.name); }); });
-    ((CAND && CAND.items) || []).forEach(function (i) { var r = i['new'] && A.BY[W.normTicker(i.ticker)]; if (r) add(r, 'Tested rules'); });
     return out.sort(function (a, b) { return b.from.length - a.from.length || (b.row.quality || 0) - (a.row.quality || 0) || (b.row.mcap_usd || 0) - (a.row.mcap_usd || 0); });
   }
 
@@ -42,21 +44,20 @@
       '<span class="scount">' + (neu ? '<span class="badge" title="new since the last trading day">' + A.int(neu) + '<span class="sr"> new</span></span>' : '') + '<b>' + n + '</b></span>' + icon('weiter', 'chev') + '</button>';
   }
   function listHtml() {
-    var h = '<div class="group">', news = fresh(), c = CAND;
+    var h = '<div class="group">', news = fresh();
     h += entry(NEW, ['kandidaten', 'red'], 'New today', 'Fresh hits from all searches', '', news.length);
     own().forEach(function (s) {
       var wait = needsHits(s.filter) && !A.hitsReady, r = wait ? null : result(s);
-      h += entry(s.id, look(s.filter), s.name, Q.summary(s.filter, A.NAMES), wait ? '…' : A.int(r.items.length), wait ? 0 : r.nNew);
+      h += entry(s.id, tested(s) ? ['schild', 'gray'] : look(s.filter), s.name, Q.summary(s.filter, A.NAMES), wait ? '…' : A.int(r.items.length), wait ? 0 : r.nNew);
     });
-    h += entry(Q.STANDARD, ['schild', 'gray'], 'Tested rules', 'The same for everyone, from the backtest', c === undefined ? '…' : c ? A.int((c.items || []).length) : '–', c ? (c.items || []).filter(function (i) { return i['new']; }).length : 0);
-    return h + '<button type="button" class="item blue" data-act="sNew">' + icon('plus') + '<span class="im">New search</span></button></div>';
+    return h + '<button type="button" class="item blue" data-act="sNew">' + icon('plus') + '<span class="im">New search</span></button><button type="button" class="item blue" data-act="sLoad">' + icon('laden') + '<span class="im">Load template file</span></button></div>';
   }
   function templatesHtml() {
     var have = own().map(function (s) { return s.state; });
     return '<h2 class="gh">Templates</h2><div class="rail-x">' + Q.TEMPLATES.map(function (t) {
       var done = have.indexOf(F.encode(t.filter)) >= 0;
       return '<article class="tpl">' + tile([t.icon, t.color]) + '<b>' + esc(t.name) + '</b><p>' + esc(t.text) + '</p><button type="button" class="btn" data-act="sTemplate" data-k="' + t.key + '"' + (done ? ' disabled' : '') + '>' + (done ? 'Added' : 'Add') + '</button></article>';
-    }).join('') + '</div><p class="gf">You can change every template afterwards. Only you can see your own searches.</p>';
+    }).join('') + '</div><p class="gf">You can change every template afterwards. Only you can see your own searches. To pass one on, choose “Save as template file” in its menu.</p>';
   }
   function marketHtml() {
     var m = CAND && CAND.market;
@@ -122,29 +123,32 @@
   }
   function newPage(el) {
     var news = fresh();
-    if (CAND === undefined || !A.hitsReady && own().some(function (s) { return needsHits(s.filter); })) { el.innerHTML = A.wait(); return; }
+    if (!own().length) {
+      el.innerHTML = '<div class="group">' + A.empty('kandidaten', 'No searches yet', 'Set your own conditions, pick a template or load a template file. The search then runs after every trading day.',
+        '<button type="button" class="btn primary" data-act="sNew">New search</button> <button type="button" class="btn" data-act="sLoad">Load template file</button>') + '</div>';
+      return;
+    }
+    if (!A.hitsReady && own().some(function (s) { return needsHits(s.filter); })) { el.innerHTML = A.wait(); return; }
     el.innerHTML = news.length ? '<div class="group"></div><p class="gf">A stock is new if its trigger fell on the last trading day of its exchange. Searches that only check metrics have no trigger and don’t appear here.</p>'
       : '<div class="group">' + A.empty('kandidaten', 'Nothing new today', 'As soon as a rule or signal from your searches triggers, the stock appears here.') + '</div>';
     if (news.length) A.chunks(el.firstChild, news, newRow);
   }
-  function standardPage(el) {
-    if (CAND === undefined) { el.innerHTML = A.wait(); return; }
-    el.innerHTML = '<div class="tokens"><button type="button" class="chip soft blue" data-act="sCopyStandard">' + icon('doppelt') + 'Customize as my own search</button></div>' +
-      S.candidatesHtml(CAND, A.META.data_date, function (it, more) { var r = A.BY[W.normTicker(it.ticker)]; return r ? A.row(r, { more: more }) : null; }, !A.shown('backtest'));
+  function testedPage(el) {
+    el.innerHTML = S.candidatesHtml(CAND, A.META.data_date, function (it, more) { var r = A.BY[W.normTicker(it.ticker)]; return r ? A.row(r, { more: more }) : null; }, !A.shown('backtest'));
   }
-  function nameOf(id) { var s = id === NEW || id === Q.STANDARD ? null : find(id); return id === NEW ? 'New today' : id === Q.STANDARD ? 'Tested rules' : s ? s.name : ''; }
+  function nameOf(id) { var s = id === NEW ? null : find(id); return id === NEW ? 'New today' : s ? s.name : ''; }
   function fill(el, id) {
     var s = find(id);
-    if (id === NEW) newPage(el); else if (id === Q.STANDARD) standardPage(el); else if (s) ownPage(el, s);
+    if (id === NEW) newPage(el); else if (s && tested(s)) testedPage(el); else if (s) ownPage(el, s);
   }
 
   /* ── Seite ── */
-  function valid(id) { return id === NEW || id === Q.STANDARD || !!find(id); }
-  /* Am Rechner ist immer eine Suche gewählt: zuerst die eigene mit den meisten neuen Treffern, sonst die geprüften Regeln. */
+  function valid(id) { return id === NEW || !!find(id); }
+  /* Am Rechner ist immer eine Suche gewählt: zuerst das Neue von heute, sonst die erste eigene. */
   function current() {
     if (UI.phone.matches) return OPEN;
     if (A.STATE.search && valid(A.STATE.search)) return A.STATE.search;
-    return fresh().length ? NEW : own().length ? own()[0].id : Q.STANDARD;
+    return fresh().length || !own().length ? NEW : own()[0].id;
   }
   function draw() {
     if (A.area() !== 'kandidaten') return;
@@ -245,7 +249,6 @@
   }
   A.acts.sNew = function () { edit({ name: W.uniqueName('My search', names()), filter: Q.filter() }); };
   A.acts.sEdit = function (b) { var s = find(current()); if (s) edit({ id: s.id, name: s.name, filter: s.filter, page: b && b.dataset ? b.dataset.page : '' }); };
-  A.acts.sCopyStandard = function () { edit({ name: W.uniqueName('Tested rules, customized', names()), filter: Q.standardFilter(CAND) }); };
   /* Aus der Aktienliste oder dem Spinnennetz: dieselben Bedingungen als Suche */
   A.newSearch = function (filter, name) { UI.popAll(function () { edit({ name: W.uniqueName(name || 'My search', names()), filter: filter }); }); };
   A.acts.sNewFromFilter = function () {
@@ -261,10 +264,51 @@
     A.openSearch(res.id);
     UI.toast('“' + t.name + '” added');
   };
+  /* ── Vorlagen als Datei ── Laden legt je Vorlage eine eigene Suche an. Was es mit denselben Bedingungen schon gibt, kommt nicht doppelt. */
+  A.acts.sLoad = function () {
+    var inp = UI.node('<input type="file" accept="application/json,.json" multiple hidden>');
+    doc.body.appendChild(inp);
+    inp.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(inp.files);
+      inp.remove();
+      if (!files.length) return;
+      if (files.some(function (f) { return f.size > 1000000; })) { UI.toast('The file is too large for a template.', { bad: true }); return; }
+      Promise.all(files.map(function (f) { return f.text(); })).then(function (texts) {
+        var list = [], bad = '';
+        texts.forEach(function (t) { var r = Q.fromFile(t); list = list.concat(r.items); bad = bad || r.error; });
+        if (!list.length) { UI.toast(bad, { bad: true }); return; }
+        take(list);
+      }, function () { UI.toast('The file could not be read.', { bad: true }); });
+    });
+    inp.click();
+  };
+  function take(list) {
+    var made = [], known = null, res = update(function (d) {
+      var data = d, error = '';
+      made = []; known = null;
+      list.forEach(function (t) {
+        var twin = data.filters.filter(function (f) { return f.state === t.state; })[0], n = Object.create(null), r;
+        if (twin) { known = known || twin; return; }
+        data.filters.forEach(function (f) { n[f.name.toLowerCase()] = 1; });
+        r = F.save(data, W.uniqueName(t.name, n), t.filter);
+        if (r.error) { error = r.error; return; }
+        data = r.data; made.push(F.find(data, r.id));
+      });
+      return made.length ? { data: data } : { data: d, error: error || 'schon da' };
+    });
+    if (!made.length) {
+      if (known) { A.openSearch(known.id); UI.toast('You already have this search: “' + known.name + '”', { icon: 'info' }); } else UI.toast(res.error, { bad: true });
+      return;
+    }
+    A.searchesChanged();
+    if (made.length === 1) A.openSearch(made[0].id);
+    UI.toast(made.length === 1 ? '“' + made[0].name + '” added' : made.length + ' searches added');
+  }
   A.acts.sMore = function (b) {
     var s = find(current());
     if (!s) return;
     UI.menu(b, [{ label: 'Edit', icon: 'bearbeiten', act: function () { A.acts.sEdit(); } }, { label: 'Duplicate', icon: 'doppelt', act: function () { edit({ name: W.uniqueName(s.name, names()), filter: s.filter }); } },
+      { label: 'Save as template file', icon: 'sichern', act: function () { UI.save((W.cleanName(s.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'search') + '-template.json', Q.toFile([s]), 'application/json'); } },
       { label: 'Show in “Stocks”', icon: 'aktien', act: function () { A.go('aktien', function () { A.STATE.filter = Q.filter(s.filter); delete A.STATE.watch; }); } }, '-',
       { label: 'Delete search', icon: 'loeschen', danger: true, act: function () {
         UI.ask({ title: '“' + s.name + '”?', text: 'The search disappears on all devices. Stocks and lists stay unchanged.', ok: 'Delete', danger: true }).then(function (yes) {

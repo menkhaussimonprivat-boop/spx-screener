@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const L = require('../docs/logic.js');
 const S = require('../docs/searches.js');
+const F = require('../docs/savedfilters.js');
 const I = require('../docs/info.js');
 
 const HITS = { v: 1, date: '2026-12-23', window: 30, rules: [{ key: 'r1', name: 'Regel eins' }, { key: 'r2', name: 'Regel zwei' }, { key: 'r3', name: 'Regel drei' }],
@@ -86,7 +87,7 @@ test('bei jedem Treffer stehen die Werte, nach denen gesucht wurde', () => {
   L.METRICS.forEach((m) => assert.doesNotMatch(S.metricText({ [m.key]: 5, price: 10, fv: 10, fpe1: 5 }, m.key, f), /–|NaN|undefined/, m.key));
 });
 
-test('die Standard-Suche als eigener Filter: dieselben Regeln und Grenzen wie in config.yaml', () => {
+test('die geprüften Regeln als Suche: dieselben Regeln und Grenzen wie in config.yaml', () => {
   const f = S.standardFilter({ setups: [{ key: 'r1' }, { key: 'r2' }], window: 10, min_quality: 6, min_mcap_musd: 500, forecast_growth: true, min_growth: 10 });
   assert.deepEqual(f, S.filter({ rules: ['r1', 'r2'], days: 10, minQuality: 6, growth: true, ranges: { mcap_usd: [0.5, null], fc_min: [10, null] } }));
   assert.ok(S.conditions(f, n).some((c) => c.text === 'Expected growth, weakest year from 10%'));      // die Bedingung ist zu lesen und zu ändern
@@ -100,6 +101,23 @@ test('Vorlagen sind gültige Suchen und überstehen das Speichern', () => {
     assert.ok(t.name && t.text && S.summary(t.filter, n).length > 10, t.key);
   });
   assert.equal(new Set(S.TEMPLATES.map((t) => t.key)).size, S.TEMPLATES.length);
+});
+
+test('Vorlagendatei: hin und zurück unverändert, auch aus einer Sicherung der eigenen Suchen', () => {
+  const rules = S.standardFilter({ setups: [{ key: 'r1' }], window: 10, min_quality: 6 }), text = S.toFile([{ name: 'Tested rules', filter: rules }, { name: 'Dividend', filter: S.TEMPLATES[1].filter }]);
+  const back = S.fromFile('\uFEFF' + text);                                                // manche Programme schreiben ein Zeichen davor
+  assert.deepEqual(back.items.map((x) => [x.name, x.filter]), [['Tested rules', rules], ['Dividend', S.TEMPLATES[1].filter]]);
+  assert.equal(back.items[0].state, F.encode(rules));                                     // daran erkennt die Seite, dass es die Suche schon gibt
+  assert.equal(S.fromFile(JSON.stringify(F.save(F.sanitize(null), 'Mine', rules).data)).items[0].name, 'Mine');
+});
+
+test('Vorlagendatei: Fremdes und Leeres wird abgelehnt, Unbekanntes fällt weg', () => {
+  for (const bad of ['', 'kein JSON', '[]', 'null', '{"a":1}', '{"templates":[{"name":"x","state":"minQuality=6"}]}']) assert.match(S.fromFile(bad).error, /not a template file/, bad);
+  const file = (...templates) => S.fromFile(JSON.stringify({ type: 'screener-templates', v: 1, templates }));
+  assert.match(file().error, /no usable template/);
+  assert.match(file(null, 'x', { name: '', state: 'minQuality=6' }, { name: 'a', state: 7 }, { name: 'b', state: 'unsinn=1' }, { name: 'c', state: 'minQuality=6&q=' + 'x'.repeat(5000) }).error, /no usable template/);
+  const ok = file({ name: ' A ', state: 'minQuality=6&boese=<b>', id: 'x' });
+  assert.deepEqual([ok.items.length, ok.items[0].name, ok.items[0].state, ok.error], [1, 'A', 'minQuality=6', undefined]);
 });
 
 test('Verteilung für den Schieberegler: Ausreißer drücken nicht alles in einen Balken', () => {
