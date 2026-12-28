@@ -85,6 +85,42 @@ E-Mail-Adresse, Suchen, Listen, Trades, Zeichnungen) und brauchst dafür in der 
 liegt in `docs/datenschutz.html`, die markierten Stellen musst du selbst ausfüllen. Die Adresse der fertigen Seite kommt in
 `docs/firebase-config.js` unter `datenschutz`; dann steht der Link im Anmeldefenster.
 
+### Claude verbinden
+
+Freiwillig, setzt die Anmeldung mit Google voraus. Der *Connector* (Ordner `connector/`) ist ein eigener kleiner Server, den Claude
+als Werkzeug benutzt (MCP). Jeder Nutzer verbindet sein eigenes Konto. Danach kann Claude
+
+- Aktien suchen, auswerten, vergleichen und nach beliebigen Bedingungen filtern, dazu die Marktlage nennen,
+- Portfolio, Trades und Performance lesen und prüfen, ob eine Aktie das Portfolio streut oder ballt,
+- eigene Suchen speichern, Watchlists anlegen und ändern, Trades eintragen und berichtigen.
+
+Listen, Suchen und Trades löschen kann Claude nicht, und Orders gibt der Connector keine auf. Wer nur lesen lassen will, schaltet beim
+Verbinden *Allow changes* aus. Die Zahlen sind die des letzten Laufs, keine Echtzeitkurse.
+
+**Bereitstellen (einmal, durch den Eigentümer des Firebase-Projekts):**
+
+1. In der [Firebase-Konsole](https://console.firebase.google.com) unten links vom Tarif *Spark* auf ***Blaze*** wechseln und ein Budget mit
+   Warnung setzen, z. B. 5 €. Blaze rechnet nach Verbrauch ab und hat Freikontingente, die für wenige Nutzer normalerweise reichen. Das
+   Budget warnt nur, es schaltet nichts ab. Höchstens drei Kopien des Servers laufen gleichzeitig, das begrenzt die Kosten.
+2. Die [Google Cloud Shell](https://shell.cloud.google.com) mit demselben Google-Konto öffnen und ausführen:
+
+   ```bash
+   git clone --depth 1 https://github.com/menkhaussimonprivat-boop/spx-screener && bash spx-screener/connector/deploy.sh
+   ```
+
+   Das Skript schaltet die nötigen Dienste ein, legt den geheimen Schlüssel an, stellt alles bereit und prüft es. Am Ende nennt es die Adresse.
+3. In `docs/konto.js` die Adresse bei `CLAUDE` eintragen, dann steht *Connect Claude* im Kontobogen des Dashboards.
+
+Nach einer Änderung in `connector/` oder an den Modulen aus `docs/`, die er benutzt (Liste in `connector/shared.js`), das Skript noch einmal
+ausführen. Ein Lauf des Dashboards aktualisiert nur die Daten, nicht den Connector.
+
+**Verbinden (jeder Nutzer für sich):** in Claude unter [*Connectors*](https://claude.ai/customize/connectors) einen eigenen Connector mit
+`https://stock-screener-7373e.firebaseapp.com/mcp` hinzufügen, *Connect* wählen und sich mit dem Google-Konto des Screeners anmelden. In
+Claude Code: `claude mcp add --transport http screener https://stock-screener-7373e.firebaseapp.com/mcp`. Trennen lässt sich eine
+Verbindung in Claude oder auf <https://stock-screener-7373e.firebaseapp.com>.
+
+Was Claude liest, geht an Anthropic. Das gehört in die Datenschutzerklärung; im Entwurf steht ein Abschnitt dazu.
+
 ## Benutzen
 
 Alles im Dashboard, im Chart und in der E-Mail ist englisch, auch Zahlen (`1,234.56`) und Daten (`27 Dec 2026`). Die Namen der
@@ -838,6 +874,7 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `screener/funds.py` | ETFs, Zweitnotierungen und Wechselkurse (`docs/data/funds.json` und `fx/`, nur veröffentlicht) |
 | `docs/account.js`, `docs/cloud.js` | Konto: Abgleich zwischen Browser und Konto (ohne DOM, getestet), Verbindung zu Firebase |
 | `docs/firebase-config.js`, `firestore.rules` | Zugang zum Firebase-Projekt (leer = keine Anmeldung) und die Zugriffsregeln der Datenbank |
+| `connector/`, `firebase.json` | Connector für Claude: Server (MCP) mit Anmeldung, Werkzeugen und eigener Seite, läuft bei Firebase; `connector/deploy.sh` stellt ihn bereit |
 | `docs/savedfilters.js` | gespeicherte Suchen (ohne DOM, getestet) |
 | `docs/portfolio.js`, `docs/portfoliopage.js` | Portfolio: Aufteilung, Korrelation, Streuungswert und Prüfung einer Aktie (ohne DOM, getestet), Anzeige und Bedienung |
 | `docs/performance.js`, `docs/performancepage.js` | Performance: Rendite der Einzelaktien gegen Indizes (ohne DOM, getestet), Anzeige und Bedienung |

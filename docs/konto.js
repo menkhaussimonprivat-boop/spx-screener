@@ -4,6 +4,9 @@
   'use strict';
   var A = root.ScreenerApp, L = root.ScreenerLogic, F = root.ScreenerSavedFilters, W = root.ScreenerWatchlists, T = root.ScreenerTrades, C = root.ScreenerChartData, UI = root.ScreenerUI, esc = UI.esc, icon = UI.icon, $ = A.$, doc = root.document;
   var SHEET = null, SEEN = '';
+  /* Seite des Connectors für Claude (Ordner connector/). Leer = der Eintrag im Kontobogen fehlt. Erst eintragen, wenn der Connector online ist:
+     var CLAUDE = 'https://stock-screener-7373e.firebaseapp.com/'; */
+  var CLAUDE = '';
 
   function user() { return A.KONTO ? A.KONTO.status().user : null; }
   A.signedIn = function () { return !!user(); };
@@ -42,12 +45,16 @@
   function filesHtml() {
     return '<p class="gl">As a file</p><div class="group">' + row('wlExport', 'sichern', 'gray', 'Back up lists', 'A file to keep or to use in another browser') + row('wlImport', 'laden', 'gray', 'Load lists', 'A backup, or tickers as a text or CSV file. Nothing is deleted') + '</div>';
   }
+  function claudeHtml() {
+    if (!CLAUDE) return '';
+    return '<div class="group"><a class="item" href="' + esc(CLAUDE) + '" target="_blank" rel="noopener"><span class="tile">' + icon('raus') + '</span><span class="im">Connect Claude<small>Let Claude evaluate stocks, build searches and record trades</small></span></a></div>';
+  }
   function body() {
     if (!A.KONTO) return '<p class="gf lead">Searches, lists and trading journal are only in this browser on this device.</p>' + filesHtml();
     var s = A.KONTO.status(), u = s.user, link = String(root.SCREENER_FIREBASE.datenschutz || ''), bad = s.message ? '<div class="hint" role="alert">' + icon('achtung') + '<div>' + esc(s.message) + '</div></div>' : '';
     if (u) return '<div class="me">' + face(true) + '<b>' + esc(u.name || u.email) + '</b>' + (u.name && u.email ? '<span>' + esc(u.email) + '</span>' : '') + '</div>' + bad +
       '<div class="group"><button type="button" class="item" data-act="kontoSync"><span class="tile blue">' + icon('abgleich') + '</span><span class="im">Sync now<small role="status">' + syncText() + '</small></span></button></div>' +
-      '<p class="gf">Searches, lists, trading journal and everything from the chart are available on every device you sign in on. Other users can’t see any of it.</p>' + filesHtml() +
+      '<p class="gf">Searches, lists, trading journal and everything from the chart are available on every device you sign in on. Other users can’t see any of it.</p>' + claudeHtml() + filesHtml() +
       '<div class="group"><button type="button" class="item blue mid" data-act="kontoLogout"><span class="im">Sign out</span></button></div><p class="gf">When you sign out, everything disappears from this browser. It stays in your account.</p>' +
       '<div class="group"><button type="button" class="item red mid" data-act="kontoDelete"><span class="im">Delete account</span></button></div>';
     return '<div class="me">' + face(true) + '<b>The same on every device</b><p>With a Google account you have your searches, lists, trades and drawings everywhere. What is already in this browser comes along.</p>' +

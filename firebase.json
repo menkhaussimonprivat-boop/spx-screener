@@ -1,0 +1,22 @@
+{
+  "functions": [
+    {
+      "source": "connector",
+      "codebase": "connector",
+      "runtime": "nodejs22",
+      "ignore": ["node_modules", ".git", "*.log", "public", "deploy.sh", "prepare.mjs"],
+      "predeploy": ["node connector/prepare.mjs"]
+    }
+  ],
+  "hosting": {
+    "site": "stock-screener-7373e",
+    "public": "connector/public",
+    "ignore": ["**/.*"],
+    "predeploy": ["node connector/prepare.mjs"],
+    "headers": [{ "source": "**/*.@(css|js|svg|woff2)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }, { "key": "X-Content-Type-Options", "value": "nosniff" }] }],
+    "rewrites": [
+      { "source": "/.well-known/**", "function": { "functionId": "connector", "region": "europe-west1" } },
+      { "source": "**", "function": { "functionId": "connector", "region": "europe-west1" } }
+    ]
+  }
+}

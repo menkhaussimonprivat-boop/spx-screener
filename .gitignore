@@ -18,3 +18,9 @@ docs/data/hits.json
 chart/node_modules/
 # Makro-Indikatoren: ebenfalls nur veröffentlicht; den letzten Stand je Quelle hält data/state/macro fest
 docs/data/macro.json
+# Connector für Claude: Bibliotheken und beim Bereitstellen kopierte Dateien aus docs/
+connector/node_modules/
+connector/shared/
+connector/public/hanken-latin.woff2
+connector/public/icon.svg
+.firebase/

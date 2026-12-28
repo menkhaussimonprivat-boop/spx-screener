@@ -1,0 +1,36 @@
+/* Seiten des Connectors im Browser. Farben und Schrift wie im Dashboard (docs/app.css). */
+@font-face { font-family: "Hanken Grotesk"; font-style: normal; font-weight: 100 900; font-display: swap; src: url(hanken-latin.woff2) format('woff2'); }
+:root { color-scheme: light; --bg: #F2F4F5; --card: #FFFFFF; --ink: #15222B; --ink2: #56636D; --line: #DDE2E6; --edge: #C5CED4; --brand: #12475E; --tint: #0F5A7C; --soft: #E3EDF2; --neg: #B3261E; }
+* { box-sizing: border-box; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--ink); font: 400 16px/1.5 "Hanken Grotesk", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 560px; margin: 0 auto; padding: 28px 20px 48px; }
+h1 { margin: 26px 0 10px; font-size: 27px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+h2 { margin: 0 0 8px; font-size: 17px; font-weight: 650; }
+p { margin: 0 0 14px; }
+a { color: var(--tint); }
+ul, ol { margin: 0; padding-left: 20px; }
+li { margin: 5px 0; }
+.brand { display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 650; }
+.brand img { border-radius: 7px; }
+section { margin: 20px 0; padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+section p:last-child { margin-bottom: 0; }
+.small { color: var(--ink2); font-size: 14px; }
+.switch { display: flex; gap: 12px; margin: 16px -18px -18px; padding: 16px 18px; border-top: 1px solid var(--line); cursor: pointer; }
+.switch input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--brand); }
+.switch span { color: var(--ink2); font-size: 15px; }
+.switch b { display: block; color: var(--ink); font-size: 16px; font-weight: 650; }
+.acts { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 14px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 18px; border: 1px solid var(--edge); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.btn:hover { border-color: var(--brand); }
+.btn.primary { border-color: var(--brand); background: var(--brand); color: #FFFFFF; }
+.btn.primary:hover { background: #0E3A4D; }
+.btn:disabled { border-color: var(--line); background: #E6EBEE; color: var(--ink2); cursor: default; }
+:focus-visible { outline: 3px solid rgba(15, 90, 124, .5); outline-offset: 2px; }
+.out { margin: 14px 0; padding: 12px 14px; border-radius: 8px; background: var(--soft); }
+.out.bad { background: #FBEAE8; color: var(--neg); }
+.copy { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0; }
+code { padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
+.conn { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.conn small { display: block; color: var(--ink2); font-size: 14px; }
+[hidden] { display: none !important; }

@@ -40,7 +40,16 @@ Ausführliche Beschreibung für Nutzer: `README.md`. Einstellungen: `config.yaml
   `npm ci --prefix chart --ignore-scripts && cp chart/app.css docs/chart/ && node chart/build.mjs chart chart docs/chart/app.js docs`
 - Die Pine-Skripte des Nutzers gehören nie in dieses öffentliche Repository.
 
-**`tests/`** – pytest für `screener/` (`test_*.py`, Fixtures in `tests/fixtures/`), `node:test` für `docs/` (`*.test.js`).
+**`connector/`** – Connector für Claude (MCP-Server), läuft als Firebase Function `connector` hinter Firebase Hosting, nicht auf GitHub Pages. Rechnet mit den
+Modulen aus `docs/` (`shared.js`, beim Bereitstellen kopiert `prepare.mjs` sie nach `connector/shared/`) und den veröffentlichten Daten
+- `tools.js` (Werkzeuge, englische Texte), `filters.js` (lesbare Filter), `market.js` (Daten des letzten Laufs), `konto.js` (Firestore, immer mit der
+  Anmeldung des Nutzers, damit `firestore.rules` gilt), `oauth.js` (Verbindungen in der Sammlung `verbindungen`, für Browser gesperrt), `mcp.js`,
+  `server.js` (alle Adressen, ohne Firebase testbar), `index.js` (Einstieg in der Cloud), `public/` (Seiten zum Zustimmen und Trennen)
+- Löschen gibt es bewusst nicht. Eingaben und Ergebnisse nie protokollieren. Schlüssel liegen nur im Secret Manager (`CONNECTOR_KEY`)
+- Bereitgestellt wird nur von Hand durch den Eigentümer: `connector/deploy.sh` in der Google Cloud Shell. Ein Push oder Lauf ändert den Connector nicht
+- Der Eintrag *Connect Claude* im Kontobogen erscheint erst, wenn `CLAUDE` in `docs/konto.js` gesetzt ist
+
+**`tests/`** – pytest für `screener/` (`test_*.py`, Fixtures in `tests/fixtures/`), `node:test` für `docs/` und `connector/` (`*.test.js`).
 `conftest.py` entfernt die SMTP-Variablen, damit kein Test eine echte Mail schickt, und sperrt die Makro-Abrufe.
 
 **Workflows** (`.github/workflows/`), jeweils auch über *Run workflow* und über eine Änderung an der passenden `.github/*.request` startbar:

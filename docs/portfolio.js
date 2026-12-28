@@ -333,5 +333,5 @@
 
   return { COLORS: COLORS, REST: REST, DIMS: DIMS, SHARES: SHARES, WEEKS: WEEKS, MIN_WEEKS: MIN_WEEKS, MATRIX: MATRIX,
     build: build, groups: groups, slices: slices, weekly: weekly, relate: relate, risk: risk, band: band, heavy: heavy, weights: weights, check: check, usualShare: usualShare, order: order, shade: shade, share: share, corr: corr,
-    donut: donut, splitHtml: splitHtml, midHtml: midHtml, scoreHtml: scoreHtml, matrixHtml: matrixHtml, pairHtml: pairHtml, checkHtml: checkHtml, blindHtml: blindHtml, money: money };
+    donut: donut, splitHtml: splitHtml, midHtml: midHtml, scoreHtml: scoreHtml, matrixHtml: matrixHtml, pairHtml: pairHtml, checkHtml: checkHtml, blindHtml: blindHtml, money: money, WORD: WORD, reason: reason };
 });
