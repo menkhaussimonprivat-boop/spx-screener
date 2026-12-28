@@ -11,7 +11,7 @@
 
   function html() {
     var ctx = A.DIARY.ctx();
-    var only = A.read(KEY) === '0', trades = A.TS.get().trades;
+    var only = A.read(KEY) === '0', trades = A.DIARY.data().trades;
     BOOK = P.build(trades, ctx, only);
     /* Ohne ETFs gibt es nichts umzuschalten. Wer nur ETFs hat, bekommt sie immer zu sehen. */
     if (only && !BOOK.items.length && BOOK.funds) { only = false; BOOK = P.build(trades, ctx); }

@@ -10,11 +10,11 @@
     if (!s) return { signed: false, sync: '', message: '' };
     /* In diesem Browser zuletzt angemeldet, die Anmeldung lädt noch */
     if (!s.user && !s.loaded && !s.message && A.KONTO.remembered()) return { signed: true, sync: 'läuft', message: '' };
-    return { signed: !!s.user, sync: s.sync, message: s.message };
+    return { signed: !!s.user, known: !s.user && A.KONTO.remembered(), sync: s.sync, message: s.message };
   }
   A.DIARY = root.ScreenerDiary.create({
     ui: UI, store: A.TS, rows: function () { return A.ROWS; }, rowOf: A.get, account: account, canSign: !!root.SCREENER_FIREBASE,
-    dateText: function () { return A.META && A.META.data_date ? A.date(A.META.data_date) : ''; }, pick: function (o) { A.pickStock(o); },
+    dateText: function () { return A.META && A.META.data_date ? A.date(A.META.data_date) : ''; }, pick: function (o) { A.pickStock(o); }, example: root.ScreenerExample.data,
     touch: function () { if (A.KONTO) A.KONTO.touch(); }, changed: function () { A.diaryChanged(); },
     lists: function (fn) { A.wlUpdate(fn); A.wlAlign(); A.listsChanged(); }
   });
@@ -25,7 +25,7 @@
   };
   ['trNew', 'trEdit', 'trDelete', 'trExport', 'trImport', 'trFilter'].forEach(function (a) { A.acts[a] = function (b) { A.DIARY.act(a, b); }; });
   /* Journal, Portfolio und Performance sind drei Ansichten desselben Bereichs. Ohne Trades gibt es noch nichts umzuschalten. */
-  function views() { return A.TS.get().trades.length ? '<div class="tools pftabs">' + UI.seg('journal', [['tagebuch', 'Journal'], ['portfolio', 'Portfolio'], ['performance', 'Performance']], A.STATE.view, 'View') + '</div>' : ''; }
+  function views() { return A.DIARY.data().trades.length ? '<div class="tools pftabs">' + UI.seg('journal', [['tagebuch', 'Journal'], ['portfolio', 'Portfolio'], ['performance', 'Performance']], A.STATE.view, 'View') + '</div>' : ''; }
   A.pages.tagebuch = {
     build: function () { /* alles in update: Der Inhalt hängt nur an den Trades */ },
     update: function (out) {
@@ -34,7 +34,7 @@
       /* Hunderte Trades auf einmal zu zeichnen dauert am Handy spürbar. Erst kommen so viele, wie auf den Schirm passen, mindestens aber die bisher gezeigten: Sonst spränge die Seite nach oben. */
       var had = out.querySelectorAll('[data-trades] > *').length;
       if (A.leave) A.leave();
-      var page = A.TS.get().trades.length ? { portfolio: A.FOLIO, performance: A.PERF }[A.STATE.view] : null;
+      var page = A.DIARY.data().trades.length ? { portfolio: A.FOLIO, performance: A.PERF }[A.STATE.view] : null;
       out.innerHTML = views() + (page || A.DIARY).html();
       if (page) page.mount(out);
       var box = out.querySelector('[data-trades]');

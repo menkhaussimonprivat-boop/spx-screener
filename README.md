@@ -101,12 +101,16 @@ iPhone legt *Teilen* → *Zum Home-Bildschirm* den Screener wie eine App ab, auf
 - **Trading Journal**: Käufe und Verkäufe mit Hypothese, Invalidation und weiteren Gründen. Der Bereich zeigt offene Positionen
   mit aktuellem Kurs, Ergebnisse je Währung (Durchschnittskosten, ohne Steuern und Dividenden) und alle Trades. Eintragen
   geht dort oder mit *Trade* auf der Aktienseite, wo die eigenen Käufe (B) und Verkäufe (S) auch im Kursdiagramm stehen.
-  Die Währung ist eine Auswahlliste, vorbelegt mit der Währung der Aktie.
+  Die Währung ist eine Auswahlliste, vorbelegt mit der Währung der Aktie. Bei *Sell* steht statt des Kürzels eine Auswahl aller
+  Titel, die du laut Journal besitzt, mit Stückzahl und *Sell all*. Mehr als vorhanden lässt sich nicht verkaufen, und der
+  Verkauf steht in der Währung des Kaufs.
   Ein Kauf setzt die Aktie auf „Owned“, ein vollständiger Verkauf nimmt sie herunter. Jeder Nutzer sieht nur seine Trades.
   Vorhandene Trades lassen sich aus einer Datei laden: aus einer Sicherung des Journals oder aus `daten/trades.json` des
   Charting-Tools. Was schon da ist, wird dabei nicht doppelt angelegt.
   Der Umschalter oben führt zum *Portfolio* (was du besitzt) und zur *Performance* (deine Einzelaktien gegen Indizes), siehe
   „Das Portfolio“ und „Performance gegen Indizes“.
+  Wer nicht angemeldet ist und noch keine Trades hat, sieht in Journal, Portfolio und Performance ein ausgedachtes, deutlich
+  gekennzeichnetes Beispielportfolio. Es wird nur angezeigt und verschwindet mit dem ersten eigenen Trade.
 - **Macro**: die Marktlage in 14 Kennzahlen (Abschnitt „Die Marktlage“).
 
 Zurzeit ausgeblendet, aber nicht gelöscht, sind die Seiten *Backtest* und *Kombinationen* und die Aktien-Ansicht
@@ -833,6 +837,7 @@ Entwickelt und getestet mit Python 3.13, pandas 3.0, numpy 2.5 und yfinance 1.8.
 | `docs/savedfilters.js` | gespeicherte Suchen (ohne DOM, getestet) |
 | `docs/portfolio.js`, `docs/portfoliopage.js` | Portfolio: Aufteilung, Korrelation, Streuungswert und Prüfung einer Aktie (ohne DOM, getestet), Anzeige und Bedienung |
 | `docs/performance.js`, `docs/performancepage.js` | Performance: Rendite der Einzelaktien gegen Indizes (ohne DOM, getestet), Anzeige und Bedienung |
+| `docs/example.js` | Beispielportfolio für Besucher ohne Anmeldung und ohne eigene Trades: ausgedachte Trades, nur zur Anzeige |
 | `docs/trades.js`, `docs/diary.js` | Trading Journal: Prüfen, Auswerten und Abgleichen (ohne DOM, getestet), Anzeige und Formular |
 | `docs/watchlists.js` | Watchlists: Listen, Speicher im Browser, Sichern und Laden (ohne DOM, getestet) |
 | `docs/fonts/` | die Schrift Hanken Grotesk (SIL Open Font License, siehe `OFL.txt`). Sie liegt hier, damit die Seite nichts bei fremden Servern nachlädt (einzige Ausnahme ist Firebase bei der Anmeldung) |

@@ -76,3 +76,26 @@ test('Punkte sitzen am Handelstag, sonst am letzten Handelstag davor', () => {
   assert.deepEqual(p.map((x) => [x.i, x.label, x.text.length]), [[0, 'B', 1], [1, 'B', 2], [2, 'S', 1]]);
   assert.equal(D.pins(d, 'SAP', days).length, 3);                             // andere Notierung derselben Aktie
 });
+
+test('Verkaufen: zur Auswahl steht genau, was laut Journal da ist', () => {
+  const trades = [{}, { symbol: 'AAPL', waehrung: 'USD', menge: '4' }, { symbol: 'AAPL', waehrung: 'EUR', menge: '2' }, { symbol: 'BP.L', waehrung: 'GBP' }, { symbol: 'BP.L', waehrung: 'GBP', seite: 'verkauf' }, { symbol: 'BTC-EUR', menge: '0.5' }]
+    .reduce(add, T.empty()).trades, list = D.holdings(trades, rowOf);
+  assert.deepEqual(list.map((p) => [p.symbol, p.name, p.waehrung, p.menge]), [['AAPL', 'Apple', 'EUR', 2], ['AAPL', 'Apple', 'USD', 4], ['BTC-EUR', '', 'EUR', 0.5], ['SAP.DE', 'SAP SE', 'EUR', 10]]);
+  const h = D.formHtml({ seite: 'verkauf' }, { today: '2026-12-28', holdings: list.concat({ symbol: '<b>', name: '<b>', waehrung: 'EUR', menge: 1 }) });
+  assert.match(h, /AAPL – Apple \(USD\)/); assert.match(h, /SAP\.DE – SAP SE<\/option>/); assert.ok(!h.includes('<b>'));
+  assert.match(D.formHtml({ seite: 'verkauf' }, { today: '2026-12-28' }), /Nothing to sell yet/);
+  assert.equal(D.holding(list, 'AAPL', 'USD').menge, 4); assert.equal(D.holding(list, 'AAPL', 'CHF').menge, 2);
+  assert.equal(D.holding(list, 'SAP', 'USD').symbol, 'SAP.DE');                             // Zweitnotierung derselben Aktie
+  assert.equal(D.holding(list, 'BP.L', 'GBP'), null);
+  assert.equal(D.sellError(list[3], 10), ''); assert.match(D.sellError(list[3], 10.5), /You own 10 shares of SAP\.DE/);
+});
+
+test('einen Verkauf bearbeiten: Er zählt nicht gegen sich selbst, ein Verkauf ohne Kauf bleibt möglich', () => {
+  const trades = [{}, { seite: 'verkauf', menge: '10' }, { seite: 'verkauf', symbol: 'AAPL', waehrung: 'USD', menge: '3' }].reduce(add, T.empty()).trades;
+  assert.deepEqual(D.holdings(trades, rowOf), []);
+  const own = D.holdings(trades, rowOf, trades[1]);
+  assert.deepEqual(own.map((p) => [p.symbol, p.menge]), [['SAP.DE', 10]]);
+  assert.equal(D.sellError(own[0], 10, trades[1]), '');
+  const lone = D.holding(D.holdings(trades, rowOf, trades[2]), 'AAPL', 'USD');
+  assert.equal(lone.menge, 0); assert.equal(D.sellError(lone, 3, trades[2]), ''); assert.notEqual(D.sellError(lone, 4, trades[2]), '');
+});

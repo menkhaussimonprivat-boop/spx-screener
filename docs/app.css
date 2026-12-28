@@ -179,6 +179,11 @@ button.item:active, a.item:active { background: var(--press); transition: none; 
 .hint { display: flex; gap: 11px; padding: 12px 16px; margin-bottom: 12px; border-radius: var(--r2); background: var(--card); font-size: 14px; line-height: 1.42; }
 .hint .ic { width: 21px; height: 21px; color: var(--sma-t); }
 .hint > div { flex: 1; min-width: 0; }
+.hint.demo { border-left: 4px solid var(--tint); }
+.hint.demo b { font-size: 16px; }
+.hint.demo p { margin: 3px 0 0; max-width: 72ch; }
+.hint.demo .tracts { flex-wrap: wrap; margin-top: 12px; }
+.hint.demo .btn { white-space: nowrap; }
 .wait { display: grid; place-items: center; padding: 60px 0; color: var(--ink2); font-size: 15px; gap: 12px; }
 .spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--fill2); border-top-color: var(--ink2); animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }

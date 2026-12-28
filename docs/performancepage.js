@@ -43,7 +43,7 @@
   /* ── Seite ── */
   var PLAN = null;
   function html() {
-    PLAN = F.plan(A.TS.get().trades, A.DIARY.ctx());
+    PLAN = F.plan(A.DIARY.data().trades, A.DIARY.ctx());
     var h = '<div class="trpage pf pv">' + A.DIARY.hint();
     if (!PLAN.stocks.length) return h + '<div class="group"><div class="empty"><b>No stocks in your journal yet</b><p>This view compares your single stocks with common indices. ETFs, crypto and certificates don’t count.</p><button type="button" class="btn primary" data-act="trNew">Add trade</button></div></div></div>';
     return h + '<div data-pv="all"><div class="group">' + A.wait() + '</div></div></div>';
