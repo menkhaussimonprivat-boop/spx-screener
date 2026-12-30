@@ -519,7 +519,7 @@ Fünf Methoden, der Gesamtwert ist ihr Median. Im Filter kannst du auch eine ein
 | EBIT | Mittleres EV/EBIT × EBIT des letzten Geschäftsjahres, abzüglich Nettoschulden, je Aktie |
 | Operativer Cashflow | Mittleres Kurs-Cashflow-Verhältnis × operativer Cashflow des letzten Geschäftsjahres |
 | Free Cashflow | Mittleres Verhältnis von Kurs zu Free Cashflow × Free Cashflow des letzten Geschäftsjahres |
-| DCF | Free Cashflow (Schnitt aus 3 Jahren), 5 Jahre Wachstum mit dem erwarteten Gewinnwachstum (begrenzt auf 0 bis 15 %), 5 Jahre Abschmelzen auf 2,5 %, danach ewige Rente; Abzinsung je Firma mit 8 bis 14 % (siehe unten) |
+| DCF | Free Cashflow (Marge aus 3 Jahren auf den jüngsten Umsatz), 2 Jahre Wachstum nach der Umsatzschätzung der Analysten, danach höchstens 15 % und bis zum zehnten Jahr auf 2,5 % fallend, dann ewige Rente; Abzinsung je Firma mit 8 bis 14 % (siehe unten) |
 
 „Mittleres“ heißt Median der Jahreswerte, jeweils zum Kurs am Ende des Geschäftsjahres. Es braucht
 mindestens drei Jahre mit positivem Wert. Extreme Multiplikatoren werden begrenzt (KGV zum Beispiel auf 5 bis 40).
@@ -528,6 +528,22 @@ Bei Finanzwerten zählt nur die Gewinn-Methode, bei Immobilienwerten nur der ope
 Den Gewinn je Aktie der letzten zwölf Monate nennt Yahoo, bei einzelnen Aktien aber grob falsch. Liegt er mehr als
 das Fünffache neben dem Nettogewinn je Aktie und neben dem letzten Abschluss, rechnet der Screener mit dem
 Nettogewinn der letzten zwölf Monate je Aktie und vermerkt das bei der Aktie. Das gilt auch für das aktuelle KGV.
+
+**Startwert und Wachstum im DCF.** Beides ist am Rückblick geprüft: Was hätte die Rechnung für die folgenden fünf Jahre
+vorausgesagt, und was kam wirklich (4.238 Fälle, 924 US-Firmen)?
+
+- **Startwert**: Free-Cashflow-Marge der letzten drei Geschäftsjahre zusammen, angewendet auf den jüngsten Umsatz. Der frühere
+  Schnitt der Beträge hinkte jeder wachsenden Firma hinterher. Ist eine Firma gerade aus den roten Zahlen gewachsen (Umsatz
+  über 10 % pro Jahr, wie Reddit), zählt nur das jüngste Jahr.
+- **Wachstum**: Jahr 1 und 2 folgen der Umsatzschätzung der Analysten (begrenzt auf −20 bis +60 %). Ab Jahr 3 sind es höchstens
+  15 % (`growth_cap`), und die Rate fällt gleichmäßig auf 2,5 % im zehnten Jahr. Ohne Umsatzschätzung zählt das erwartete
+  Gewinnwachstum, begrenzt auf 0 bis 15 %. Vom ersten Jahr zählt nur der Teil, der seit dem Abschluss noch nicht vergangen ist.
+- **Bremse**: Startet das dritte Jahr mit vollen 15 %, zählt höchstens das Doppelte des Nettogewinns als Cashflow. Was darüber
+  liegt, sind bei schnell wachsenden Firmen meist Kundengelder (MercadoLibre) oder Gehälter in eigenen Aktien.
+- **Ergebnis**: Bei Firmen mit 20 bis 35 % Umsatzwachstum sagte die frühere Rechnung im Mittel 75 % des späteren Cashflows voraus,
+  bei noch schnelleren 55 %; bei gerade erst profitablen Wachstumsfirmen 22 %. Jetzt sind es über alle Firmen über 20 %
+  Wachstum rund 91 %. Der Rückblick schönt das Bild: Er kennt nur Firmen, die es heute noch gibt, und setzt statt der
+  damaligen Schätzungen ein, was in den ersten zwei Jahren wirklich kam.
 
 **Zinssatz und Schulden im DCF.** Das DCF bewertet das Geld, das nach Zinsen für die Aktionäre bleibt.
 
@@ -544,7 +560,8 @@ Nettogewinn der letzten zwölf Monate je Aktie und vermerkt das bei der Aktie. D
 - **Schulden** wirken über den höheren Zinssatz und über die gezahlten Zinsen (weniger Cashflow). Die Nettoschulden
   gehen nicht zusätzlich ab, sonst zählten sie doppelt. Viele Firmen außerhalb der USA buchen ihre Zinsen unter
   Finanzierung; dort zieht der Lauf sie vom Free Cashflow ab.
-- **Grenzen**: Hohe Tilgungen, Leasingraten nach IFRS und ein großes Barvermögen zeigen sich im Wert nicht. In Ländern
+- **Grenzen**: Hohe Tilgungen, Leasingraten nach IFRS, ein großes Barvermögen und Gehälter in eigenen Aktien zeigen sich im Wert
+  nicht. In Ländern
   mit hoher Inflation (Türkei, Brasilien) sind 4 % risikoloser Zins zu wenig, der DCF-Wert ist dort eher zu hoch.
 
 **Kein Fair Value bei einem KGV unter 1.** Dann übersteigt der Gewinn eines Jahres den ganzen Börsenwert, meist nach

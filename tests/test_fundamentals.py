@@ -35,9 +35,54 @@ def _aapl():
 
 def test_dcf_hand_calculation():
     # 100 je Jahr ohne Wachstum bei 10 % Abzinsung: Barwert der ewigen Rente = 1000, je Aktie 100
-    assert fa.dcf_per_share(100.0, 0.0, 0.10, 0.0, 10.0) == pytest.approx(100.0)
-    assert math.isnan(fa.dcf_per_share(-5.0, 0.05, 0.09, 0.025, 10.0))
-    assert math.isnan(fa.dcf_per_share(100.0, 0.05, 0.02, 0.025, 10.0))          # Zinssatz unter dem ewigen Wachstum: kein Wert
+    flat = [0.0] * 10
+    assert fa.dcf_per_share(100.0, flat, 0.10, 0.0, 10.0) == pytest.approx(100.0)
+    assert math.isnan(fa.dcf_per_share(-5.0, flat, 0.09, 0.025, 10.0))
+    assert math.isnan(fa.dcf_per_share(100.0, flat, 0.02, 0.025, 10.0))          # Zinssatz unter dem ewigen Wachstum: kein Wert
+    assert math.isnan(fa.dcf_per_share(100.0, [], 0.09, 0.025, 10.0))            # ohne Schätzung kein Wachstum, also kein Wert
+
+
+def test_dcf_does_not_jump_when_the_next_annual_report_arrives():
+    # Ist das erste Jahr ganz vergangen, muss dasselbe herauskommen wie mit dem neuen Abschluss und dem Rest des Wegs.
+    g = [0.5, 0.3] + [0.1] * 8
+    old = fa.dcf_per_share(100.0, g, 0.09, 0.025, 10.0, elapsed=1.0)
+    rest, cf = 0.0, 150.0
+    for t, x in enumerate(g[1:], start=1):
+        cf *= 1.0 + x
+        rest += cf / 1.09 ** t
+    assert old == pytest.approx((rest + cf * 1.025 / 0.065 / 1.09 ** 9) / 10.0)
+    assert fa.dcf_per_share(100.0, g, 0.09, 0.025, 10.0) < fa.dcf_per_share(100.0, g, 0.09, 0.025, 10.0, elapsed=0.5) < old
+
+
+def test_dcf_start_uses_the_margin_and_drops_losses_before_a_turnaround():
+    nan = float("nan")
+    assert fa.dcf_start([100.0, 110.0, 120.0], [10.0, 11.0, 12.0]) == pytest.approx(12.0)      # gleiche Marge, also der jüngste Stand
+    assert fa.dcf_start([100.0, 100.0, 100.0], [5.0, 20.0, 5.0]) == pytest.approx(10.0)       # ein Ausreißer wird geglättet
+    assert fa.dcf_start([804.0, 1300.0, 2202.0], [-85.0, 216.0, 684.0]) == pytest.approx(684.0)       # Reddit: aus den roten Zahlen gewachsen
+    assert fa.dcf_start([100.0, 100.0, 100.0], [-10.0, 5.0, 20.0]) == pytest.approx(5.0)      # ohne Wachstum zählt der Verlust mit
+    assert fa.dcf_start([10.0, 92.0, 530.0], [747.0, -562.0, -3681.0]) < 0                    # Nebius: winziger Umsatz am Anfang zählt kaum
+    assert fa.dcf_start([nan, nan, nan], [4.0, 5.0, 6.0]) == pytest.approx(5.0) and math.isnan(fa.dcf_start([1.0], [nan]))
+
+
+def test_dcf_growth_follows_analysts_then_fades():
+    fc, nan = DEFAULTS["fundamentals"], float("nan")
+    g = fa.dcf_growth(2200.0, 3300.0, 4290.0, 0.2, fc)
+    assert len(g) == 10 and g[:3] == pytest.approx([0.5, 0.3, 0.15]) and g[-1] == pytest.approx(0.025)
+    assert all(a > b for a, b in zip(g[2:], g[3:]))
+    assert fa.dcf_growth(100.0, 300.0, 310.0, nan, fc)[0] == pytest.approx(0.6)                # begrenzt
+    assert fa.dcf_growth(100.0, 95.0, 90.0, nan, fc)[:3] == pytest.approx([-0.05, 90 / 95 - 1, 0.0])
+    assert fa.dcf_growth(100.0, nan, nan, 0.4, fc)[:3] == pytest.approx([0.15] * 3)            # nur Gewinnschätzung: engere Grenzen
+    assert fa.dcf_growth(100.0, nan, nan, nan, fc) == []
+
+
+def test_dcf_limits_cash_far_above_profit_for_fast_growers():
+    rec, yh, px = _aapl()
+    fast = dict(yh, rev_0y=560e9, rev_1y=730e9)
+    many = {**rec, "years": [{**y, "ocf": y["ocf"] * 4} for y in rec["years"]]}
+    out = fa.analyse(many, fast, px, 270.0, "Information Technology", DEFAULTS)
+    assert out["dcf_g3"] == pytest.approx(15.0) and out["dcf_fcf"] == pytest.approx(2 * rec["years"][-1]["net_income"])
+    slow = fa.analyse(many, yh, px, 270.0, "Information Technology", DEFAULTS)
+    assert slow["dcf_g3"] < 15.0 and slow["dcf_fcf"] > out["dcf_fcf"]                          # gemächliches Wachstum: keine Bremse
 
 
 def test_cost_of_equity_from_industry_and_own_debt():
@@ -70,6 +115,7 @@ def test_dcf_does_not_subtract_debt_but_discounts_for_it():
     paid = dcf(rec=half)
     assert paid["fv_dcf"] == pytest.approx(base["fv_dcf"] / 2) and paid["fv_fcf"] == base["fv_fcf"]
     bank = fa.analyse(rec, yh, px, 270.0, "Financials", DEFAULTS, 1.6)
+    assert bank["dcf_fcf"] is None and bank["dcf_g1"] is None
     assert bank["fv_dcf"] is None and bank["dcf_r"] is None and bank["dcf_beta"] is None      # ohne DCF auch kein Zinssatz
 
 

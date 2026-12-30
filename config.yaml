@@ -27,7 +27,7 @@ fundamentals:
                           # der Schnitt statt des Tageswerts, damit der Fair Value nicht mit jeder Zinsbewegung springt
   equity_premium: 0.05    # was Aktien im Schnitt über den risikolosen Zins hinaus bringen sollen
   terminal_growth: 0.025  # ewiges Wachstum im DCF
-  growth_cap: 0.15        # höchstes Wachstum, mit dem das DCF rechnet
+  growth_cap: 0.15        # höchstes Wachstum im DCF ab dem dritten Jahr. Die ersten zwei Jahre folgen der Umsatzschätzung der Analysten
 
 candidates:
   setups: auto            # auto = alle Regeln, die der Backtest stützt. Oder eine eigene Liste, z. B. [lt_any50]

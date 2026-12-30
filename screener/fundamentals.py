@@ -96,21 +96,61 @@ def cost_of_equity(asset_beta: float | None, debt: float, fc: dict) -> tuple[flo
     return float(fc["risk_free"]) + b * float(fc["equity_premium"]), b
 
 
-def dcf_per_share(fcf0: float, g1: float, r: float, g_term: float, shares: float) -> float:
-    """Zweistufiges DCF: 5 Jahre Wachstum g1, danach 5 Jahre lineares Abschmelzen auf g_term, dann ewige Rente.
+def dcf_start(rev: list[float], fcf: list[float]) -> float:
+    """Free Cashflow, von dem das DCF ausgeht: Marge der letzten drei Jahre zusammen auf den jüngsten Umsatz.
+
+    Drei Jahre glätten einzelne gute und schlechte. Es zählt die Marge und nicht der Betrag, sonst hinkt der Startwert bei
+    jeder wachsenden Firma um ein Jahr Wachstum hinterher. Ist eine Firma gerade aus den roten Zahlen
+    gewachsen (Umsatz über 10 % pro Jahr), zählt nur das jüngste Jahr: Die Verluste davor gehören zum Aufbau und sagen über
+    die heutige Ertragskraft nichts. Der Rückblick auf 4.200 Abschlüsse stützt beides (README, »Startwert und Wachstum«).
+    """
+    pairs = [(r, f) for r, f in zip(rev[-3:], fcf[-3:]) if _ok(f)]
+    if not pairs:
+        return NAN
+    if not all(_ok(r) and r > 0 for r, _ in pairs) or not (rev and _ok(rev[-1]) and rev[-1] > 0):
+        return float(np.mean([f for _, f in pairs]))
+    margins = [f / r for r, f in pairs]
+    growing = len(pairs) > 1 and cagr(pairs[0][0], pairs[-1][0], len(pairs) - 1) > 0.10
+    margin = margins[-1] if growing and margins[-1] > 0 and min(margins) <= 0 else sum(f for _, f in pairs) / sum(r for r, _ in pairs)
+    return margin * rev[-1]
+
+
+def dcf_growth(rev_base: float, rev1: float, rev2: float, fallback: float, fc: dict) -> list[float]:
+    """Wachstum für die zehn Jahre des DCF. Leere Liste, wenn es keine Schätzung gibt.
+
+    Die ersten beiden Jahre kommen direkt aus den Umsatzschätzungen der Analysten. Danach startet das Wachstum beim Schnitt
+    dieser beiden Jahre, höchstens aber bei `growth_cap`, und fällt gleichmäßig auf das ewige Wachstum: Hohe Raten halten
+    selten länger. Ohne Umsatzschätzung gilt `fallback` (erwartetes Gewinnwachstum) in denselben engeren Grenzen.
+    """
+    lo, hi, end = float(fc["growth_floor"]), float(fc["growth_cap"]), float(fc["terminal_growth"])
+    near_lo, near_hi = fc["growth_clamp_near"]
+    near = [b / a - 1.0 for a, b in ((rev_base, rev1), (rev1, rev2)) if _ok(a) and _ok(b) and a > 0 and b > 0]
+    if len(near) == 2:
+        start = _clamp(math.sqrt(rev2 / rev_base) - 1.0, lo, hi)
+        first = [_clamp(g, float(near_lo), float(near_hi)) for g in near]
+    elif _ok(fallback):
+        start = _clamp(fallback, lo, hi)
+        first = [start, start]
+    else:
+        return []
+    return first + [start + (end - start) * k / 7.0 for k in range(8)]
+
+
+def dcf_per_share(fcf0: float, growth: list[float], r: float, g_term: float, shares: float, elapsed: float = 0.0) -> float:
+    """Zweistufiges DCF: zehn Jahre mit dem Wachstum aus `growth`, danach ewige Rente.
 
     fcf0 ist der Free Cashflow nach Zinsen, r sind die Eigenkapitalkosten. Das Ergebnis gehört damit schon den Aktionären.
+    `elapsed` ist der Teil des ersten Jahres, der seit dem letzten Abschluss schon vergangen ist (0 bis 1): Sein Geld ist
+    schon verdient und zählt nicht mehr, dafür rückt alles Spätere näher. Ohne das spränge der Wert mit jedem neuen Abschluss.
     """
-    if not (_ok(fcf0) and _ok(shares)) or fcf0 <= 0 or shares <= 0 or r <= g_term:
+    if not (_ok(fcf0) and _ok(shares) and growth) or fcf0 <= 0 or shares <= 0 or r <= g_term:
         return NAN
     pv = 0.0
     cf = fcf0
-    for t in range(1, 11):
-        g = g1 if t <= 5 else g1 + (g_term - g1) * (t - 5) / 5.0
+    for t, g in enumerate(growth, start=1):
         cf *= 1.0 + g
-        pv += cf / (1.0 + r) ** t
-    terminal = cf * (1.0 + g_term) / (r - g_term)
-    pv += terminal / (1.0 + r) ** 10
+        pv += cf * ((1.0 - elapsed) if t == 1 else 1.0) / (1.0 + r) ** (t - elapsed)
+    pv += cf * (1.0 + g_term) / (r - g_term) / (1.0 + r) ** (len(growth) - elapsed)
     return pv / shares
 
 
@@ -650,12 +690,17 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
             fv["fcf"] = p_fcf_med * fcf_now / shares_now
         # Viele Firmen außerhalb der USA buchen gezahlte Zinsen unter Finanzierung statt im operativen Cashflow (IFRS lässt
         # die Wahl). Ihr Free Cashflow ist dann einer vor Zinsen, und die Zinsen gehen hier noch ab.
-        fcf_recent = [x - _nz(i) for x, i in zip(fcf[-3:], col("interest_fin")[-3:]) if _ok(x)]
-        fcf_base = float(np.mean(fcf_recent)) if fcf_recent else fcf_now
-        g_dcf = g_exp if _ok(g_exp) else (rev_fc if _ok(rev_fc) else NAN)
-        if _ok(g_dcf):
-            g1 = _clamp(g_dcf, float(fc["growth_floor"]), float(fc["growth_cap"]))
-            fv["dcf"] = dcf_per_share(fcf_base, g1, r_eq, float(fc["terminal_growth"]), shares_now)
+        after_interest = [x - _nz(i) for x, i in zip(fcf, col("interest_fin"))]
+        fcf_base = dcf_start(rev, after_interest)
+        if not _ok(fcf_base):
+            fcf_base = fcf_now
+        growth = dcf_growth(rev_base, rev_path[0], rev_path[1], g_exp, fc)
+        # Bei schnell wachsenden Firmen stammt Cashflow weit über dem Gewinn meist aus Kundengeldern (MercadoLibre) oder aus
+        # Gehältern in eigenen Aktien. Beides gehört nicht den Aktionären und darf nicht mit dem Wachstum hochgerechnet werden.
+        if growth and growth[2] >= float(fc["growth_cap"]) and _ok(ni_now) and ni_now > 0 and _ok(fcf_base):
+            fcf_base = min(fcf_base, float(fc["dcf_max_cash_to_profit"]) * ni_now)
+        elapsed = _clamp(_years_between(years[last]["end"], px.index[-1].date().isoformat()), 0.0, 1.0) if n and px is not None and len(px) else 0.0
+        fv["dcf"] = dcf_per_share(fcf_base, growth, r_eq, float(fc["terminal_growth"]), shares_now, elapsed)
     if is_fin:
         fv = {k: v for k, v in fv.items() if k == "pe"}
         notes.append("Financial company: earnings method only, EBIT and cash flow metrics are not meaningful here")
@@ -670,6 +715,10 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
         out[f"fv_{key}"] = fv.get(key)
     out["dcf_r"] = pct(r_eq) if "dcf" in fv else None              # Zinssatz und Beta nur dort, wo das DCF auch zählt
     out["dcf_beta"] = beta_used if "dcf" in fv and _ok(asset_beta) else None
+    # Startwert und Wachstum der Jahre 1, 2 und 3: Damit lässt sich auf der Aktienseite nachlesen, worauf der Wert beruht.
+    out["dcf_fcf"] = fcf_base if "dcf" in fv else None
+    for key, i in (("dcf_g1", 0), ("dcf_g2", 1), ("dcf_g3", 2)):
+        out[key] = pct(growth[i]) if "dcf" in fv else None
     fv_all = _median(list(fv.values()))
     out["fv"] = fv_all if _ok(fv_all) else None
     out["fv_n"] = len(fv)

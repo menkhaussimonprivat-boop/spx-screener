@@ -59,6 +59,16 @@ test('Vergleich mit der Branche: Mediane neben den eigenen Werten, Karten der gr
   assert.ok(/1 year.*?-43\.0%.*?Industry -43\.0%/s.test(html.replace(/−/g, '-')));          // Kurs über ein Jahr gegen die Branche
 });
 
+test('Fair Value: Startwert und Wachstum des DCF zum Nachlesen, Hinweis bei nur einer Methode', () => {
+  const html = (more) => S.page(Object.assign({}, row, more), f, ctxFor([row].concat(peers)));
+  const dcf = { dcf_r: 9.05, dcf_beta: 1.01, dcf_fcf: 684.2e6, dcf_g1: 53.8, dcf_g2: 27.3, dcf_g3: 15 };
+  const analysts = html(Object.assign({ fv_n: 1 }, dcf));
+  assert.ok(/starts from a free cash flow of [^.]*684[^.]*\. It assumes growth of \+54% and \+27% in the next two fiscal years, as analysts expect for revenue, and \+15% in the third, fading to 2\.5% by year ten\./.test(analysts));
+  assert.ok(analysts.includes('Only one method works for this stock') && !html(dcf).includes('Only one method works'));
+  assert.ok(html(Object.assign({}, dcf, { dcf_g1: 8, dcf_g2: 8, dcf_g3: 8 })).includes('growth of +8% per year for three years, based on expected earnings'));
+  assert.ok(!html({}).includes('starts from a free cash flow'));           // Daten eines älteren Laufs: kein halber Satz
+});
+
 test('Kapitalrenditen: Überschrift mit Erklärung der Hochrechnung, Platz für den Hinweis zur Ausschüttung', () => {
   const html = S.page(row, f, ctxFor([row].concat(peers)));
   assert.ok(html.includes('data-info="ret_fc"') && html.includes('<span data-retnote></span>'));

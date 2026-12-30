@@ -71,8 +71,10 @@ DEFAULTS: dict[str, Any] = {
         "beta_years": 5,         # so viele Jahre Wochenkurse gehen in das Beta ein
         "beta_clamp": [0.8, 2.0],
         "terminal_growth": 0.025,
-        "growth_cap": 0.15,      # Obergrenze für das Wachstum im DCF
+        "growth_clamp_near": [-0.20, 0.60],  # Grenzen für die ersten zwei Jahre im DCF (Umsatzschätzung der Analysten)
+        "growth_cap": 0.15,      # höchstes Wachstum im DCF ab dem dritten Jahr, von dort fällt es bis zum zehnten auf terminal_growth
         "growth_floor": 0.0,
+        "dcf_max_cash_to_profit": 2.0,  # bei schnellem Wachstum zählt im DCF höchstens so viel Cashflow je Einheit Gewinn
         "eps_growth_clamp": [-0.10, 0.30],  # Grenzen für die Hochrechnung der Gewinne (Jahr 3 bis 5)
         "multiple_clamp": {      # Grenzen für die historischen Median-Multiplikatoren
             "pe": [5.0, 40.0], "ev_ebit": [4.0, 35.0], "p_ocf": [4.0, 40.0], "p_fcf": [5.0, 50.0],
