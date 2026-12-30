@@ -529,6 +529,9 @@ Den Gewinn je Aktie der letzten zwölf Monate nennt Yahoo, bei einzelnen Aktien 
 das Fünffache neben dem Nettogewinn je Aktie und neben dem letzten Abschluss, rechnet der Screener mit dem
 Nettogewinn der letzten zwölf Monate je Aktie und vermerkt das bei der Aktie. Das gilt auch für das aktuelle KGV.
 
+Je Aktie zählt die Aktienzahl von Yahoo zum Kurs desselben Abrufs. Yahoos Börsenwert ist bis zu drei Wochen alt; geteilt durch
+den heutigen Kurs liefe der Fair Value sonst dem Kurs hinterher.
+
 **Startwert und Wachstum im DCF.** Beides ist am Rückblick geprüft: Was hätte die Rechnung für die folgenden fünf Jahre
 vorausgesagt, und was kam wirklich (4.238 Fälle, 924 US-Firmen)?
 

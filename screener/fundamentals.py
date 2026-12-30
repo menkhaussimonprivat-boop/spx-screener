@@ -421,7 +421,17 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
     if not _ok(mcap_now) and n and _ok(shares_adj[last]) and _ok(price):
         mcap_now = shares_adj[last] * price
         notes.append("Market cap estimated from the share count in the filings")
+    # Yahoos Börsenwert kann drei Wochen alt sein. Geteilt durch den heutigen Kurs ergäbe er nach einem Kurssturz zu viele
+    # Aktien und damit einen Fair Value, der dem Kurs folgt. Deshalb zählt der Kurs vom selben Abruf, bereinigt um spätere
+    # Splits. Liegt er mehr als den Faktor 2 neben dem heutigen, passt die Einheit nicht, und es bleibt beim heutigen Kurs.
     shares_now = mcap_now / price if _ok(mcap_now) and _ok(price) and price > 0 else NAN
+    then = _f(yh.get("currentPrice")) if _ok(_f(yh.get("currentPrice"))) else _f(yh.get("regularMarketPrice"))
+    if _ok(shares_now) and _ok(_f(yh.get("marketCap"))) and _ok(then) and then > 0:
+        if px is not None and yh.get("fetched_at"):
+            then /= split_factor_after(px, str(yh["fetched_at"])[:10])
+        if 0.5 < price / then < 2.0:
+            shares_now = mcap_now / then
+            mcap_now = shares_now * price
 
     # Aktienzahl von Yahoo (ganzer Abschluss oder nur die Aktienzahl ergänzt): Basis je Jahr prüfen. Yahoo nennt kein
     # Meldedatum, die Bereinigung um spätere Splits über »shares_filed« greift dort nicht.

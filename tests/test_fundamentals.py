@@ -54,6 +54,16 @@ def test_dcf_does_not_jump_when_the_next_annual_report_arrives():
     assert fa.dcf_per_share(100.0, g, 0.09, 0.025, 10.0) < fa.dcf_per_share(100.0, g, 0.09, 0.025, 10.0, elapsed=0.5) < old
 
 
+def test_fair_value_does_not_follow_the_price_when_the_market_cap_is_old():
+    rec, yh, px = _aapl()
+    yh = dict(yh, currentPrice=270.0, fetched_at=px.index[-1].date().isoformat())
+    before, after = (fa.analyse(rec, yh, px, p, "Information Technology", DEFAULTS) for p in (270.0, 200.0))
+    assert after["fv_dcf"] == pytest.approx(before["fv_dcf"]) and after["fv_ocf"] == pytest.approx(before["fv_ocf"])
+    assert before["mcap"] == pytest.approx(270.0 * 14.8e9) and after["mcap"] == pytest.approx(200.0 * 14.8e9)      # Börsenwert zum heutigen Kurs
+    # Kurs in anderer Einheit (Pence statt Pfund): Dann zählt wie bisher der heutige Kurs.
+    assert fa.analyse(rec, dict(yh, currentPrice=2.7), px, 270.0, "Information Technology", DEFAULTS)["fv_dcf"] == pytest.approx(before["fv_dcf"])
+
+
 def test_dcf_start_uses_the_margin_and_drops_losses_before_a_turnaround():
     nan = float("nan")
     assert fa.dcf_start([100.0, 110.0, 120.0], [10.0, 11.0, 12.0]) == pytest.approx(12.0)      # gleiche Marge, also der jüngste Stand
