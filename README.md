@@ -516,7 +516,7 @@ Fünf Methoden, der Gesamtwert ist ihr Median. Im Filter kannst du auch eine ein
 | EBIT | Mittleres EV/EBIT × EBIT des letzten Geschäftsjahres, abzüglich Nettoschulden, je Aktie |
 | Operativer Cashflow | Mittleres Kurs-Cashflow-Verhältnis × operativer Cashflow des letzten Geschäftsjahres |
 | Free Cashflow | Mittleres Verhältnis von Kurs zu Free Cashflow × Free Cashflow des letzten Geschäftsjahres |
-| DCF | Free Cashflow (Schnitt aus 3 Jahren), 5 Jahre Wachstum mit dem erwarteten Gewinnwachstum (begrenzt auf 0 bis 15 %), 5 Jahre Abschmelzen auf 2,5 %, danach ewige Rente; Abzinsung 9 % |
+| DCF | Free Cashflow (Schnitt aus 3 Jahren), 5 Jahre Wachstum mit dem erwarteten Gewinnwachstum (begrenzt auf 0 bis 15 %), 5 Jahre Abschmelzen auf 2,5 %, danach ewige Rente; Abzinsung je Firma mit 8 bis 14 % (siehe unten) |
 
 „Mittleres“ heißt Median der Jahreswerte, jeweils zum Kurs am Ende des Geschäftsjahres. Es braucht
 mindestens drei Jahre mit positivem Wert. Extreme Multiplikatoren werden begrenzt (KGV zum Beispiel auf 5 bis 40).
@@ -525,6 +525,24 @@ Bei Finanzwerten zählt nur die Gewinn-Methode, bei Immobilienwerten nur der ope
 Den Gewinn je Aktie der letzten zwölf Monate nennt Yahoo, bei einzelnen Aktien aber grob falsch. Liegt er mehr als
 das Fünffache neben dem Nettogewinn je Aktie und neben dem letzten Abschluss, rechnet der Screener mit dem
 Nettogewinn der letzten zwölf Monate je Aktie und vermerkt das bei der Aktie. Das gilt auch für das aktuelle KGV.
+
+**Zinssatz und Schulden im DCF.** Das DCF bewertet das Geld, das nach Zinsen für die Aktionäre bleibt.
+
+- **Zinssatz** = 4 % risikoloser Zins + Beta × 5 % Risikoprämie. Bei Beta 1 sind das 9 %. Die 4 % sind der
+  Fünfjahresschnitt zehnjähriger US-Staatsanleihen (Stand Dezember 2026), die 5 % eine Annahme. Beides steht in
+  `config.yaml`; von selbst passt sich der Zins nicht an.
+- **Beta** kommt aus der Branche und den Schulden der Firma (`screener/beta.py`). Der Lauf misst jede Aktie über fünf Jahre
+  Wochenkurse gegen alle Aktien derselben Währung (gewichtet nach Börsenwert, jede mit höchstens 10 %), rechnet die
+  Schulden heraus und nimmt den Median der Branche. Er wird zu einem Drittel an 1 angenähert, dann kommen die
+  Nettoschulden der Firma wieder hinein. Das Ergebnis ist auf 0,8 bis 2 begrenzt. Ohne Branchenwert gilt 1.
+- **Warum nicht das eigene Beta der Aktie?** Darin sind Schulden nicht zu sehen: Innerhalb einer Branche hing es im
+  Dezember 2026 nicht von der Verschuldung ab. Yahoos Beta misst zudem offenbar gegen den US-Markt und liegt außerhalb
+  der USA meist weit unter 1.
+- **Schulden** wirken über den höheren Zinssatz und über die gezahlten Zinsen (weniger Cashflow). Die Nettoschulden
+  gehen nicht zusätzlich ab, sonst zählten sie doppelt. Viele Firmen außerhalb der USA buchen ihre Zinsen unter
+  Finanzierung; dort zieht der Lauf sie vom Free Cashflow ab.
+- **Grenzen**: Hohe Tilgungen, Leasingraten nach IFRS und ein großes Barvermögen zeigen sich im Wert nicht. In Ländern
+  mit hoher Inflation (Türkei, Brasilien) sind 4 % risikoloser Zins zu wenig, der DCF-Wert ist dort eher zu hoch.
 
 **Kein Fair Value bei einem KGV unter 1.** Dann übersteigt der Gewinn eines Jahres den ganzen Börsenwert, meist nach
 einem Kurssturz oder durch einen Sondergewinn. Gewinne und Multiplikatoren aus der Zeit davor ergäben ein Vielfaches
@@ -731,7 +749,7 @@ stellt Sechs- und Zwölfmonats-Haltedauer voran, kurze Zeiträume stehen als Zus
 
 Alle Schwellen stehen in `config.yaml` (direkt auf GitHub bearbeitbar: Datei öffnen → Stift-Symbol).
 Die Änderung wirkt beim nächsten Lauf. Beispiele: RSI-Schwelle, die 50 % bei den Durchschnitten,
-die Volumen-Faktoren, die Hole-Erkennung (`time`, `climax`, `squeeze`), Abzinsung und Wachstumsgrenzen im DCF,
+die Volumen-Faktoren, die Hole-Erkennung (`time`, `climax`, `squeeze`), Zins, Risikoprämie und Wachstumsgrenzen im DCF,
 die Regeln für die Kandidaten und der Zeitpunkt der E-Mail.
 Die vollständige Liste mit Standardwerten steht in `screener/config.py`.
 

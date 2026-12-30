@@ -38,6 +38,14 @@ def test_parse_payload_builds_years_like_the_sec_data():
     assert last["filed"] is None and last["shares_filed"] is None
 
 
+def test_interest_booked_under_financing_is_kept_as_a_payment():
+    data = payload("GBP") + [{"meta": {}, "timestamp": [1], "annualInterestPaidCFF": [point("2024-12-31", -12.0, "GBP"), point("2025-12-31", 3.0, "GBP")]}]
+    rec = yfund.parse_payload(data)
+    assert [y["interest_fin"] for y in rec["years"]] == [None, None, 12.0, 0.0]       # ein Zufluss ist keine Zinszahlung
+    out, _yh, _notes = yfund.localise(rec, {"currency": "GBp", "financialCurrency": "GBP"}, fx(GBP=0.8))
+    assert out["years"][2]["interest_fin"] == pytest.approx(1200.0)                   # wie die übrigen Beträge in Pence
+
+
 def test_parse_payload_ignores_partial_periods_and_empty_answers():
     part = [{"annualTotalRevenue": [{"asOfDate": "2025-06-30", "periodType": "6M", "currencyCode": "EUR", "reportedValue": {"raw": 5.0}}]}]
     assert yfund.parse_payload(part) is None

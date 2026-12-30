@@ -54,7 +54,7 @@ function stockReport(x, r, det) {
   const out = {
     ...base, main_listing: r.main, market_cap_bn_usd: num(r.mcap_usd / 1e9), strengths: take.plus.map(plain), risks: take.minus.map(plain),
     quality: { score: isNum(r.quality) ? r.quality + ' of 10' : null, criteria_with_data: r.q_n, met: CRITERIA.filter((_, i) => r['q' + (i + 1)] === 1), not_met: CRITERIA.filter((_, i) => r['q' + (i + 1)] === 0), not_computable: CRITERIA.filter((_, i) => !isNum(r['q' + (i + 1)])) },
-    fair_value: tidy({ median: money(r.fv), distance_pct: num(r.upside, 3), methods: r.fv_n, ...pick(r, { by_net_income: 'fv_pe', by_ebit: 'fv_ebit', by_operating_cash_flow: 'fv_ocf', by_free_cash_flow: 'fv_fcf', by_dcf: 'fv_dcf' }) }),
+    fair_value: tidy({ median: money(r.fv), distance_pct: num(r.upside, 3), methods: r.fv_n, ...pick(r, { by_net_income: 'fv_pe', by_ebit: 'fv_ebit', by_operating_cash_flow: 'fv_ocf', by_free_cash_flow: 'fv_fcf', by_dcf: 'fv_dcf', dcf_discount_rate_pct: 'dcf_r', dcf_beta: 'dcf_beta' }) }),
     valuation: pick(r, { trailing_pe: 'pe_ttm', forward_pe_year_1: 'fpe1', forward_pe_year_2: 'fpe2', usual_pe: 'pe_med', peg: 'peg', ev_ebit: 'ev_ebit', usual_ev_ebit: 'ev_ebit_med', price_to_operating_cash_flow: 'p_ocf', price_to_free_cash_flow: 'p_fcf', free_cash_flow_yield_pct: 'fcf_yield' }),
     growth_pct_per_year: pick(r, { revenue_past: 'rev_cagr', ebit_past: 'ebit_cagr', revenue_expected: 'rev_fc', eps_expected: 'eps_fc', weakest_expected_year: 'fc_min' }),
     profitability_pct: pick(r, { roce: 'roce', return_on_equity: 'roe', roic: 'roic', return_on_assets: 'roa', ebit_margin: 'm_ebit', net_margin: 'm_ni', free_cash_flow_margin: 'm_fcf' }),

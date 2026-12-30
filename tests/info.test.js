@@ -56,7 +56,7 @@ test('der Knopf: nur mit Erklärung, mit Namen für Vorleseprogramme', () => {
   assert.ok(I.btn('fpe3').includes('data-info="fpe"'));                        // mehrere Felder teilen sich eine Erklärung
   assert.strictEqual(I.btn('gibt_es_nicht'), '');
   assert.strictEqual(I.title('rk_roe'), 'Profitability');
-  assert.ok(I.text('fv_dcf').includes('9%'));
+  assert.ok(I.text('fv_dcf').includes('9% at a beta of 1') && I.text('fv_dcf').includes('Net debt is not subtracted'));
 });
 
 test('Bezeichnung mit Knopf: letztes Wort und Knopf brechen nicht auseinander', () => {

@@ -16,6 +16,10 @@ Fair Value
     Median-Multiplikator der letzten bis zu zehn Geschäftsjahre mal aktuelle Kennzahl. Dazu ein
     einfaches zweistufiges DCF. Der kombinierte Wert ist der Median der verfügbaren Methoden.
 
+    Das DCF bewertet das Geld, das nach Zinsen für die Aktionäre bleibt, und zinst es mit den Eigenkapitalkosten der
+    Firma ab. Schulden wirken an zwei Stellen: Die Zinsen mindern den Cashflow, und das höhere Risiko hebt über das Beta
+    den Zinssatz. Die Nettoschulden zusätzlich abzuziehen hieße, sie doppelt zu zählen.
+
 Faustregeln neben dem Score (sie zählen nicht zu den zehn Punkten)
     Rule of 40: Umsatzwachstum des letzten Geschäftsjahres plus Free-Cashflow-Marge desselben Jahres, erfüllt ab 40.
     Magic Number 12 (Chowder-Regel): Dividendenrendite plus Dividendenwachstum über fünf Jahre, erfüllt ab 12.
@@ -29,6 +33,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from .beta import levered
 from .prices import close_on_or_before, dividends_between, split_factor_after
 
 NAN = float("nan")
@@ -50,7 +55,7 @@ def _f(x: Any) -> float:
     return v if math.isfinite(v) else NAN
 
 
-def _ok(x: float) -> bool:
+def _ok(x: float | None) -> bool:
     return x is not None and not (isinstance(x, float) and math.isnan(x))
 
 
@@ -77,8 +82,25 @@ def _years_between(a: str, b: str) -> float:
     return (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days / 365.25
 
 
-def dcf_per_share(fcf0: float, g1: float, r: float, g_term: float, net_debt: float, shares: float) -> float:
-    """Zweistufiges DCF: 5 Jahre Wachstum g1, danach 5 Jahre lineares Abschmelzen auf g_term, dann ewige Rente."""
+def cost_of_equity(asset_beta: float | None, debt: float, fc: dict) -> tuple[float, float]:
+    """Eigenkapitalkosten nach dem CAPM: risikoloser Zins plus Beta mal Risikoprämie. Gibt (Zinssatz, Beta) zurück.
+
+    `asset_beta` ist das Beta der Branche ohne Schulden (beta.by_industry), `debt` sind die Nettoschulden der Firma durch
+    ihren Börsenwert. Gemessene Betas streuen stärker als das künftige Risiko und wandern mit der Zeit Richtung 1. Deshalb
+    zählt wie üblich (Blume) zu zwei Dritteln der gemessene Wert und zu einem Drittel die 1. Ohne Branchenwert gilt 1.
+    """
+    if not _ok(asset_beta):
+        return float(fc["risk_free"]) + float(fc["equity_premium"]), 1.0
+    lo, hi = fc["beta_clamp"]
+    b = _clamp(levered(1.0 / 3.0 + 2.0 / 3.0 * asset_beta, _nz(debt), float(fc["tax_rate"])), float(lo), float(hi))
+    return float(fc["risk_free"]) + b * float(fc["equity_premium"]), b
+
+
+def dcf_per_share(fcf0: float, g1: float, r: float, g_term: float, shares: float) -> float:
+    """Zweistufiges DCF: 5 Jahre Wachstum g1, danach 5 Jahre lineares Abschmelzen auf g_term, dann ewige Rente.
+
+    fcf0 ist der Free Cashflow nach Zinsen, r sind die Eigenkapitalkosten. Das Ergebnis gehört damit schon den Aktionären.
+    """
     if not (_ok(fcf0) and _ok(shares)) or fcf0 <= 0 or shares <= 0 or r <= g_term:
         return NAN
     pv = 0.0
@@ -89,7 +111,7 @@ def dcf_per_share(fcf0: float, g1: float, r: float, g_term: float, net_debt: flo
         pv += cf / (1.0 + r) ** t
     terminal = cf * (1.0 + g_term) / (r - g_term)
     pv += terminal / (1.0 + r) ** 10
-    return (pv - _nz(net_debt)) / shares
+    return pv / shares
 
 
 def _last(series: list[float]) -> float:
@@ -318,8 +340,11 @@ def dividend_growth_from_prices(px: pd.DataFrame | None, years: int = 5) -> floa
 
 
 def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: float,
-            sector: str, cfg: dict) -> dict[str, Any]:
-    """Rechnet alle Fundamental-Felder für eine Aktie. Fehlende Daten ergeben None, nie geratene Werte."""
+            sector: str, cfg: dict, asset_beta: float | None = None) -> dict[str, Any]:
+    """Rechnet alle Fundamental-Felder für eine Aktie. Fehlende Daten ergeben None, nie geratene Werte.
+
+    `asset_beta` ist das Beta der Branche ohne Schulden (beta.by_industry), es bestimmt den Zinssatz im DCF mit.
+    """
     fc = cfg["fundamentals"]
     yh = yh or {}
     out: dict[str, Any] = {}
@@ -613,6 +638,7 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
 
     # ── Fair Value ──
     fv: dict[str, float] = {}
+    r_eq, beta_used = cost_of_equity(asset_beta, net_debt / mcap_now if _ok(net_debt) and _ok(mcap_now) and mcap_now > 0 else NAN, fc)
     if _ok(shares_now) and shares_now > 0:
         if _ok(pe_med) and _ok(eps_ttm) and eps_ttm > 0:
             fv["pe"] = pe_med * eps_ttm
@@ -622,13 +648,14 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
             fv["ocf"] = p_ocf_med * ocf_now / shares_now
         if _ok(p_fcf_med) and _ok(fcf_now) and fcf_now > 0:
             fv["fcf"] = p_fcf_med * fcf_now / shares_now
-        fcf_recent = [x for x in fcf[-3:] if _ok(x)]
+        # Viele Firmen außerhalb der USA buchen gezahlte Zinsen unter Finanzierung statt im operativen Cashflow (IFRS lässt
+        # die Wahl). Ihr Free Cashflow ist dann einer vor Zinsen, und die Zinsen gehen hier noch ab.
+        fcf_recent = [x - _nz(i) for x, i in zip(fcf[-3:], col("interest_fin")[-3:]) if _ok(x)]
         fcf_base = float(np.mean(fcf_recent)) if fcf_recent else fcf_now
         g_dcf = g_exp if _ok(g_exp) else (rev_fc if _ok(rev_fc) else NAN)
         if _ok(g_dcf):
             g1 = _clamp(g_dcf, float(fc["growth_floor"]), float(fc["growth_cap"]))
-            fv["dcf"] = dcf_per_share(fcf_base, g1, float(fc["discount_rate"]), float(fc["terminal_growth"]),
-                                      net_debt, shares_now)
+            fv["dcf"] = dcf_per_share(fcf_base, g1, r_eq, float(fc["terminal_growth"]), shares_now)
     if is_fin:
         fv = {k: v for k, v in fv.items() if k == "pe"}
         notes.append("Financial company: earnings method only, EBIT and cash flow metrics are not meaningful here")
@@ -641,6 +668,8 @@ def analyse(sec: dict | None, yh: dict | None, px: pd.DataFrame | None, price: f
         notes.append("Current P/E below 1 (one year’s earnings exceed the market cap): no fair value")
     for key in ("pe", "ebit", "ocf", "fcf", "dcf"):
         out[f"fv_{key}"] = fv.get(key)
+    out["dcf_r"] = pct(r_eq) if "dcf" in fv else None              # Zinssatz und Beta nur dort, wo das DCF auch zählt
+    out["dcf_beta"] = beta_used if "dcf" in fv and _ok(asset_beta) else None
     fv_all = _median(list(fv.values()))
     out["fv"] = fv_all if _ok(fv_all) else None
     out["fv_n"] = len(fv)

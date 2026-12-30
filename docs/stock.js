@@ -141,7 +141,8 @@
         rows += '<div class="k">' + lab(esc(m[1]), m[0]) + '</div><div class="num">' + (m[0] === 'fv' ? '<b>' + L.fmtPrice(r.fv) + '</b>' : L.fmtPrice(r[m[0]])) + '</div><div class="num' + (isNum(up) ? (up >= 10 ? ' pos' : up <= -10 ? ' neg' : '') : '') + '">' + pct(up, 0, true) + '</div>';
       });
       h += '<div class="kv"><div class="h">Method</div><div class="h">Value per share</div><div class="h">' + lab('Price to it', 'upside') + '</div>' + rows + '</div>' +
-        '<p class="note">A positive distance means the price is below the calculated value. The multiple-based methods assume that the stock will be valued like the median of the last years again.</p>';
+        '<p class="note">A positive distance means the price is below the calculated value. The multiple-based methods assume that the stock will be valued like the median of the last years again.' +
+        (isNum(r.dcf_r) ? ' The DCF discounts this company’s cash flows at ' + pct(r.dcf_r, 1) + ' per year (' + (isNum(r.dcf_beta) ? 'beta ' + L.fmt(r.dcf_beta, 2) + ', from its industry and its own debt' : 'no industry beta available, so the market average applies') + ').' : '') + '</p>';
     } else h += '<p class="note">No fair value can be calculated for this stock. Fundamentals or the share count of earlier years are missing, the metrics are negative, or the trailing P/E is below 1. The reason is usually given in the “Notes on the data” under “Company and data”.</p>';
     h += '<div class="figwide">' + fig('fvline', 'Price and earnings-based fair value', '', '', 'fv_line') + '</div>';
 

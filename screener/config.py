@@ -64,7 +64,12 @@ DEFAULTS: dict[str, Any] = {
         "statement_age_days": 45,  # Jahresabschlüsse von Yahoo (Aktien ohne SEC-Daten oder ohne Aktienzahl darin)
         "refresh_minutes": 40,     # nach so vielen Minuten endet das Auffrischen, der Rest folgt im nächsten Lauf
         "history_years": 10,
-        "discount_rate": 0.09,   # DCF
+        # Zinssatz im DCF = risikoloser Zins + Beta × Risikoprämie, Beta aus Branche und eigenen Schulden (beta.py).
+        # Bei Beta 1 sind das 9 %.
+        "risk_free": 0.04,       # Rendite zehnjähriger US-Staatsanleihen, Fünfjahresschnitt (Dezember 2026: 4,0 %)
+        "equity_premium": 0.05,  # was Aktien im Schnitt darüber hinaus bringen sollen
+        "beta_years": 5,         # so viele Jahre Wochenkurse gehen in das Beta ein
+        "beta_clamp": [0.8, 2.0],
         "terminal_growth": 0.025,
         "growth_cap": 0.15,      # Obergrenze für das Wachstum im DCF
         "growth_floor": 0.0,
@@ -73,7 +78,7 @@ DEFAULTS: dict[str, Any] = {
             "pe": [5.0, 40.0], "ev_ebit": [4.0, 35.0], "p_ocf": [4.0, 40.0], "p_fcf": [5.0, 50.0],
         },
         "min_years_multiple": 3,
-        "tax_rate": 0.25,        # pauschale Steuer für den ROIC (Betriebsgewinn nach Steuern)
+        "tax_rate": 0.25,        # pauschale Steuer für den ROIC (Betriebsgewinn nach Steuern) und die Schulden im Beta
         "sec_pause": 0.15,
         "yahoo_pause": 1.0,
         # Mit den Nebenwerten des All-Cap-Fonds sind es rund 7.500 Aktien; bei 600 je Lauf kämen die Aktien ohne Signal

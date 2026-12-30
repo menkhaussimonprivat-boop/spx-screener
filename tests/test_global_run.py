@@ -108,6 +108,21 @@ def test_yahoo_refresh_fetches_statements_respects_cap_and_time_limit(monkeypatc
     assert calls["info"] == [] and late["ok"] == 0 and late["fällig"] == 2
 
 
+def test_statements_without_the_interest_line_are_fetched_again(monkeypatch):
+    now = dt.date.today().isoformat()
+    year = {"end": "2025-12-31", "revenue": 1.0, "net_income": 1.0}
+    old, new = {"years": [year], "fetched_at": now}, {"years": [{**year, "interest_fin": None}], "fetched_at": now}
+    assert run.lacks_interest(old) and not run.lacks_interest(new)
+    assert not run.lacks_interest(None) and not run.lacks_interest({"empty": True, "fetched_at": now})      # dafür gelten die üblichen Fristen
+    uni = uni_rows(("A.T", "JP", 0.9, "W", float("nan")), ("B.T", "JP", 0.8, "W", float("nan")))
+    fetched = []
+    monkeypatch.setattr(estimates, "fetch", lambda symbol, pause=0.0, diag=None: {"marketCap": 1.0, "fetched_at": now})
+    monkeypatch.setattr(yfund, "fetch", lambda symbol, pause=0.0, fallback_currency=None: fetched.append(symbol) or new)
+    stmt = {"A.T": old, "B.T": new}
+    run.refresh_yahoo(uni, {}, config.load_config(None), set(), stmt, {"A.T", "B.T"}, None)
+    assert fetched == ["A.T"] and stmt["A.T"] is new
+
+
 def refresh_world(monkeypatch, answers, n=12, cap=50):
     """Zwölf Aktien, Yahoo antwortet nach Drehbuch: `answers(symbol, wievielter Abruf dieser Aktie)` → Datensatz oder None."""
     cfg = config.load_config(None)
@@ -239,6 +254,26 @@ def test_rows_for_a_london_stock_reporting_in_dollars(tmp_path):
     assert run.mcap_in_usd({"mcap": 5e10, "cur_m": None, "cur": None, "ctry": "JP"}, fx) is None
     jp = by["7203.T"]
     assert jp["src"] is None and jp["cur"] is None and jp["quality"] is None and jp["price"] > 0     # Kurs und Signale ja, Kennzahlen noch nicht
+
+
+def test_dcf_uses_the_industry_beta_and_the_debt_of_the_company(tmp_path, monkeypatch):
+    uni, px, sec_cache, yh, stmt, fx, _ = world(tmp_path)
+    us = uni.loc[0, "ticker"]
+    uni = uni.assign(peer=["Software", "Oil", "Oil"])
+    cfg = config.load_config(None)
+
+    def row():
+        return run.build_rows(uni, px, sec_cache, yh, cfg, stmt, fx)[0][0]
+
+    plain = row()                                                      # drei Aktien sind kein Heimatmarkt: Marktdurchschnitt
+    assert plain["ticker"] == us and plain["dcf_r"] == pytest.approx(9.0) and plain["dcf_beta"] is None
+    seen = {}
+    monkeypatch.setattr(run.beta, "betas", lambda px, yh_cache, years: {"SHEL.L": 1.0})
+    monkeypatch.setattr(run.beta, "by_industry", lambda measured, debt, group, tax: seen.update(debt=debt, group=group) or {"Software": 1.6})
+    risky = row()
+    assert risky["dcf_beta"] >= 1.4 and risky["dcf_r"] == pytest.approx(4.0 + 5.0 * risky["dcf_beta"]) and risky["fv_dcf"] < plain["fv_dcf"]
+    # Shell: Schulden in Dollar, Börsenwert in Pfund. Der Quotient muss in einer Währung gerechnet sein.
+    assert seen["group"]["SHEL.L"] == "Oil" and seen["debt"]["SHEL.L"] == pytest.approx(200.0 * 0.8 / yh["SHEL.L"]["marketCap"])
 
 
 def test_sec_data_without_share_counts_takes_them_from_yahoo(tmp_path):

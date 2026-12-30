@@ -35,9 +35,42 @@ def _aapl():
 
 def test_dcf_hand_calculation():
     # 100 je Jahr ohne Wachstum bei 10 % Abzinsung: Barwert der ewigen Rente = 1000, je Aktie 100
-    assert fa.dcf_per_share(100.0, 0.0, 0.10, 0.0, 0.0, 10.0) == pytest.approx(100.0)
-    assert fa.dcf_per_share(100.0, 0.0, 0.10, 0.0, 200.0, 10.0) == pytest.approx(80.0)   # Nettoschulden abgezogen
-    assert math.isnan(fa.dcf_per_share(-5.0, 0.05, 0.09, 0.025, 0.0, 10.0))
+    assert fa.dcf_per_share(100.0, 0.0, 0.10, 0.0, 10.0) == pytest.approx(100.0)
+    assert math.isnan(fa.dcf_per_share(-5.0, 0.05, 0.09, 0.025, 10.0))
+    assert math.isnan(fa.dcf_per_share(100.0, 0.05, 0.02, 0.025, 10.0))          # Zinssatz unter dem ewigen Wachstum: kein Wert
+
+
+def test_cost_of_equity_from_industry_and_own_debt():
+    fc = DEFAULTS["fundamentals"]
+    assert fa.cost_of_equity(1.0, 0.0, fc) == pytest.approx((0.09, 1.0))
+    assert fa.cost_of_equity(1.6, 0.0, fc) == pytest.approx((0.11, 1.4))              # ein Drittel des Wegs zurück zur 1
+    assert fa.cost_of_equity(1.0, 0.4, fc) == pytest.approx((0.105, 1.3))             # Schulden 40 % des Börsenwerts, 25 % Steuer
+    assert fa.cost_of_equity(1.0, -0.4, fc) == fa.cost_of_equity(1.0, float("nan"), fc) == pytest.approx((0.09, 1.0))   # Bargeld senkt den Zins nicht
+    assert fa.cost_of_equity(None, 3.0, fc) == pytest.approx((0.09, 1.0))              # ohne Branche der Marktdurchschnitt
+    assert fa.cost_of_equity(0.2, 0.0, fc) == pytest.approx((0.08, 0.8)) and fa.cost_of_equity(1.0, 9.0, fc) == pytest.approx((0.14, 2.0))
+
+
+def test_dcf_does_not_subtract_debt_but_discounts_for_it():
+    rec, yh, px = _aapl()
+
+    def dcf(asset_beta=None, rec=rec, **more):
+        return fa.analyse(rec, dict(yh, **more), px, 270.0, "Information Technology", DEFAULTS, asset_beta)
+
+    base = dcf()
+    assert base["dcf_r"] == pytest.approx(9.0) and base["dcf_beta"] is None      # ohne Branchenwert, als solcher erkennbar
+    # Der Free Cashflow ist schon nach Zinsen: Bei gleichem Zinssatz dürfen Nettoschulden das Ergebnis nicht ändern.
+    more_debt = dcf(totalDebt=900e9)
+    assert more_debt["fv_dcf"] == pytest.approx(base["fv_dcf"]) and more_debt["fv_ebit"] < base["fv_ebit"]
+    free, loaded = dcf(1.0, totalDebt=0.0), dcf(1.0, totalDebt=54.7e9 + 0.4 * 270.0 * 14.8e9)
+    assert (free["dcf_r"], free["dcf_beta"]) == pytest.approx((9.0, 1.0)) and (loaded["dcf_r"], loaded["dcf_beta"]) == pytest.approx((10.5, 1.3))
+    assert loaded["fv_dcf"] < free["fv_dcf"] == pytest.approx(base["fv_dcf"])
+    assert (loaded["fv_pe"], loaded["fv_fcf"]) == (base["fv_pe"], base["fv_fcf"])   # die übrigen Methoden bleiben, wie sie sind
+    # Unter Finanzierung gebuchte Zinsen fehlen im operativen Cashflow: halber Cashflow für Zinsen, halber DCF-Wert.
+    half = {**rec, "years": [{**y, "interest_fin": (y["ocf"] - y["capex"]) / 2} for y in rec["years"]]}
+    paid = dcf(rec=half)
+    assert paid["fv_dcf"] == pytest.approx(base["fv_dcf"] / 2) and paid["fv_fcf"] == base["fv_fcf"]
+    bank = fa.analyse(rec, yh, px, 270.0, "Financials", DEFAULTS, 1.6)
+    assert bank["fv_dcf"] is None and bank["dcf_r"] is None and bank["dcf_beta"] is None      # ohne DCF auch kein Zinssatz
 
 
 def test_cagr():

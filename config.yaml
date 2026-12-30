@@ -22,7 +22,10 @@ vh:
   mode: time              # Hole-Erkennung wie im TradingView-Indikator: time, climax oder squeeze
 
 fundamentals:
-  discount_rate: 0.09     # Abzinsung im DCF
+  risk_free: 0.04         # Zinssatz im DCF = risk_free + Beta × equity_premium, je Firma. Bei Beta 1 sind das 9 %.
+                          # risk_free = Rendite zehnjähriger US-Staatsanleihen im Fünfjahresschnitt (Dezember 2026: 4,0 %),
+                          # der Schnitt statt des Tageswerts, damit der Fair Value nicht mit jeder Zinsbewegung springt
+  equity_premium: 0.05    # was Aktien im Schnitt über den risikolosen Zins hinaus bringen sollen
   terminal_growth: 0.025  # ewiges Wachstum im DCF
   growth_cap: 0.15        # höchstes Wachstum, mit dem das DCF rechnet
 

@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 
 from . import config as config_mod
-from . import estimates, fundamentals, funds, prices, sec, signals, universe, yfund
+from . import beta, estimates, fundamentals, funds, prices, sec, signals, universe, yfund
 from .store import Cache
 from .symbols import file_key
 
@@ -156,6 +156,11 @@ def lacks_shares(rec: dict | None) -> bool:
     return has_years(rec) and not any(y.get("shares") is not None for y in rec.get("years") or [])
 
 
+def lacks_interest(rec: dict | None) -> bool:
+    """Yahoo-Abschluss aus der Zeit, als die unter Finanzierung gebuchten Zinsen noch nicht abgefragt wurden (für das DCF)."""
+    return has_years(rec) and not any("interest_fin" in y for y in rec.get("years") or [])
+
+
 def needs_statements(r: Any, sec_cache: dict) -> bool:
     """Aktien ohne verwertbare SEC-Daten bekommen ihre Abschlüsse von Yahoo: Firmen ohne SEC-Kennung und solche,
     deren SEC-Meldungen keine auswertbaren Zahlen enthalten (etwa Abschlüsse nach IFRS). Fehlt in den SEC-Daten nur
@@ -276,7 +281,8 @@ def refresh_yahoo(uni: pd.DataFrame, cache: dict, cfg: dict, hot: set[str] | Non
                     break
                 if len(streak) == STREAK and not wait(cooldown) or len(streak) == 10 and not wait(cooldown * 3):
                     break
-            if rec and stmt_cache is not None and need_stmt and t in need_stmt and _stale(stmt_cache.get(t), int(fc["statement_age_days"]), t, today):
+            if rec and stmt_cache is not None and need_stmt and t in need_stmt and (
+                    lacks_interest(stmt_cache.get(t)) or _stale(stmt_cache.get(t), int(fc["statement_age_days"]), t, today)):
                 st = yfund.fetch(t, pause=pause / 2.0, fallback_currency=rec.get("financialCurrency"))
                 stmt_cache[t] = st or {"empty": True, "fetched_at": today.isoformat()}
                 stats["abschlüsse"] += 1 if st else 0
@@ -363,6 +369,22 @@ def mcap_in_usd(row: dict, fx: yfund.Fx) -> float | None:
     return row["mcap"] * rate if row.get("mcap") is not None and rate is not None else None
 
 
+def industry_betas(uni: pd.DataFrame, px: dict[str, pd.DataFrame], yh_cache: dict, cfg: dict, fx: yfund.Fx) -> dict[str, float]:
+    """Beta ohne Schulden je Vergleichsgruppe, für den Zinssatz im DCF. Banken und Immobilien bleiben außen vor: Für sie
+    gibt es kein DCF, und ihre Schulden sind Teil des Geschäfts."""
+    fc, debt, group = cfg["fundamentals"], {}, {}
+    for r in uni.itertuples():
+        raw = yh_cache.get(r.ticker) or {}
+        sector = r.sector if isinstance(r.sector, str) and r.sector else (raw.get("sector") or "")
+        if sector in fundamentals.FINANCIAL_SECTORS | fundamentals.REAL_ESTATE_SECTORS or not _col(r, "peer"):
+            continue
+        _rec, yh, _notes = yfund.localise(None, raw, fx)             # Schulden und Börsenwert in dieselbe Währung bringen
+        td, tc, cap = (yh.get(k) for k in ("totalDebt", "totalCash", "marketCap"))
+        if cap and (td is not None or tc is not None):
+            debt[r.ticker], group[r.ticker] = ((td or 0.0) - (tc or 0.0)) / cap, _col(r, "peer")
+    return beta.by_industry(beta.betas(px, yh_cache, int(fc["beta_years"])), debt, group, float(fc["tax_rate"]))
+
+
 def build_rows(uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, yh_cache: dict, cfg: dict,
                stmt_cache: dict | None = None, fx: yfund.Fx | None = None) -> tuple[list[dict], list[str], list[str], dict[str, dict]]:
     rows: list[dict] = []
@@ -372,6 +394,7 @@ def build_rows(uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, 
     stmt_cache = stmt_cache or {}
     fx = fx or yfund.Fx()
     newest = max((df.index[-1] for df in px.values() if df is not None and len(df)), default=None)
+    asset_beta = industry_betas(uni, px, yh_cache, cfg, fx)
     stale_days = int(cfg["prices"].get("stale_days", 10))
     for r in uni.itertuples():
         df = px.get(r.ticker)
@@ -404,7 +427,7 @@ def build_rows(uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: dict, 
             rec, yh, money_notes = yfund.localise(base, yh_raw, fx)
             q_cur, unit = yfund.quote_unit(yh_raw.get("currency") if isinstance(yh_raw.get("currency"), str) else None)
             row.update(signals.analyse(df, yh.get("floatShares"), cfg))
-            row.update(fundamentals.analyse(rec, yh, df, row["price"], sector, cfg))
+            row.update(fundamentals.analyse(rec, yh, df, row["price"], sector, cfg, asset_beta.get(row["peer"])))
             row["notes"] = money_notes + (row.get("notes") or [])
             row["cur"] = yh_raw.get("currency") if isinstance(yh_raw.get("currency"), str) else None
             row["cur_m"] = q_cur
@@ -683,7 +706,8 @@ def run(cfg: dict, uni: pd.DataFrame, px: dict[str, pd.DataFrame], sec_cache: di
         "thresholds": {
             "recent_days": cfg["signals"]["recent_days"], "recent_weeks": cfg["signals"]["recent_weeks"],
             "rsi_w_oversold": cfg["signals"]["rsi_w_oversold"], "below_sma_pct": cfg["signals"]["below_sma_pct"],
-            "vh_mode": cfg["vh"]["mode"], "discount_rate": cfg["fundamentals"]["discount_rate"],
+            "vh_mode": cfg["vh"]["mode"], "risk_free": cfg["fundamentals"]["risk_free"],
+            "equity_premium": cfg["fundamentals"]["equity_premium"],
         },
         "refresh": refresh_stats or {},
         "statements": {"direkt": sum(1 for v in (stmt_cache or {}).values() if v.get("via") == "direkt"),

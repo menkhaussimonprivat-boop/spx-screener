@@ -10,6 +10,7 @@ Ausführliche Beschreibung für Nutzer: `README.md`. Einstellungen: `config.yaml
 - `run.py`: Hauptlauf (Daten holen, rechnen, Ergebnis nach `docs/data` schreiben); `--demo`, `--tickers`, `--limit`, `--out`
 - `signals.py`, `indicators.py`, `vh.py`, `elliott.py`: technische Signale, VH-System und Elliott/Fibonacci wie in den TradingView-Indikatoren
 - `fundamentals.py`, `sec.py`, `yfund.py`, `estimates.py`: Qualitätsscore, KGV, Fair Value und ihre Quellen (SEC, Yahoo)
+- `beta.py`: Beta je Branche ohne Schulden, gemessen gegen den Heimatmarkt (alle Aktien derselben Währung), für den Zinssatz im DCF
 - `prices.py`, `universe.py`, `holdings.py`, `symbols.py`: Kurse, Aktienliste, Bestände beider Vanguard-Fonds und Zuordnung zu Yahoo-Kürzeln
 - `funds.py`: ETFs, Zweitnotierungen und Wechselkurse (`docs/data/funds.json`, `docs/data/fx/`). Welche, steht von Hand gepflegt in `data/universe/extra.csv` (`kind` = etf, line, stock). Die Datei ist öffentlich: immer eine allgemeine Auswahl, nie ein Hinweis, wer was besitzt
 - `strategies.py`, `backtest.py`, `pit.py`, `export_prices.py`: geprüfte Regeln, Backtest, Bilanzdaten zum damaligen Wissensstand

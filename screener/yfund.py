@@ -25,6 +25,7 @@ ITEMS: dict[str, list[str]] = {
     "net_income": ["NetIncomeCommonStockholders", "NetIncome"],
     "ocf": ["OperatingCashFlow"],
     "capex": ["CapitalExpenditure"],
+    "interest_fin": ["InterestPaidCFF"],        # gezahlte Zinsen, die nicht schon im operativen Cashflow stecken
     "dividends": ["CashDividendsPaid", "CommonStockDividendPaid"],
     "buybacks": ["RepurchaseOfCapitalStock"],
     "equity": ["StockholdersEquity", "CommonStockEquity"],
@@ -36,7 +37,7 @@ ITEMS: dict[str, list[str]] = {
     "shares": ["DilutedAverageShares", "BasicAverageShares", "OrdinarySharesNumber", "ShareIssued"],
 }
 ALL_KEYS = [k for ks in ITEMS.values() for k in ks]
-FLOWS = ("revenue", "ebit", "net_income", "ocf", "capex", "dividends", "buybacks")      # über das Jahr verdient: Durchschnittskurs
+FLOWS = ("revenue", "ebit", "net_income", "ocf", "capex", "interest_fin", "dividends", "buybacks")      # über das Jahr verdient: Durchschnittskurs
 STOCKS = ("equity", "assets", "liab_current", "goodwill", "cash", "debt")               # Stand am Stichtag: Kurs zum Stichtag
 # Kurs-Einheiten, die kleiner sind als die Währung: Londoner Kurse stehen in Pence, Bilanzen in Pfund.
 UNITS = {"GBp": ("GBP", 100.0), "GBX": ("GBP", 100.0), "ZAc": ("ZAR", 100.0), "ZAC": ("ZAR", 100.0), "ILA": ("ILS", 100.0),
@@ -119,6 +120,8 @@ def _assemble(values: dict[str, dict[str, float]], currency: str | None) -> dict
         for field in ("capex", "dividends", "buybacks"):
             v = pick(field, end)
             row[field] = abs(v) if v is not None else None
+        v = pick("interest_fin", end)
+        row["interest_fin"] = max(0.0, -v) if v is not None else None        # Yahoo zeigt Auszahlungen als negative Zahl
         for field in ("equity", "assets", "liab_current", "goodwill", "cash", "debt", "shares"):
             row[field] = pick(field, end)
         row["shares_filed"] = None
