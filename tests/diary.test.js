@@ -99,3 +99,38 @@ test('einen Verkauf bearbeiten: Er zählt nicht gegen sich selbst, ein Verkauf o
   const lone = D.holding(D.holdings(trades, rowOf, trades[2]), 'AAPL', 'USD');
   assert.equal(lone.menge, 0); assert.equal(D.sellError(lone, 3, trades[2]), ''); assert.notEqual(D.sellError(lone, 4, trades[2]), '');
 });
+
+test('Stückzahl zum Auswählen: alles, freie Eingabe, ganze Anteile; große Bestände in Schritten', () => {
+  assert.deepEqual(D.shareSteps(4), [1, 2, 3]); assert.deepEqual(D.shareSteps(2.5), [1, 2]); assert.deepEqual(D.shareSteps(0.4), []);
+  assert.equal(D.shareSteps(100).length, 99);
+  for (const [n, step] of [[101, 2], [450, 5], [999, 10], [1500, 20], [123456, 2000]]) {
+    const l = D.shareSteps(n);
+    assert.ok(l[0] === step && l[1] === 2 * step && l.length <= 100 && l[l.length - 1] < n, `${n}: ${l[0]}, ${l.length}`);
+  }
+  const h = D.shareOptions({ menge: 12.5 });
+  assert.match(h, /<option value="12.5">All \(12\.5\)<\/option><option value="x">Other number/); assert.ok(h.includes('<option value="12">12</option>') && !h.includes('value="13"'));
+  assert.match(D.shareOptions({ menge: 2500 }), /value="2500">All \(2,500\)/);                   // der Wert ohne Tausendertrennung, sonst wäre er mehrdeutig
+  assert.ok(!/All/.test(D.shareOptions({ menge: 0 })) && /Choose a stock first/.test(D.shareOptions(null)));
+});
+
+test('Kursvorschlag: letzter Schlusskurs in der Währung des Trades, nie für einen früheren Tag', () => {
+  const at = (s, cur, day) => D.suggest({ ...rowOf(s), date: '2026-12-29' }, cur, usd, day || '2026-12-30');
+  assert.equal(at('SAP.DE', 'EUR').text, '200'); assert.match(at('SAP.DE', 'EUR').hint, /latest close, 29 Dec 2026\. Overwrite/);
+  assert.equal(at('AAPL', 'EUR').text, '200'); assert.match(at('AAPL', 'EUR').hint, /converted from USD/);
+  assert.equal(at('BP.L', 'GBp').text, '400'); assert.equal(at('BP.L', 'GBP').text, '4');
+  assert.equal(at('SAP.DE', 'EUR', '2026-12-29').text, '200');
+  assert.equal(at('SAP.DE', 'EUR', '2026-12-28').text, ''); assert.match(at('SAP.DE', 'EUR', '2026-12-28').hint, /price of that day/);
+  assert.equal(at('SAP.DE', 'XTS').text, ''); assert.match(at('SAP.DE', 'XTS').hint, /No current price in XTS/);
+  assert.deepEqual(D.suggest(null, 'EUR', usd, '2026-12-30'), { text: '', hint: '' });
+});
+
+test('Betrag, Kurs und Stückzahl hängen zusammen', () => {
+  assert.equal(D.link('wert', { wert: '500', preis: '187.50' }), '2.666667'); assert.equal(D.link('wert', { wert: '1000', preis: '200' }), '5');
+  assert.equal(D.link('wert', { wert: '100', preis: '90000' }), '0.00111111'); assert.equal(D.link('wert', { wert: '500,50', preis: '100' }), '5.005');
+  assert.equal(D.link('menge', { menge: '2.5', preis: '100.10' }), '250.25'); assert.equal(D.link('menge', { menge: '2000', preis: '3' }), '6000');
+  for (const f of [{ wert: '500', preis: '' }, { wert: '', preis: '10' }, { wert: '1,234', preis: '10' }, { wert: '5', preis: '0' }]) assert.equal(D.link('wert', f), '');
+  // Was herauskommt, muss das Formular auch wieder lesen können.
+  for (const v of ['1234567', '1234.5', '0.004']) assert.ok(T.number(D.link('wert', { wert: v, preis: '1' })).value > 0, v);
+  assert.equal(D.amountError({ wert: '500', preis: '' }).field, 'preis'); assert.match(D.amountError({ wert: '1,234', preis: '10' }).error, /Total amount: .*ambiguous/);
+  assert.equal(D.amountError({ wert: '0', preis: '10' }).field, 'wert'); assert.equal(D.amountError({ wert: '500', preis: '10' }), null);
+});

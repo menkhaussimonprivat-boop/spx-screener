@@ -188,16 +188,56 @@
     return menge > most * (1 + 1e-9) ? 'You own ' + qty(p.menge) + ' ' + (p.menge === 1 ? 'share' : 'shares') + ' of ' + p.symbol + (most > p.menge ? '' : ', bought in ' + p.waehrung) + '. You can’t sell more than that.' : '';
   }
 
+  /* Stückzahl zum Auswählen: alles, eine freie Eingabe (x, etwa für Bruchstücke) und die ganzen Anteile. Bei großen Beständen in
+     Schritten von 2, 5, 10 …, damit die Liste unter hundert Einträgen bleibt. Die freie Eingabe steht oben, sonst fände sie dort niemand. */
+  function plain(v, digits) { return v.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: digits === undefined ? 12 : digits }); }
+  function shareSteps(menge) {
+    var step = 1, i = 0, out = [];
+    while (menge / step > 100) step = [2, 5, 10][i % 3] * Math.pow(10, Math.floor(i++ / 3));
+    for (var n = step; n < menge * (1 - 1e-9); n += step) out.push(n);
+    return out;
+  }
+  function shareOptions(p) {
+    if (!p) return '<option value="">Choose a stock first</option>';
+    return '<option value="">Choose</option>' + (p.menge > 0 ? '<option value="' + plain(p.menge) + '">All (' + qty(p.menge) + ')</option>' : '') + '<option value="x">Other number, e.g. 2.5</option>' +
+      shareSteps(p.menge).map(function (n) { return '<option value="' + n + '">' + qty(n) + '</option>'; }).join('');
+  }
+
+  /* ── Kurs, Stückzahl und Betrag ── */
+  /* Der letzte Schlusskurs als Vorschlag, gerundet wie überall. Für einen früheren Handelstag gibt es keinen: Der heutige Kurs wäre dort
+     fast immer falsch und fiele niemandem auf. */
+  function suggest(row, cur, usd, day) {
+    var q = priceIn(row, cur, usd);
+    if (!q) return { text: '', hint: row ? 'No current price in ' + cur + ' for this stock. Enter the price you paid or received.' : '' };
+    if (row.date && day && day < row.date) return { text: '', hint: 'This date is in the past, so enter the price of that day.' };
+    return { text: plain(q.price, q.price >= 1 ? 2 : 6), hint: 'Suggested price: latest close' + (row.date ? ', ' + L.fmtDate(row.date) : '') + (q.from ? ', converted from ' + q.from : '') + '. Overwrite it with your actual price.' };
+  }
+  /* Stückzahl × Kurs = Betrag. by sagt, welches der beiden Felder eingegeben wurde, das andere wird gerechnet (leer, solange etwas fehlt). */
+  function link(by, f) {
+    function n(k) { var x = String(f[k] || '').trim() ? T.number(f[k]) : {}; return x.value > 0 ? x.value : null; }
+    var p = n('preis'), a = n(by), v = p && a ? (by === 'wert' ? a / p : a * p) : null;
+    return v === null ? '' : by === 'wert' ? plain(v, v >= 1 ? 6 : 8) : plain(v, 2);
+  }
+  /* Was am eingegebenen Betrag nicht stimmt. Ohne diese Prüfung hieße es, die Stückzahl fehle, obwohl sie niemand eingeben wollte. */
+  function amountError(f) {
+    var n = T.number(f.wert), p = String(f.preis || '').trim() ? T.number(f.preis) : null;
+    if (n.error || !n.value) return { field: 'wert', error: 'Total amount' + (n.error ? ': ' + n.error : ' has to be greater than 0.') };
+    if (!p || p.error || !p.value) return { field: 'preis', error: !p ? 'Price is missing.' : p.error ? 'Price: ' + p.error : 'Price has to be greater than 0.' };
+    return link('wert', f) > 0 ? null : { field: 'wert', error: 'This amount is too small for the price.' };
+  }
+
   /* Formular zum Eintragen. Überschrift und Knöpfe gehören zum Bogen, in dem es steht. */
   function formHtml(t, o) {
-    function v(k) { return esc(t[k] === undefined || t[k] === null ? '' : typeof t[k] === 'number' ? t[k].toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 12 }) : t[k]); }
+    function v(k) { return esc(t[k] === undefined || t[k] === null ? '' : typeof t[k] === 'number' ? plain(t[k]) : t[k]); }
     function field(k, label, attrs) { return '<label class="item"><span class="im">' + label + '</span><input name="' + k + '" value="' + v(k) + '" ' + attrs + '></label>'; }
     return '<form id="tradeForm" novalidate autocomplete="off"><div class="seg" role="radiogroup" aria-label="Buy or sell">' + [['kauf', 'Buy'], ['verkauf', 'Sell']].map(function (s) {
       return '<label><input type="radio" name="seite" value="' + s[0] + '"' + (t.seite === s[0] ? ' checked' : '') + '><span>' + s[1] + '</span></label>'; }).join('') + '</div>' +
       '<div class="group form">' + field('symbol', 'Stock', 'placeholder="Ticker, e.g. SAP.DE" autocapitalize="characters" spellcheck="false" maxlength="24"') +
       '<label class="item" hidden><span class="im">Stock</span><select name="bestand">' + sellOptions(o.holdings || []) + '</select></label></div><p class="gf" id="trName"></p>' +
-      '<div class="group form">' + field('menge', 'Shares', 'inputmode="decimal" placeholder="e.g. 10"') + field('preis', 'Price per share', 'inputmode="decimal" placeholder="e.g. 187.50"') +
-      '<label class="item"><span class="im">Currency</span><select name="waehrung">' + currencyOptions(o.currencies, t.waehrung) + '</select></label>' + field('gebuehr', 'Fee', 'inputmode="decimal" placeholder="optional"') + '</div>' +
+      '<div class="group form"><label class="item" hidden><span class="im">Shares</span><select name="anteile">' + shareOptions(null) + '</select></label>' +
+      field('menge', 'Shares', 'inputmode="decimal" placeholder="e.g. 10 or 2.5"') + field('preis', 'Price per share', 'inputmode="decimal" placeholder="e.g. 187.50"') +
+      '<label class="item"><span class="im">Total amount<small>Fills in the shares</small></span><input name="wert" value="" inputmode="decimal" placeholder="e.g. 500"></label>' +
+      '<label class="item"><span class="im">Currency</span><select name="waehrung">' + currencyOptions(o.currencies, t.waehrung) + '</select></label>' + field('gebuehr', 'Fee', 'inputmode="decimal" placeholder="optional"') + '</div><p class="gf" id="trPrice"></p>' +
       '<div class="group form">' + field('datum', 'Date', 'type="date" max="' + esc(o.today) + '"') + field('zeit', 'Time', 'type="time" title="German time"') + '</div>' +
       '<p class="gf bad" id="trErr" role="alert"></p>' +
       '<p class="gl">Reasons, optional</p><div class="group form">' + T.TEXTS.map(function (x) {
@@ -244,13 +284,41 @@
       var sell = selling(f), p;
       f.symbol.closest('.item').hidden = sell;
       f.bestand.closest('.item').hidden = !sell;
+      f.wert.closest('.item').hidden = sell;
+      f.anteile.closest('.item').hidden = !sell;
+      if (sell) f.dataset.by = 'menge';                              /* den Betrag gibt es nur beim Kauf */
       if (sell && f.bestand.value === '' && (p = holding(HELD, L.yahooSymbol(f.symbol.value.trim().toUpperCase()), f.waehrung.value))) { f.bestand.value = HELD.indexOf(p); setCur(f, p.waehrung); }
       nameHint();
+      shares(f);
+      quote(f);
     }
+    /* Die Auswahl der Stückzahl folgt dem Feld »menge«, in dem der Wert steht. Das Feld selbst zeigt sich beim Verkauf nur für eine freie Eingabe. */
+    function shares(f, free) {
+      var p = chosen(f), sell = selling(f), s = f.anteile, now = f.menge.value.trim();
+      s.innerHTML = shareOptions(p);
+      s.disabled = !p;
+      s.value = !p ? '' : free ? 'x' : now;
+      if (p && (free || s.selectedIndex < 0)) s.value = 'x';
+      f.menge.closest('.item').hidden = sell && s.value !== 'x';
+      f.menge.closest('.item').querySelector('.im').textContent = sell ? 'Number of shares' : 'Shares';
+    }
+    /* Kurs vorschlagen, solange dort nichts Eigenes steht. Beim Bearbeiten nie: Der eingetragene Kurs ist der wahre. */
+    function quote(f) {
+      if (edit) { relate(f); return; }
+      var symbol = selling(f) ? (chosen(f) || {}).symbol : f.symbol.value.trim().toUpperCase(), row = symbol && o.rowOf(symbol), mine = f.preis.value && f.preis.value !== f.dataset.auto;
+      var q = suggest(row || null, f.waehrung.value, usd || (usd = rates(o.rows())), f.datum.value);
+      if (!mine) f.preis.value = f.dataset.auto = q.text;
+      $('trPrice').textContent = mine ? '' : q.hint;
+      f.wert.closest('.item').querySelector('small').textContent = (CENTS[f.waehrung.value] ? 'In ' + CENTS[f.waehrung.value] + ', fills' : 'Fills') + ' in the shares';
+      relate(f);
+    }
+    function relate(f) {
+      if (f.dataset.by === 'wert') f.menge.value = link('wert', f0(f)); else f.wert.value = link('menge', f0(f));
+    }
+    function f0(f) { return { menge: f.menge.value, preis: f.preis.value, wert: f.wert.value }; }
     function sellHint(f) {
       var p = chosen(f), out = $('trName');
       out.textContent = p ? 'You own ' + qty(p.menge) + (p.menge === 1 ? ' share' : ' shares') + ', bought in ' + p.waehrung + '. ' : HELD.length ? 'All stocks you own according to your journal.' : 'Your journal has no open positions. Record the purchase first.';
-      if (p && p.menge > 0) out.insertAdjacentHTML('beforeend', '<button type="button" class="textbtn" data-all>Sell all</button>');
     }
     function nameHint() {
       if (selling($('tradeForm'))) { sellHint($('tradeForm')); return; }
@@ -269,7 +337,7 @@
     }
     var FIELDS = ['symbol', 'menge', 'preis', 'waehrung', 'gebuehr', 'datum', 'zeit'].concat(T.TEXTS.map(function (x) { return x[0]; }));
     function values(f) { var v = { seite: f.querySelector('[name=seite]:checked').value }; FIELDS.forEach(function (k) { v[k] = f[k].value; }); if (selling(f)) v.symbol = chosen(f) ? chosen(f).symbol : ''; return v; }
-    function shape(f) { return JSON.stringify(values(f)); }
+    function shape(f) { return JSON.stringify([values(f), f.wert.value]); }
     /* was: Eingaben, bei denen es weitergeht, weil die Zurück-Geste das Formular geschlossen hatte */
     function openForm(symbol, key, was) {
       var t = key ? T.find(o.store.get(), key) : null, day = T.today(), first;
@@ -279,33 +347,42 @@
       sheet = UI.sheet({ k: 'trade', cls: 'tall', title: t ? 'Edit trade' : 'Add trade', left: 'Cancel', right: 'Save',
         html: formHtml(t || { seite: 'kauf', symbol: symbol ? L.yahooSymbol(symbol) : '', waehrung: curFor(symbol, symbol && o.rowOf(symbol)), datum: day }, { edit: !!t, today: day, currencies: currencies(o.rows()), holdings: HELD }),
         onRight: function () { save($('tradeForm')); }, onClose: function () { sheet = null; },
-        onLost: function () { if (shape(f) !== first) UI.toast('This trade is not saved yet.', { icon: 'info', act: 'Keep editing', run: function () { openForm(symbol, key, values(f)); } }); },
+        onLost: function () { if (shape(f) !== first) UI.toast('This trade is not saved yet.', { icon: 'info', act: 'Keep editing', run: function () { openForm(symbol, key, Object.assign(values(f), { wert: f.wert.value, auto: f.dataset.auto || '', by: f.dataset.by })); } }); },
         onDismiss: function () {
           if (shape(f) === first) { sheet.close(); return; }
           UI.ask({ title: 'Discard your input?', text: 'This trade is not saved yet.', ok: 'Discard', cancel: 'Keep editing', danger: true }).then(function (yes) { if (yes && sheet) sheet.close(); });
         } });
       var f = $('tradeForm');
-      f.symbol.addEventListener('input', nameHint);
-      f.waehrung.addEventListener('input', function () { f.dataset.cur = 1; });
+      f.dataset.by = 'menge';
+      f.addEventListener('input', function () { $('trErr').textContent = ''; });       /* die Meldung galt der alten Eingabe */
+      f.symbol.addEventListener('input', function () { nameHint(); quote(f); });
+      f.waehrung.addEventListener('input', function () { f.dataset.cur = 1; quote(f); });
+      f.datum.addEventListener('input', function () { quote(f); });
+      f.preis.addEventListener('input', function () { if (f.preis.value !== f.dataset.auto) $('trPrice').textContent = ''; relate(f); });
+      ['menge', 'wert'].forEach(function (k) { f[k].addEventListener('input', function () { f.dataset.by = k; relate(f); }); });
+      f.anteile.addEventListener('change', function () {
+        var free = f.anteile.value === 'x';
+        f.menge.value = free ? '' : f.anteile.value;
+        $('trErr').textContent = '';
+        shares(f, free);
+        if (free) f.menge.focus();
+      });
       f.addEventListener('submit', function (ev) { ev.preventDefault(); save(f); });
       Array.prototype.forEach.call(f.querySelectorAll('[name=seite]'), function (r) { r.addEventListener('change', function () { $('trErr').textContent = ''; side(f); }); });
-      f.bestand.addEventListener('change', function () { var p = chosen(f); if (p) { setCur(f, p.waehrung); f.dataset.cur = 1; } $('trErr').textContent = ''; nameHint(); });
-      $('trName').addEventListener('click', function (ev) {
-        if (!ev.target.closest('[data-all]')) return;
-        f.menge.value = chosen(f).menge.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 12 });
-        f.preis.focus();
-      });
+      f.bestand.addEventListener('change', function () { var p = chosen(f); if (p) { setCur(f, p.waehrung); f.dataset.cur = 1; } $('trErr').textContent = ''; f.menge.value = ''; nameHint(); shares(f); quote(f); });
       side(f);
       first = shape(f);
-      if (was) { FIELDS.forEach(function (k) { if (k === 'waehrung') setCur(f, was[k]); else f[k].value = was[k]; }); f.querySelector('[name=seite][value=' + was.seite + ']').checked = true; f.dataset.cur = 1; f.bestand.value = ''; side(f); setCur(f, was.waehrung); }
-      f[selling(f) && !chosen(f) ? 'bestand' : symbol || t ? 'menge' : 'symbol'].focus();
+      if (was) { FIELDS.forEach(function (k) { if (k === 'waehrung') setCur(f, was[k]); else f[k].value = was[k]; }); f.querySelector('[name=seite][value=' + was.seite + ']').checked = true; f.wert.value = was.wert; f.dataset.auto = was.auto; f.dataset.by = was.by; f.dataset.cur = 1; f.bestand.value = ''; side(f); setCur(f, was.waehrung); quote(f); }
+      f[selling(f) ? (!chosen(f) ? 'bestand' : f.anteile.value === 'x' ? 'menge' : 'anteile') : symbol || t ? 'menge' : 'symbol'].focus();
     }
     function save(f) {
       var raw = Object.assign(values(f), { frei: !!edit && edit.art === 'gutschrift' });
       if (f.datum.validity.badInput) raw.datum = '';
       var sell = selling(f), pos = sell && chosen(f), p = sell && !pos ? { field: 'symbol', error: HELD.length ? 'Choose the stock you sold.' : 'You can only sell what your journal lists as owned. Record the purchase first.' } : T.parse(raw), much = '';
       if (pos && !p.error && (much = p.values.waehrung === pos.waehrung ? sellError(pos, p.values.menge, edit) : 'You bought ' + pos.symbol + ' in ' + pos.waehrung + '. Enter the sale in the same currency.')) p = { field: p.values.waehrung === pos.waehrung ? 'menge' : 'waehrung', error: much };
+      if (p.error && !sell && p.field === 'menge' && f.dataset.by === 'wert' && f.wert.value.trim()) p = amountError(f0(f)) || p;
       if (p.error && sell && p.field === 'symbol') p.field = 'bestand';
+      if (p.error && sell && p.field === 'menge' && f.anteile.value !== 'x') p.field = 'anteile';
       if (p.error) { $('trErr').textContent = p.error; if (f[p.field] && f[p.field].focus) f[p.field].focus(); return; }
       var row = o.rowOf(p.values.symbol), key = edit && edit.kennung;
       p.values.name = row ? row.name : edit && edit.symbol === p.values.symbol ? edit.name : '';
@@ -363,5 +440,5 @@
     };
   }
 
-  return { unit: unit, rates: rates, priceIn: priceIn, summary: summary, html: html, stockHtml: stockHtml, formHtml: formHtml, holdings: holdings, holding: holding, sellError: sellError, pins: pins, currencies: currencies, create: create };
+  return { unit: unit, rates: rates, priceIn: priceIn, summary: summary, html: html, stockHtml: stockHtml, formHtml: formHtml, holdings: holdings, holding: holding, sellError: sellError, shareSteps: shareSteps, shareOptions: shareOptions, suggest: suggest, link: link, amountError: amountError, pins: pins, currencies: currencies, create: create };
 });

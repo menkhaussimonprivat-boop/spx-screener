@@ -138,8 +138,11 @@ iPhone legt *Teilen* → *Zum Home-Bildschirm* den Screener wie eine App ab, auf
   mit aktuellem Kurs, Ergebnisse je Währung (Durchschnittskosten, ohne Steuern und Dividenden) und alle Trades. Eintragen
   geht dort oder mit *Trade* auf der Aktienseite, wo die eigenen Käufe (B) und Verkäufe (S) auch im Kursdiagramm stehen.
   Die Währung ist eine Auswahlliste, vorbelegt mit der Währung der Aktie. Bei *Sell* steht statt des Kürzels eine Auswahl aller
-  Titel, die du laut Journal besitzt, mit Stückzahl und *Sell all*. Mehr als vorhanden lässt sich nicht verkaufen, und der
-  Verkauf steht in der Währung des Kaufs.
+  Titel, die du laut Journal besitzt, und auch die Stückzahl kommt aus einer Liste: alles, jede ganze Zahl bis zum Bestand (über
+  100 Stück in Schritten) oder *Other number* für Bruchstücke wie 2,5. Mehr als vorhanden lässt sich nicht verkaufen, und der
+  Verkauf steht in der Währung des Kaufs. Beim Kauf genügt statt der Stückzahl auch ein Betrag (*Total amount*, ohne Gebühr), die
+  Anteile rechnet das Formular aus. Als Kurs steht der letzte Schlusskurs aus dem täglichen Lauf da, umgerechnet in die gewählte
+  Währung und jederzeit überschreibbar. Für einen früheren Handelstag bleibt das Feld leer.
   Ein Kauf setzt die Aktie auf „Owned“, ein vollständiger Verkauf nimmt sie herunter. Jeder Nutzer sieht nur seine Trades.
   Vorhandene Trades lassen sich aus einer Datei laden: aus einer Sicherung des Journals oder aus `daten/trades.json` des
   Charting-Tools. Was schon da ist, wird dabei nicht doppelt angelegt.
