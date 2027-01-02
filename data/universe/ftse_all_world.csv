@@ -2136,7 +2136,7 @@ DBX,DBX,Dropbox Inc,Information Technology,Software & Computer Services,US,0.004
 ISS.CO,ISS.CO,ISS A/S,Industrials,Industrial Support Services,DK,0.0049,DK0060542181,EQ.STOCK,isin,ISS A/S,1.0,,A
 IG.MI,IG.MI,Italgas SpA,Utilities,"Gas, Water & Multi-utilities",IT,0.0049,IT0005211237,EQ.STOCK,isin,Italgas S.p.A.,1.0,,WA
 NE,NE,Noble Corp PLC,Energy,"Oil, Gas & Coal",US,0.0049,GB00BMXNWH07,EQ.STOCK,isin,Noble Corporation plc,1.0,1895262,A
-WTM,WTM,White Mountains Insurance Group Ltd,Financials,Non-life Insurance,US,0.0049,BMG9618E1075,EQ.STOCK,isin,"White Mountains Insurance Group, Ltd.",1.0,,A
+WTM,WTM,White Mountains Insurance Group Ltd,Financials,Non-life Insurance,US,0.0049,BMG9618E1075,EQ.STOCK,isin,"White Mountains Insurance Group, Ltd.",1.0,776867,A
 4005.T,4005.T,Sumitomo Chemical Co Ltd,Materials,Chemicals,JP,0.00489,JP3401400001,EQ.STOCK,isin,"Sumitomo Chemical Company, Limited",1.0,,WA
 VSNT,VSNT,Versant Media Group Inc,Communication Services,Media,US,0.00489,US9252831030,EQ.STOCK,isin,"Versant Media Group, Inc.",1.0,2067876,A
 LAGR-B.ST,LAGR-B.ST,Lagercrantz Group AB,Information Technology,Technology Hardware & Equipment,SE,0.00488,SE0014990966,EQ.STOCK,isin,Lagercrantz Group AB (publ),1.0,,A
@@ -2243,7 +2243,6 @@ MTH,MTH,Meritage Homes Corp,Consumer Discretionary,Household Goods & Home Constr
 0012.HK,0012.HK,Henderson Land Development Co Ltd,Real Estate,Real Estate Investment & Services,HK,0.00452,HK0012000102,EQ.STOCK,isin,Henderson Land Development Company Limited,1.0,,WA
 KNT.TO,KNT.TO,K92 Mining Inc,Materials,Precious Metals & Mining,CA,0.00451,CA4991131083,EQ.STOCK,isin,K92 Mining Inc.,1.0,,A
 MYRG,MYRG,MYR Group Inc,Industrials,Construction & Materials,US,0.00451,US55405W1045,EQ.STOCK,isin,MYR Group Inc.,1.0,700923,A
-VRNS,VRNS,Varonis Systems Inc,Information Technology,Software & Computer Services,US,0.00451,US9222801022,EQ.STOCK,isin,"Varonis Systems, Inc.",1.0,1361113,A
 3328.HK,3328.HK,Bank of Communications Co Ltd,Financials,Banks,HK,0.0045,CNE100000205,EQ.STOCK,isin,"Bank of Communications Co., Ltd.",1.0,,WA
 ENS,ENS,EnerSys,Industrials,Electronic & Electrical Equipment,US,0.0045,US29275Y1029,EQ.STOCK,isin,EnerSys,1.0,1289308,A
 HAE,HAE,Haemonetics Corp,Health Care,Medical Equipment & Services,US,0.00449,US4050241003,EQ.STOCK,isin,Haemonetics Corporation,1.0,313143,A
@@ -2454,7 +2453,7 @@ EDV.AX,EDV.AX,Endeavour Group Ltd/Australia,Consumer Staples,"Personal Care, Dru
 HRI,HRI,Herc Holdings Inc,Industrials,Industrial Transportation,US,0.00386,US42704L1044,EQ.STOCK,isin,Herc Holdings Inc.,1.0,1364479,A
 2413.T,2413.T,M3 Inc,Health Care,Health Care Providers,JP,0.00386,JP3435750009,EQ.STOCK,isin,"M3, Inc.",1.0,,WA
 SR,SR,Spire Inc,Utilities,"Gas, Water & Multi-utilities",US,0.00386,US84857L1017,EQ.STOCK,isin,Spire Inc.,1.0,1126956,A
-VAU.AX,VAU.AX,Vault Minerals Ltd,Materials,Precious Metals & Mining,AU,0.00386,AU0000355588,EQ.STOCK,isin,Vault Minerals Limited,1.0,,A
+BEP.TO,BEP.TO,Brookfield Renewable Corp,Utilities,Electricity,CA,0.00504,CA11285B1085,EQ.STOCK,name,Brookfield Renewable Partners Inc.,1.0,,A
 GNTX,GNTX,Gentex Corp,Consumer Discretionary,Automobiles & Parts,US,0.00385,US3719011096,EQ.STOCK,isin,Gentex Corporation,1.0,355811,A
 VER.VI,VER.VI,Verbund AG,Utilities,Electricity,AT,0.00385,AT0000746409,EQ.STOCK,isin,VERBUND AG,1.0,,WA
 GHC,GHC,Graham Holdings Co,Consumer Discretionary,Consumer Services,US,0.00384,US3846371041,EQ.STOCK,isin,Graham Holdings Company,1.0,104889,A
@@ -4416,6 +4415,7 @@ WPR.AX,WPR.AX,Waypoint REIT Ltd,Real Estate,Real Estate Investment Trusts,AU,0.0
 ARG.NZ,ARG.NZ,Argosy Property Ltd,Real Estate,Real Estate Investment Trusts,NZ,0.00118,NZARGE0010S7,EQ.STOCK,isin,Argosy Property Limited,1.0,,A
 DEI,DEI,Douglas Emmett Inc,Real Estate,Real Estate Investment Trusts,US,0.00118,US25960P1093,EQ.REIT,isin,"Douglas Emmett, Inc.",1.0,1364250,A
 2333.HK,2333.HK,Great Wall Motor Co Ltd,Consumer Discretionary,Automobiles & Parts,HK,0.00118,CNE100000338,EQ.STOCK,isin,Great Wall Motor Company Limited,1.0,,WA
+HOMEFIRST.NS,HOMEFIRST.NS,Home First Finance Co India Ltd,Financials,Finance & Credit Services,IN,0.00118,INE481N01025,EQ.STOCK,isin,Home First Finance Company India Limited,1.0,,A
 KEN.TA,KEN.TA,Kenon Holdings Ltd/Singapore,Utilities,Electricity,IL,0.00118,SG9999012629,EQ.STOCK,isin,Kenon Holdings Ltd.,1.0,,WA
 2080.SR,2080.SR,National Gas & Industrialization Co,Utilities,"Gas, Water & Multi-utilities",SA,0.00118,SA0007879196,EQ.STOCK,isin,National Gas and Industrialization Company,1.0,,A
 OERL.SW,OERL.SW,OC Oerlikon Corp AG Pfaeffikon,Industrials,Industrial Engineering,CH,0.00118,CH0000816824,EQ.STOCK,isin,OC Oerlikon Corporation AG,1.0,,A
@@ -6414,7 +6414,6 @@ LACOMERUBC.MX,LACOMERUBC.MX,La Comer SAB de CV,Consumer Staples,"Personal Care, 
 900905.SS,900905.SS,Lao Feng Xiang Co Ltd,Consumer Discretionary,Personal Goods,CN,0.00019,CNE0000004K3,EQ.STOCK,isin,"Lao Feng Xiang Co., Ltd.",1.0,,WA
 1999.HK,1999.HK,Man Wah Holdings Ltd,Consumer Discretionary,Household Goods & Home Construction,HK,0.00019,BMG5800U1071,EQ.STOCK,isin,Man Wah Holdings Limited,1.0,,WA
 MXRF11.SA,MXRF11.SA,Maxi Renda Fundo De Investimento Imobiliario-Fii-RL,Financials,Real Estate Investment Trusts,BR,0.00019,BRMXRFCTF008,EQ.REIT,isin,Maxi Renda Fundo De Investimento Imobiliaro - FII,1.0,,A
-OCI.AS,OCI.AS,OCI NV,Materials,Chemicals,NL,0.00019,NL0010558797,EQ.STOCK,kuerzel,OCI NV,1.0,,A
 QAMC.QA,QAMC.QA,Qatar Aluminum Manufacturing Co,Materials,Industrial Metals & Mining,QA,0.00019,QA000M2522L9,EQ.STOCK,isin,Qatar Aluminium Manufacturing Company Q.P.S.C.,1.0,,WA
 1926.T,1926.T,Raito Kogyo Co Ltd,Industrials,Construction & Materials,JP,0.00019,JP3965800000,EQ.STOCK,isin,"Raito Kogyo Co., Ltd.",1.0,,A
 SNT.JO,SNT.JO,Santam Ltd,Financials,Non-life Insurance,ZA,0.00019,ZAE000093779,EQ.STOCK,isin,Santam Ltd,1.0,,WA
@@ -6507,6 +6506,7 @@ HAPV3.SA,HAPV3.SA,Hapvida Participacoes e Investimentos S/A,Health Care,Health C
 600143.SS,600143.SS,Kingfa Sci & Tech Co Ltd,Materials,General Industrials,CN,0.00016,CNE000001JP3,EQ.STOCK,isin,"Kingfa Sci. & Tech. Co., Ltd.",1.0,,W
 9959.HK,9959.HK,Linklogis Inc,Information Technology,Software & Computer Services,HK,0.00016,KYG5571R1011,EQ.STOCK,isin,Linklogis Inc.,1.0,,A
 086900.KQ,086900.KQ,Medytox Inc,Health Care,Pharmaceuticals & Biotechnology,KR,0.00016,KR7086900008,EQ.STOCK,isin,Medy-Tox Inc.,0.0,,A
+8132.T,8132.T,SHINANEN HOLDINGS CO LTD,Energy,"Oil, Gas & Coal",JP,0.00016,JP3354000006,EQ.STOCK,isin,"Sinanen Holdings Co., Ltd.",0.0,,A
 4731.KL,4731.KL,Scientex BHD,Materials,General Industrials,MY,0.00016,MYL4731OO005,EQ.STOCK,isin,Scientex Berhad,1.0,,A
 9989.HK,9989.HK,Shenzhen Hepalink Pharmaceutical Group Co Ltd,Health Care,Pharmaceuticals & Biotechnology,HK,0.00016,CNE100003YN2,EQ.STOCK,isin,"Shenzhen Hepalink Pharmaceutical Group Co., Ltd.",1.0,,WA
 603228.SS,603228.SS,Shenzhen Kinwong Electronic Co Ltd,Information Technology,Technology Hardware & Equipment,CN,0.00016,CNE100002FZ7,EQ.STOCK,isin,"Shenzhen Kinwong Electronic Co., Ltd.",1.0,,W
@@ -7387,6 +7387,7 @@ VALMT.HE,VALMT.HE,Valmet Oyj,Industrials,Industrial Engineering,FI,0.0,FI4000074
 0806.HK,0806.HK,Value Partners Group Ltd,Financials,Investment Banking & Brokerage Services,HK,0.0,KYG931751005,EQ.STOCK,isin,Value Partners Group Limited,1.0,,A
 5243.KL,5243.KL,Velesto Energy Bhd,Energy,"Oil, Gas & Coal",MY,0.0,MYL5243OO000,EQ.STOCK,isin,Velesto Energy Berhad,1.0,,A
 CONCHATORO.SN,CONCHATORO.SN,Vina Concha y Toro SA,Consumer Staples,Beverages,CL,0.0,CLP9796J1008,EQ.STOCK,isin,Viña Concha y Toro S.A.,1.0,,A
+WSKT.JK,WSKT.JK,Waskita Karya Persero Tbk PT,Industrials,Construction & Materials,ID,0.0,ID1000126105,EQ.STOCK,isin,PT Waskita Karya (Persero) Tbk,1.0,,A
 6630.T,6630.T,YA-MAN Ltd,Consumer Staples,"Personal Care, Drug & Grocery Stores",JP,0.0,JP3930050004,EQ.STOCK,isin,Ya-Man Ltd.,1.0,,A
 6240.T,6240.T,Yamashin-Filter Corp,Industrials,Electronic & Electrical Equipment,JP,0.0,JP3936600000,EQ.STOCK,isin,Yamashin-Filter Corp.,1.0,,A
 Z25.SI,Z25.SI,Yanlord Land Group Ltd,Real Estate,Real Estate Investment & Services,SG,0.0,SG1T57930854,EQ.STOCK,isin,Yanlord Land Group Limited,1.0,,A

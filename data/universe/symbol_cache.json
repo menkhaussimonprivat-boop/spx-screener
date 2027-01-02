@@ -13,12 +13,12 @@
 "v": 2
 },
 "AEA000301019": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "AE",
 "how": "offen",
 "symbol": null,
 "tried": [
-"ISIN: kein Treffer",
+"ISIN: ADNH.AB",
 "ADNH.AE: unbekannt",
 "ADNH.AD: unbekannt",
 "Name: kein Treffer an der Heimatbörse"
@@ -39,7 +39,7 @@
 "v": 2
 },
 "AEA001501013": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "AE",
 "how": "offen",
 "symbol": null,
@@ -128,7 +128,7 @@
 "yname": "Dubai Investments PJSC"
 },
 "AED000701014": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "AE",
 "how": "offen",
 "symbol": null,
@@ -223,7 +223,7 @@
 "yname": "Salik Company P.J.S.C."
 },
 "AEE01122B228": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "AE",
 "how": "offen",
 "symbol": null,
@@ -296,7 +296,7 @@
 "v": 2
 },
 "AEE01357P238": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "AE",
 "how": "offen",
 "symbol": null,
@@ -438,7 +438,7 @@
 "v": 2
 },
 "AER000601016": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "AE",
 "how": "offen",
 "symbol": null,
@@ -451,7 +451,7 @@
 "v": 2
 },
 "AES000201013": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "AE",
 "how": "offen",
 "symbol": null,
@@ -2521,7 +2521,7 @@
 "yname": "HomeCo Daily Needs REIT"
 },
 "AU0000114522": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "AU",
 "how": "offen",
 "symbol": null,
@@ -2769,13 +2769,18 @@
 "yname": "Amotiv Limited"
 },
 "AU0000355588": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "AU",
-"how": "isin",
-"score": 1.0,
-"symbol": "VAU.AX",
-"v": 2,
-"yname": "Vault Minerals Limited"
+"how": "offen",
+"nopx": [
+"VAU.AX"
+],
+"symbol": null,
+"tried": [
+"ISIN: kein Treffer",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "AU0000364754": {
 "checked": "2026-12-02",
@@ -2856,7 +2861,7 @@
 "yname": "Barrenjoey Group Limited"
 },
 "AU||AVZ Minerals Ltd": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "AU",
 "how": "offen",
 "symbol": null,
@@ -3340,7 +3345,7 @@
 "yname": "BW Offshore Limited"
 },
 "BMG174341047": {
-"checked": "2026-12-12",
+"checked": "2027-01-02",
 "country": "CA",
 "how": "offen",
 "nopx": [
@@ -3349,7 +3354,7 @@
 ],
 "symbol": null,
 "tried": [
-"ISIN: BNT.TO",
+"ISIN: kein Treffer",
 "BNT.V: unbekannt",
 "Name: kein Treffer an der Heimatbörse"
 ],
@@ -3887,7 +3892,7 @@
 "yname": "Liberty Latin America Ltd."
 },
 "BMG9001E1443": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "BM",
 "how": "offen",
 "symbol": null,
@@ -3931,7 +3936,7 @@
 "yname": "Golar LNG Limited"
 },
 "BMG9460G1015": {
-"checked": "2026-12-12",
+"checked": "2027-01-02",
 "country": "US",
 "how": "offen",
 "nopx": [
@@ -3940,7 +3945,7 @@
 ],
 "symbol": null,
 "tried": [
-"ISIN: VAL",
+"ISIN: kein Treffer",
 "Name: kein Treffer an der Heimatbörse"
 ],
 "v": 2
@@ -4485,7 +4490,7 @@
 "yname": "Kinea Rendimentos Imobiliários Fundo de Investimento Imobiliário - FII"
 },
 "BRKNCRR44M19": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "BR",
 "how": "offen",
 "symbol": null,
@@ -5098,7 +5103,7 @@
 "yname": "Aritzia Inc."
 },
 "CA04682R1073": {
-"checked": "2026-12-12",
+"checked": "2027-01-02",
 "country": "CA",
 "how": "offen",
 "nopx": [
@@ -5107,7 +5112,7 @@
 ],
 "symbol": null,
 "tried": [
-"ISIN: ATI.F",
+"ISIN: ATH.TO",
 "ATH.V: unbekannt",
 "Name: kein Treffer an der Heimatbörse"
 ],
@@ -5290,16 +5295,17 @@
 "yname": "Brookfield Infrastructure Partners Inc."
 },
 "CA11285B1085": {
-"checked": "2026-12-26",
+"checked": "2027-01-02",
 "country": "CA",
-"how": "kuerzel",
+"how": "name",
 "nopx": [
+"BEPC.NE",
 "BEPC.TO"
 ],
 "score": 1.0,
-"symbol": "BEPC.NE",
+"symbol": "BEP.TO",
 "v": 2,
-"yname": "BROOKFIELD RENEWABLE CORP"
+"yname": "Brookfield Renewable Partners Inc."
 },
 "CA1130041058": {
 "checked": "2026-12-02",
@@ -6216,7 +6222,7 @@
 "yname": "Northland Power Inc."
 },
 "CA66987E2069": {
-"checked": "2026-12-12",
+"checked": "2027-01-02",
 "country": "CA",
 "how": "offen",
 "nopx": [
@@ -13576,7 +13582,7 @@
 "yname": "China Energy Engineering Corporation Limited"
 },
 "CNE100004QP1": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "HK",
 "how": "offen",
 "symbol": null,
@@ -15792,7 +15798,7 @@
 "yname": "Commercial International Bank Egypt (CIB) S.A.E."
 },
 "EGS69101C011": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "EG",
 "how": "offen",
 "nopx": [
@@ -15824,19 +15830,22 @@
 "yname": "Talaat Moustafa Group Holding"
 },
 "EGS745L1C014": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "EG",
 "how": "offen",
+"nopx": [
+"EGS745L1C014.CA"
+],
 "symbol": null,
 "tried": [
-"ISIN: kein Treffer",
+"ISIN: EGS745L1C014.CA",
 "FWRY.CA: unbekannt",
 "Name: kein Treffer an der Heimatbörse"
 ],
 "v": 2
 },
 "EGS95001C011": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "EG",
 "how": "offen",
 "nopx": [
@@ -19243,12 +19252,13 @@
 "yname": "Baltic Classifieds Group PLC"
 },
 "GB00BN49H029": {
-"checked": "2026-12-12",
+"checked": "2027-01-02",
 "country": "NO",
 "how": "offen",
 "nopx": [
 "CADLRO.OL",
-"CDLR.OL"
+"CDLR.OL",
+"CDLRO.OL"
 ],
 "symbol": null,
 "tried": [
@@ -20403,7 +20413,7 @@
 "yname": "Sinotruk (Hong Kong) Limited"
 },
 "HK||CT Environmental Group Ltd": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "HK",
 "how": "offen",
 "symbol": null,
@@ -20413,7 +20423,7 @@
 "v": 2
 },
 "HK||China Dili Group": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "HK",
 "how": "offen",
 "symbol": null,
@@ -20423,7 +20433,7 @@
 "v": 2
 },
 "HK||China Huishan Dairy Holdings Co Ltd": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "HK",
 "how": "offen",
 "symbol": null,
@@ -20433,7 +20443,7 @@
 "v": 2
 },
 "HK||China Zhongwang Holdings Ltd": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "HK",
 "how": "offen",
 "symbol": null,
@@ -20453,7 +20463,7 @@
 "v": 2
 },
 "HK||New Horizon Health Ltd": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "HK",
 "how": "offen",
 "symbol": null,
@@ -20729,7 +20739,7 @@
 "yname": "PT Perusahaan Gas Negara (Persero) Tbk"
 },
 "ID1000111909": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "ID",
 "how": "offen",
 "symbol": null,
@@ -20842,16 +20852,13 @@
 "yname": "PT Aspirasi Hidup Indonesia Tbk"
 },
 "ID1000126105": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "ID",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer",
-"WSKT.JK: unbekannt",
-"Name: kein Treffer an der Heimatbörse"
-],
-"v": 2
+"how": "isin",
+"score": 1.0,
+"symbol": "WSKT.JK",
+"v": 2,
+"yname": "PT Waskita Karya (Persero) Tbk"
 },
 "ID1000126907": {
 "checked": "2026-12-08",
@@ -24805,17 +24812,13 @@
 "yname": "UltraTech Cement Limited"
 },
 "INE481N01025": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "IN",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer",
-"HOMEFIRS.NS: unbekannt",
-"HOMEFIRS.BO: unbekannt",
-"Name: kein Treffer an der Heimatbörse"
-],
-"v": 2
+"how": "isin",
+"score": 1.0,
+"symbol": "HOMEFIRST.NS",
+"v": 2,
+"yname": "Home First Finance Company India Limited"
 },
 "INE481Y01014": {
 "checked": "2026-12-02",
@@ -30179,16 +30182,13 @@
 "yname": "Citizen Watch Co., Ltd."
 },
 "JP3354000006": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "JP",
-"how": "offen",
-"symbol": null,
-"tried": [
-"ISIN: kein Treffer",
-"8132.T: anderer Name (Sinanen Holdings Co., Ltd.)",
-"Name: zu unähnlich (Sinanen Holdings Co., Ltd.)"
-],
-"v": 2
+"how": "isin",
+"score": 0.0,
+"symbol": "8132.T",
+"v": 2,
+"yname": "Sinanen Holdings Co., Ltd."
 },
 "JP3355000005": {
 "checked": "2026-12-08",
@@ -37291,7 +37291,7 @@
 "yname": "HLB Life Science Co., Ltd."
 },
 "KR7068240001": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "KR",
 "how": "offen",
 "symbol": null,
@@ -38002,7 +38002,7 @@
 "yname": "NHN Corporation"
 },
 "KR7182400002": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "KR",
 "how": "offen",
 "symbol": null,
@@ -39603,7 +39603,7 @@
 "yname": "FWD Group Holdings Limited"
 },
 "KYG371091086": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "HK",
 "how": "offen",
 "symbol": null,
@@ -42330,13 +42330,18 @@
 "yname": "CNH Industrial N.V."
 },
 "NL0010558797": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "NL",
-"how": "kuerzel",
-"score": 1.0,
-"symbol": "OCI.AS",
-"v": 2,
-"yname": "OCI NV"
+"how": "offen",
+"nopx": [
+"OCI.AS"
+],
+"symbol": null,
+"tried": [
+"ISIN: OCINF",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "NL0010583399": {
 "checked": "2026-12-08",
@@ -43394,7 +43399,7 @@
 "v": 2
 },
 "PHY1001D1010": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "PH",
 "how": "offen",
 "symbol": null,
@@ -43418,7 +43423,7 @@
 "v": 2
 },
 "PHY1249R1024": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "PH",
 "how": "offen",
 "symbol": null,
@@ -43430,7 +43435,7 @@
 "v": 2
 },
 "PHY1757W1054": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "PH",
 "how": "offen",
 "symbol": null,
@@ -43442,7 +43447,7 @@
 "v": 2
 },
 "PHY1973T1008": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "PH",
 "how": "offen",
 "symbol": null,
@@ -43466,7 +43471,7 @@
 "v": 2
 },
 "PHY2290T1044": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "PH",
 "how": "offen",
 "symbol": null,
@@ -43538,7 +43543,7 @@
 "v": 2
 },
 "PHY525731394": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "PH",
 "how": "offen",
 "symbol": null,
@@ -43550,7 +43555,7 @@
 "v": 2
 },
 "PHY569991086": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "PH",
 "how": "offen",
 "symbol": null,
@@ -43622,7 +43627,7 @@
 "v": 2
 },
 "PHY731961264": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "PH",
 "how": "offen",
 "symbol": null,
@@ -43634,7 +43639,7 @@
 "v": 2
 },
 "PHY7319E1039": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "PH",
 "how": "offen",
 "symbol": null,
@@ -43682,7 +43687,7 @@
 "v": 2
 },
 "PHY9584X1055": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "PH",
 "how": "offen",
 "symbol": null,
@@ -46803,7 +46808,7 @@
 "yname": "BW LPG Limited"
 },
 "SG||Noble Group Ltd": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "SG",
 "how": "offen",
 "symbol": null,
@@ -51808,7 +51813,7 @@
 "yname": "AGNC Investment Corp."
 },
 "US00130H1059": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "US",
 "how": "offen",
 "nopx": [
@@ -51816,7 +51821,7 @@
 ],
 "symbol": null,
 "tried": [
-"ISIN: AES",
+"ISIN: AES.SG",
 "Name: zu unähnlich (Atlas Energy Solutions Inc.)"
 ],
 "v": 2
@@ -53345,7 +53350,7 @@
 "yname": "Biogen Inc."
 },
 "US09073M1045": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "US",
 "how": "offen",
 "nopx": [
@@ -53353,7 +53358,7 @@
 ],
 "symbol": null,
 "tried": [
-"ISIN: TECH",
+"ISIN: TE1.SG",
 "Name: kein Treffer an der Heimatbörse"
 ],
 "v": 2
@@ -58877,7 +58882,7 @@
 "yname": "MKS Inc."
 },
 "US55315J1025": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "US",
 "how": "offen",
 "symbol": null,
@@ -60283,7 +60288,7 @@
 "yname": "Option Care Health, Inc."
 },
 "US68622V1061": {
-"checked": "2026-12-12",
+"checked": "2027-01-02",
 "country": "US",
 "how": "offen",
 "nopx": [
@@ -60291,7 +60296,7 @@
 ],
 "symbol": null,
 "tried": [
-"ISIN: OGN, US68622V1061.SG",
+"ISIN: US68622V1061.SG",
 "Name: kein Treffer an der Heimatbörse"
 ],
 "v": 2
@@ -60921,7 +60926,7 @@
 "yname": "Power Integrations, Inc."
 },
 "US73934Q2093": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "LU",
 "how": "offen",
 "symbol": null,
@@ -62013,7 +62018,7 @@
 "yname": "ServisFirst Bancshares, Inc."
 },
 "US8181503025": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "US",
 "how": "offen",
 "symbol": null,
@@ -63584,13 +63589,18 @@
 "yname": "Valvoline Inc."
 },
 "US9222801022": {
-"checked": "2026-12-08",
+"checked": "2027-01-02",
 "country": "US",
-"how": "isin",
-"score": 1.0,
-"symbol": "VRNS",
-"v": 2,
-"yname": "Varonis Systems, Inc."
+"how": "offen",
+"nopx": [
+"VRNS"
+],
+"symbol": null,
+"tried": [
+"ISIN: VRNS",
+"Name: kein Treffer an der Heimatbörse"
+],
+"v": 2
 },
 "US92243G1085": {
 "checked": "2026-12-08",
